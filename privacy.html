@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meerkat Toolbox: Privacy Policy</title>
+</head>
+<body>
+<main>
+<h1 id="privacy">Privacy Policy</h1>
+<p>Last updated: 26 November 2026.</p>
+
+<h2>Summary</h2>
+<ul>
+<li>The app collects no personal data. It has no accounts, no analytics, no advertising, and no tracking.</li>
+<li>Everything the app reads or measures stays on your device unless you export or share it yourself.</li>
+<li>The app connects to the network only when you start a scan, a test, a download, or another action.</li>
+</ul>
+
+<h2>What stays on your device</h2>
+<ul>
+<li><strong>Settings</strong>: theme, accent color, dashboard layout, scan profiles, authorized address
+ranges, filters, saved Wake-on-LAN devices, and similar choices. They are stored in the app's private
+storage.</li>
+<li><strong>Saved reports</strong>: scan results you choose to save. They are encrypted with a key held
+in the Android Keystore, which cannot leave the device.</li>
+<li><strong>Maker list</strong>: the public IEEE list of hardware makers, only if you download it.</li>
+<li>App data is excluded from Android backup and device-to-device transfer. Uninstalling the app or clearing
+its data deletes all of it.</li>
+<li><strong>Exports</strong>: when you export a report as text, CSV, or JSON, the file is written where you
+choose. Exported files are not encrypted. Sharing them is up to you.</li>
+</ul>
+
+<h2>What the app reads, and why</h2>
+<ul>
+<li><strong>Networks you scan</strong> (LAN scanner, port scanner, ping, traceroute, DNS lookup): the
+addresses, names, and open ports of the devices you choose to scan. Results stay in memory unless you save
+them.</li>
+<li><strong>Wi-Fi networks in range</strong>: names, addresses (BSSID), signal, channel, security, and the
+details access points broadcast.</li>
+<li><strong>Bluetooth devices in range</strong>: names, addresses, signal, and the information they
+advertise.</li>
+<li><strong>Mobile network cells</strong>: identifiers and signal of the cell in use and nearby cells.</li>
+<li><strong>NFC tags and cards</strong> you hold to the device: their identifiers and content. Tags are only
+read, never written. For bank cards the app reads the payment network. The card number and expiry date are
+read only if you turn this on in Tools Settings. They are then kept in memory only: never saved, never
+included in reports, and hidden from screenshots.</li>
+<li><strong>Device information</strong>: hardware and software details of your own device, shown in the
+Device info tool.</li>
+</ul>
+<p>None of this is sent to the developer or to anyone else.</p>
+
+<h2>Permissions</h2>
+<ul>
+<li><strong>Internet, network state, Wi-Fi state, local network access</strong>: to run the scans and tests
+you start.</li>
+<li><strong>Nearby devices (Wi-Fi and Bluetooth scanning)</strong>: to list Wi-Fi networks and Bluetooth
+devices in range. Declared as never used to determine your location.</li>
+<li><strong>Location</strong>: Android requires it to start Wi-Fi scans and to read mobile cell details, and
+on older Android versions to list Wi-Fi and Bluetooth results. The app never reads your position.</li>
+<li><strong>NFC</strong>: to read tags and cards you hold to the device.</li>
+</ul>
+<p>Each permission is requested only when you open the feature that needs it, and the app works without
+the ones you decline.</p>
+
+<h2>Connections to other services</h2>
+<p>These happen only when you start the action, and send nothing about you beyond what any network request
+reveals, such as your IP address.</p>
+<ul>
+<li><strong>Devices and hosts you scan or test</strong>: the targets you enter, or devices on your local
+network.</li>
+<li><strong>DNS servers</strong>: your network's DNS server, or one you pick (such as Google, Cloudflare,
+or Quad9), to look up names.</li>
+<li><strong>IEEE</strong> (standards-oui.ieee.org): only when you tap to download or update the maker
+list.</li>
+<li><strong>Whois servers</strong> (whois.iana.org, and the registry or registrar it points to): only when you
+look up a domain or address in the Whois tool. They see the name or address you look up.</li>
+<li><strong>Cloudflare</strong> (speed.cloudflare.com): only for the internet speed test, after you agree to
+it in the app. Test data is downloaded from and uploaded to Cloudflare, which sees your IP address as any
+website does. Its <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a> applies. The app
+does not send your results to Cloudflare or anyone else. You can withdraw your agreement in the app at any
+time.</li>
+<li><strong>GitHub</strong>: only when you open the source code link, in your browser.</li>
+</ul>
+
+<h2>Google Play</h2>
+<p>If you install the app from Google Play, Google may collect information under its own policies, such as
+crash and performance statistics. The app itself contains no third-party SDKs.</p>
+
+<h2>Children</h2>
+<p>The app is not directed at children under 13 and collects no data from anyone.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version is published on this page with a new date.</p>
+
+<h2>Contact</h2>
+<p>Questions or requests: open an issue at
+<a href="https://github.com/DanyilT/meerkat/issues">github.com/DanyilT/meerkat/issues</a>.</p>
+</main>
+
+<p><a href="index.html">Meerkat Toolbox</a> · <a href="terms.html">Terms of Use</a></p>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meerkat Toolbox: Privacy Policy and Terms of Use</title>
+</head>
+<body>
+
+<h1>Meerkat Toolbox</h1>
+<p>Meerkat Toolbox is an open-source network and radio toolkit for Android, made by Danyil Tymchuk.
+Its source code is at <a href="https://github.com/DanyilT/meerkat">github.com/DanyilT/meerkat</a>.</p>
+
+<p><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></p>
+
+<!-- Both pages are shown below, each with its own date. The links above always work, also without JavaScript. -->
+<div id="privacy-page"></div>
+<hr>
+<div id="terms-page"></div>
+
+<script>
+  // Loads each legal page and shows its main content here, so this page never holds a second copy of the text.
+  for (const [id, url] of [["privacy-page", "privacy.html"], ["terms-page", "terms.html"]]) {
+    fetch(url)
+      .then((response) => response.text())
+      .then((html) => {
+        const page = new DOMParser().parseFromString(html, "text/html");
+        const main = page.querySelector("main");
+        if (main) document.getElementById(id).replaceChildren(...main.childNodes);
+      })
+      .catch(() => {});
+  }
+</script>
+
+</body>
+</html>
