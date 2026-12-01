@@ -1,25 +1,30 @@
 package com.danyt.meerkat.feature.lan
 
-import com.danyt.meerkat.core.design.IconButton
-import com.danyt.meerkat.core.design.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
+import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.net.Device
 import com.danyt.meerkat.core.net.Ipv4
@@ -27,6 +32,8 @@ import com.danyt.meerkat.core.net.PortResult
 import com.danyt.meerkat.core.net.PortState
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.serviceName
+import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 
 /** One device from the scan: what is known about it, and what can be done with it. */
 @Composable
@@ -40,7 +47,25 @@ fun DeviceScreen(
     val openSsh = onOpenSsh.takeIf { !viewModel.isOwnDevice }
     val makers by viewModel.makers.collectAsStateWithLifecycle()
     val maker = device?.mac?.let { makers?.of(it) }
-    DeviceContent(viewModel.address, device, onBack, { onPortScan(viewModel.address) }, openSsh, maker)
+    val woken by viewModel.woken.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var pendingMac by remember { mutableStateOf<String?>(null) }
+    val askLocalAccess = rememberLocalNetworkRequest { granted ->
+        pendingMac?.let { if (granted) viewModel.wake(it) }
+        pendingMac = null
+    }
+    // Wake-on-LAN needs the MAC address, which the scan learns only now and then (from NetBIOS).
+    val wake = device?.mac?.takeIf { !viewModel.isOwnDevice && viewModel.canWake }?.let { mac ->
+        {
+            if (hasLocalNetworkAccess(context)) {
+                viewModel.wake(mac)
+            } else {
+                pendingMac = mac
+                askLocalAccess()
+            }
+        }
+    }
+    DeviceContent(viewModel.address, device, onBack, { onPortScan(viewModel.address) }, openSsh, maker, wake, woken)
 }
 
 @Composable
@@ -51,6 +76,8 @@ private fun DeviceContent(
     onPortScan: () -> Unit,
     onOpenSsh: (() -> Unit)?,
     maker: String? = null,
+    onWake: (() -> Unit)? = null,
+    woken: Boolean? = null,
 ) {
     val copy = rememberCopyText()
     AppScaffold(
@@ -104,6 +131,12 @@ private fun DeviceContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PrimaryButton(stringResource(R.string.device_port_scan), onPortScan, Modifier.fillMaxWidth())
+                if (onWake != null) {
+                    SecondaryButton(stringResource(R.string.device_wake), onWake, Modifier.fillMaxWidth())
+                    woken?.let { sent ->
+                        Note(stringResource(if (sent) R.string.device_wake_sent else R.string.device_wake_failed))
+                    }
+                }
             }
         }
     }

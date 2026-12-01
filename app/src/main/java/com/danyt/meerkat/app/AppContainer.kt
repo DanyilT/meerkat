@@ -1,33 +1,42 @@
 package com.danyt.meerkat.app
 
-import java.io.IOException
-import android.os.storage.StorageManager
-import android.os.Process
-import android.os.Build
 import android.app.usage.StorageStatsManager
-import com.danyt.meerkat.core.net.LocalHotspot
+import android.content.Context
+import android.os.Build
+import android.os.Process
+import android.os.storage.StorageManager
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.preferencesDataStoreFile
+import com.danyt.meerkat.core.device.DeviceInfoReader
+import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.nearby.BluetoothScanner
 import com.danyt.meerkat.core.nearby.CellReader
 import com.danyt.meerkat.core.nearby.NfcReader
 import com.danyt.meerkat.core.nearby.WifiScanner
-import com.danyt.meerkat.core.help.Intros
-import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.preferencesDataStoreFile
+import com.danyt.meerkat.core.net.DnsLookup
 import com.danyt.meerkat.core.net.LanScanSession
 import com.danyt.meerkat.core.net.LanScanner
+import com.danyt.meerkat.core.net.LocalHotspot
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.NetworkNameResolver
+import com.danyt.meerkat.core.net.Pinger
 import com.danyt.meerkat.core.net.PortScanSession
 import com.danyt.meerkat.core.net.PortScanner
 import com.danyt.meerkat.core.net.SocketProber
+import com.danyt.meerkat.core.net.Tracer
+import com.danyt.meerkat.core.net.WakeOnLan
+import com.danyt.meerkat.core.net.Whois
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.SettingsRepository
+import com.danyt.meerkat.core.speed.InternetSpeedTest
+import com.danyt.meerkat.core.speed.LanSpeedClient
+import com.danyt.meerkat.core.speed.LanSpeedServer
 import com.danyt.meerkat.core.storage.AesGcmSealer
 import com.danyt.meerkat.core.storage.CacheManager
 import com.danyt.meerkat.core.storage.keystoreKey
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +64,17 @@ class AppContainer(context: Context) {
     }
 
     val portScanSession: PortScanSession by lazy { PortScanSession(PortScanner(SocketProber()), appScope) }
+
+    // Tools.
+    val pinger: Pinger by lazy { Pinger() }
+    val tracer: Tracer by lazy { Tracer() }
+    val dnsLookup: DnsLookup by lazy { DnsLookup() }
+    val whois: Whois by lazy { Whois() }
+    val wakeOnLan: WakeOnLan by lazy { WakeOnLan() }
+    val internetSpeedTest: InternetSpeedTest by lazy { InternetSpeedTest() }
+    val lanSpeedClient: LanSpeedClient by lazy { LanSpeedClient() }
+    val lanSpeedServer: LanSpeedServer by lazy { LanSpeedServer() }
+    val deviceInfoReader: DeviceInfoReader by lazy { DeviceInfoReader(appContext) }
 
     // The Nearby tool's radios. Each reads only while its tab is in front.
     val wifiScanner: WifiScanner by lazy { WifiScanner(appContext) }

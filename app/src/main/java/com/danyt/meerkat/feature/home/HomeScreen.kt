@@ -11,6 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,9 +27,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
@@ -41,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,6 +65,7 @@ import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.EmptyState
+import com.danyt.meerkat.core.design.GlassSurface
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
@@ -70,6 +76,7 @@ import com.danyt.meerkat.core.design.InfoTextWithIcon
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.TileSize
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.toHexString
 import com.danyt.meerkat.core.help.IntroDialog
@@ -89,8 +96,12 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
-    // The layout as it was when editing started, so Revert can put it back.
+    // The layout and tile sizes as they were when editing started, so Revert can put them back.
     var layoutBeforeEdit by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var sizesBeforeEdit by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // The tile whose size the bar at the bottom changes.
+    var selectedTile by rememberSaveable { mutableStateOf<String?>(null) }
+    fun sizesNow() = state.tiles.filter { it.size != TileSize.Large }.map { "${it.size.name}=${it.route}" }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     val intro = rememberIntro(intros, IntroKeys.HOME)
     // Wait for the saved layout, so the welcome lists the right tools from its first frame.
@@ -101,12 +112,19 @@ fun HomeScreen(
     }
     val revert = {
         viewModel.setTileOrder(layoutBeforeEdit)
+        viewModel.restoreTileSizes(
+            sizesBeforeEdit.associate { entry ->
+                entry.substringAfter('=') to TileSize.valueOf(entry.substringBefore('='))
+            },
+        )
         editing = false
     }
 
     // Back while editing asks what to do with the changes. With nothing changed it simply leaves edit mode.
     BackHandler(enabled = editing) {
-        if (state.tiles.map { it.route } == layoutBeforeEdit) editing = false else confirmExit = true
+        val sameSizes = sizesNow().toSet() == sizesBeforeEdit.toSet()
+        val unchanged = state.tiles.map { it.route } == layoutBeforeEdit && sameSizes
+        if (unchanged) editing = false else confirmExit = true
     }
     if (confirmExit) {
         ConfirmDialog(
@@ -130,9 +148,12 @@ fun HomeScreen(
     HomeContent(
         state = state,
         editing = editing,
+        selectedTile = selectedTile?.takeIf { route -> state.tiles.any { it.route == route } },
         actions = HomeActions(
             onStartEditing = {
                 layoutBeforeEdit = state.tiles.map { it.route }
+                sizesBeforeEdit = sizesNow()
+                selectedTile = null
                 editing = true
             },
             onDoneEditing = { editing = false },
@@ -143,6 +164,8 @@ fun HomeScreen(
             onReorder = viewModel::setTileOrder,
             onAdd = viewModel::addTile,
             onRemove = viewModel::removeTile,
+            onSelect = { route -> selectedTile = route.takeIf { it != selectedTile } },
+            onResize = viewModel::setTileSize,
         ),
     )
 }
@@ -158,10 +181,74 @@ private class HomeActions(
     val onReorder: (List<String>) -> Unit = {},
     val onAdd: (String) -> Unit = {},
     val onRemove: (String) -> Unit = {},
+    val onSelect: (String) -> Unit = {},
+    val onResize: (String, TileSize) -> Unit = { _, _ -> },
 )
 
 @Composable
-private fun HomeContent(state: HomeUiState, editing: Boolean, actions: HomeActions) {
+private fun HomeContent(state: HomeUiState, editing: Boolean, actions: HomeActions, selectedTile: String? = null) {
+    Box(Modifier.fillMaxSize()) {
+        HomeList(state, editing, actions, selectedTile)
+        // While editing, a bar at the bottom changes the size of the tile tapped last.
+        AnimatedVisibility(
+            visible = editing,
+            enter = if (AppTheme.animationsEnabled) slideInVertically { it } + fadeIn() else EnterTransition.None,
+            exit = if (AppTheme.animationsEnabled) slideOutVertically { it } + fadeOut() else ExitTransition.None,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            SizeBar(state.tiles.firstOrNull { it.route == selectedTile }, actions.onResize)
+        }
+    }
+}
+
+/** The size choices for the selected tile, or a hint to select one. Floats above the bottom edge. */
+@Composable
+private fun SizeBar(tile: HomeItem?, onResize: (String, TileSize) -> Unit) {
+    val colors = AppTheme.colors
+    val shape = RoundedCornerShape(28.dp)
+    GlassSurface(
+        modifier = Modifier
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, colors.outline, shape),
+        shape = shape,
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = if (tile == null) {
+                    stringResource(R.string.edit_size_hint)
+                } else {
+                    stringResource(R.string.edit_size_of, stringResource(tile.title))
+                },
+                style = AppTheme.typography.subhead,
+                color = colors.secondaryLabel,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            if (tile != null) {
+                SegmentedControl(
+                    options = SizeChoices.map { stringResource(it.label) },
+                    selectedIndex = SizeChoices.indexOf(tile.size),
+                    onSelected = { onResize(tile.route, SizeChoices[it]) },
+                )
+            }
+        }
+    }
+}
+
+/** The size choices, smallest first. */
+private val SizeChoices = listOf(TileSize.Small, TileSize.Wide, TileSize.Large)
+
+private val TileSize.label: Int
+    get() = when (this) {
+        TileSize.Large -> R.string.edit_size_large
+        TileSize.Wide -> R.string.edit_size_wide
+        TileSize.Small -> R.string.edit_size_small
+    }
+
+@Composable
+private fun HomeList(state: HomeUiState, editing: Boolean, actions: HomeActions, selectedTile: String?) {
     val animate = AppTheme.animationsEnabled
     AppScaffold(
         title = stringResource(if (editing) R.string.edit_dashboard else R.string.app_title),
@@ -194,7 +281,15 @@ private fun HomeContent(state: HomeUiState, editing: Boolean, actions: HomeActio
             }
             item(key = "tiles") {
                 Box(Modifier.animated(this, animate)) {
-                    TileGrid(state.tiles, editing, actions.onOpenFeature, actions.onRemove, actions.onReorder)
+                    TileGrid(
+                        tiles = state.tiles,
+                        editing = editing,
+                        onOpenFeature = actions.onOpenFeature,
+                        onRemove = actions.onRemove,
+                        onReorder = actions.onReorder,
+                        selected = selectedTile,
+                        onSelect = actions.onSelect,
+                    )
                 }
             }
         }
@@ -238,6 +333,38 @@ private fun HomeContent(state: HomeUiState, editing: Boolean, actions: HomeActio
                     }
                 }
             }
+            if (state.hiddenTabs.isNotEmpty()) {
+                item(key = "add-tabs") {
+                    GroupedSection(
+                        modifier = Modifier.animated(this, animate),
+                        header = stringResource(R.string.edit_add_tabs_header),
+                        footer = stringResource(R.string.edit_add_tabs_footer),
+                    ) {
+                        Column(if (animate) Modifier.animateContentSize(tween(220)) else Modifier) {
+                            state.hiddenTabs.forEach { item ->
+                                key(item.route) {
+                                    GroupedRow(
+                                        title = stringResource(item.title),
+                                        subtitle = item.parent?.let { stringResource(it.title) },
+                                        icon = item.icon,
+                                        onClick = { actions.onAdd(item.route) },
+                                        trailing = {
+                                            Icon(
+                                                imageVector = AppIcons.Plus,
+                                                contentDescription = stringResource(R.string.action_add),
+                                                tint = AppTheme.colors.accent,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // Room to scroll the last row above the size bar.
+            item(key = "bar-space") { Spacer(Modifier.navigationBarsPadding().height(120.dp)) }
         }
     }
 }

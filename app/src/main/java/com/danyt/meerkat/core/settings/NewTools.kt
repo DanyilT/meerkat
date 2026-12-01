@@ -37,3 +37,39 @@ fun reconcileNewTools(
     val newLayout = layout?.let { current -> current + added.filter { it !in current } }
     return NewToolsUpdate(newLayout, before + added, fresh + added)
 }
+
+/**
+ * The result of [reconcileNewTabs]: what to store.
+ *
+ * @property known every tab and sub-tool the user has now been offered.
+ * @property added the ones that just appeared and get a "New" badge until opened.
+ */
+data class NewTabsUpdate(val known: Set<String>, val added: Set<String>)
+
+/**
+ * Works out which tabs and sub-tools of working tools are new. Unlike new tools they are never put on the
+ * dashboard: they get a "New" badge on their row and on their tool's tile, and the user adds them as tiles if
+ * they want.
+ *
+ * @param tabs routes of each working tool's tabs or sub-tools, by the tool's route.
+ * @param knownTools the tools the user had before this start, or null on a fresh install.
+ * @param knownTabs the tabs offered before, or null when this has never run.
+ * @return what to store, or null when nothing changed.
+ */
+fun reconcileNewTabs(
+    tabs: Map<String, List<String>>,
+    knownTools: Set<String>?,
+    knownTabs: Set<String>?,
+): NewTabsUpdate? {
+    val all = tabs.values.flatten().toSet()
+    // A fresh install: nothing to point out.
+    if (knownTools == null) return if (knownTabs == null) NewTabsUpdate(all, emptySet()) else null
+    // First start of a version that tracks tabs: the tabs of tools the user already had are not news, but those
+    // of a tool that is itself new are.
+    if (knownTabs == null) {
+        val added = tabs.filterKeys { it !in knownTools }.values.flatten().toSet()
+        return NewTabsUpdate(all, added)
+    }
+    val added = all - knownTabs
+    return if (added.isEmpty()) null else NewTabsUpdate(knownTabs + added, added)
+}

@@ -42,6 +42,18 @@ class ReportTest {
     }
 
     @Test
+    fun `a report cut to the limits can be read back`() {
+        val long = "x".repeat(10_000)
+        val big = report.copy(details = listOf("Answer" to long), rows = listOf(listOf(long, "a", "b")))
+        assertThrows(ReportFormatException::class.java) { reportFromJson(big.toJson()) }
+        val fitted = big.withinLimits()
+        val read = reportFromJson(fitted.toJson())
+        assertEquals(fitted, read)
+        assertTrue(read.details.single().second.endsWith("…"))
+        assertEquals(report, report.withinLimits())
+    }
+
+    @Test
     fun `the JSON reader handles the whole syntax`() {
         val value = Json.read(""" { "a" : [1, -2.5, true, false, null, "xA\n\/"], "b" : {} , "c":[] } """)
         val expected = mapOf(

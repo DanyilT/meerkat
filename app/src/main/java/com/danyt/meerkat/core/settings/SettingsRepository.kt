@@ -87,12 +87,20 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
      * write, so the layout and the badges never disagree. See [reconcileNewTools].
      *
      * @param built routes of the tools that work in this version, in catalog order.
+     * @param tabs routes of each working tool's tabs and sub-tools, by the tool's route. New ones get a "New"
+     *   badge but are not put on the dashboard; see [reconcileNewTabs].
      */
-    suspend fun reconcileTools(built: List<String>) {
+    suspend fun reconcileTools(built: List<String>, tabs: Map<String, List<String>> = emptyMap()) {
         dataStore.edit { preferences ->
+            val layoutBefore = preferences[Keys.dashboardTiles]?.split(ROUTE_SEPARATOR)?.filter { it.isNotEmpty() }
+            val toolsBefore = preferences[Keys.knownTools] ?: layoutBefore?.filter { it in built }?.toSet()
+            reconcileNewTabs(tabs, toolsBefore, preferences[Keys.knownTabs])?.let { update ->
+                preferences[Keys.knownTabs] = update.known
+                preferences[Keys.newTools] = preferences[Keys.newTools].orEmpty() + update.added
+            }
             val update = reconcileNewTools(
                 built = built,
-                layout = preferences[Keys.dashboardTiles]?.split(ROUTE_SEPARATOR)?.filter { it.isNotEmpty() },
+                layout = layoutBefore,
                 known = preferences[Keys.knownTools],
                 fresh = preferences[Keys.newTools].orEmpty(),
             ) ?: return@edit
@@ -100,6 +108,31 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             preferences[Keys.knownTools] = update.known
             preferences[Keys.newTools] = update.fresh
         }
+    }
+
+    /** Sets the size of the dashboard tile [id], by the size's name; null makes it large again. */
+    suspend fun setTileSize(id: String, size: String?) {
+        dataStore.edit { preferences ->
+            // Stored as "size=id", because ids such as "nearby?tab=wifi" contain "=" themselves.
+            val others = preferences[Keys.tileSizes].orEmpty().filterNot { it.substringAfter(ENTRY_SEPARATOR) == id }
+            preferences[Keys.tileSizes] = others.toSet() + listOfNotNull(size?.let { "$it$ENTRY_SEPARATOR$id" })
+        }
+    }
+
+    /** Saves the Wake-on-LAN devices, in order. */
+    suspend fun setWakeDevices(devices: List<WakeDevice>) {
+        dataStore.edit { preferences ->
+            // One device per line, its fields split by tabs, which the fields themselves never hold.
+            preferences[Keys.wakeDevices] = devices.joinToString(RANGE_SEPARATOR) { device ->
+                listOf(device.name, device.mac, device.broadcast, device.port.toString())
+                    .joinToString(FIELD_SEPARATOR) { field -> field.filterNot { it == '\t' || it == '\n' } }
+            }
+        }
+    }
+
+    /** Remembers whether the user agreed to the internet speed test contacting Cloudflare. */
+    suspend fun setSpeedTestConsent(agreed: Boolean) {
+        dataStore.edit { it[Keys.speedTestConsent] = agreed }
     }
 
     /** Removes the "New" badge from a tool, once the user has opened it. */
@@ -204,6 +237,15 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             channelChartBand = preferences[Keys.channelChartBand],
             foldedSections = preferences[Keys.foldedSections] ?: defaults.foldedSections,
             wifiFilter = toMap(preferences[Keys.wifiFilter]),
+            tileSizes = preferences[Keys.tileSizes].orEmpty()
+                .mapNotNull { entry -> entry.split(ENTRY_SEPARATOR, limit = 2).takeIf { it.size == 2 } }
+                .associate { (size, id) -> id to size },
+            speedTestConsent = preferences[Keys.speedTestConsent] ?: defaults.speedTestConsent,
+            wakeDevices = preferences[Keys.wakeDevices].orEmpty().split(RANGE_SEPARATOR).mapNotNull { line ->
+                val fields = line.split(FIELD_SEPARATOR)
+                val port = fields.getOrNull(3)?.toIntOrNull() ?: return@mapNotNull null
+                WakeDevice(fields[0], fields[1], fields[2], port)
+            },
         )
     }
 
@@ -245,6 +287,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val channelChartBand = stringPreferencesKey("channel_chart_band")
         val foldedSections = stringSetPreferencesKey("folded_sections")
         val wifiFilter = stringSetPreferencesKey("wifi_filter")
+        val tileSizes = stringSetPreferencesKey("tile_sizes")
+        val knownTabs = stringSetPreferencesKey("known_tabs")
+        val speedTestConsent = booleanPreferencesKey("speed_test_consent")
+        val wakeDevices = stringPreferencesKey("wake_devices")
     }
 
     private companion object {
@@ -252,5 +298,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         const val ROUTE_SEPARATOR = ","
         const val RANGE_SEPARATOR = "\n"
         const val ENTRY_SEPARATOR = "="
+        const val FIELD_SEPARATOR = "\t"
     }
 }

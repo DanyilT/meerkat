@@ -1,55 +1,116 @@
 package com.danyt.meerkat.feature.home
 
+import com.danyt.meerkat.core.design.TileSize
+import kotlin.math.abs
+
+/** Where a tile sits in the grid, in units: its top-left unit and how many units it spans. */
+internal data class GridCell(val column: Int, val row: Int, val columns: Int, val rows: Int)
+
 /**
  * The geometry of the dashboard grid, in pixels. Pure arithmetic with no UI, so it can be unit tested.
  *
- * Tiles are square, [tilePx] wide, laid out left to right and top to bottom in [columns] columns with [gapPx]
- * between them.
+ * The grid is [columns] units wide; a unit is [unitPx] square, with [gapPx] between units. A large tile spans
+ * 2x2 units, a wide one 2x1, and a small one 1x1. Tiles are placed in their order, each at the first free spot
+ * scanning rows from the top and units from the left, so smaller tiles fill the gaps beside larger ones.
  */
-internal class TileGridMath(val columns: Int, val tilePx: Int, val gapPx: Int) {
+internal class TileGridMath(val columns: Int, val unitPx: Int, val gapPx: Int) {
 
-    /** Distance from one tile's left or top edge to the next one's. */
-    val stepPx: Int = tilePx + gapPx
+    /** Distance from one unit's left or top edge to the next one's. */
+    val stepPx: Int = unitPx + gapPx
 
-    /** Left edge of the slot at [index]. */
-    fun slotX(index: Int): Int = (index % columns) * stepPx
+    /** Width or height of something spanning [units] units, gaps included. */
+    fun spanPx(units: Int): Int = (units * unitPx + (units - 1) * gapPx).coerceAtLeast(0)
 
-    /** Top edge of the slot at [index]. */
-    fun slotY(index: Int): Int = (index / columns) * stepPx
+    /** Left edge of [cell]. */
+    fun x(cell: GridCell): Int = cell.column * stepPx
 
-    /** Height of a grid holding [count] tiles. Zero when empty. */
-    fun heightPx(count: Int): Int {
-        val rows = (count + columns - 1) / columns
+    /** Top edge of [cell]. */
+    fun y(cell: GridCell): Int = cell.row * stepPx
+
+    /** Places tiles of [sizes], in order. A tile wider than the grid is narrowed to fit. */
+    fun place(sizes: List<TileSize>): List<GridCell> {
+        val taken = mutableListOf<BooleanArray>()
+        fun free(column: Int, row: Int, width: Int, height: Int): Boolean {
+            for (r in row until row + height) {
+                val line = taken.getOrNull(r) ?: continue
+                for (c in column until column + width) if (line[c]) return false
+            }
+            return true
+        }
+        return sizes.map { size ->
+            val width = size.columns.coerceAtMost(columns)
+            val height = size.rows
+            var row = 0
+            var column = 0
+            while (true) {
+                column = (0..columns - width).firstOrNull { free(it, row, width, height) } ?: -1
+                if (column >= 0) break
+                row++
+            }
+            while (taken.size < row + height) taken += BooleanArray(columns)
+            for (r in row until row + height) for (c in column until column + width) taken[r][c] = true
+            GridCell(column, row, width, height)
+        }
+    }
+
+    /** Height of a grid holding [cells]. Zero when empty. */
+    fun heightPx(cells: List<GridCell>): Int {
+        val rows = cells.maxOfOrNull { it.row + it.rows } ?: 0
         return (rows * stepPx - gapPx).coerceAtLeast(0)
     }
 
     /**
-     * The slot a dragged tile should move to.
+     * Where a dragged tile should move to: the position in the order whose place in the grid would hold the
+     * dragged tile's center, nearer positions first.
      *
-     * @param from the tile's current slot.
-     * @param dragX how far the tile has been dragged right of that slot.
-     * @param dragY how far it has been dragged below that slot.
-     * @param count number of tiles in the grid.
-     * @return the slot under the tile's center, clamped to the grid and to the existing tiles.
+     * The tile stays while its center is still over its own place, so after a swap with a tile of another size
+     * (which moves that tile under the finger) it does not swap straight back. A center in the empty space after
+     * every other tile (such as the end of the last row) means the last position.
+     *
+     * @param sizes every tile's size, in the current order.
+     * @param from the dragged tile's position in the order.
+     * @param dragX how far the tile has been dragged right of its place.
+     * @param dragY how far it has been dragged below its place.
+     * @return the new position; when no place holds the center, the last one if the center is below the grid,
+     *   the first if above it, and otherwise [from].
      */
-    fun targetIndex(from: Int, dragX: Int, dragY: Int, count: Int): Int {
-        if (count <= 0) return 0
-        val centerX = slotX(from) + dragX + tilePx / 2
-        val centerY = slotY(from) + dragY + tilePx / 2
-        val column = Math.floorDiv(centerX, stepPx).coerceIn(0, columns - 1)
-        val row = Math.floorDiv(centerY, stepPx).coerceAtLeast(0)
-        return (row * columns + column).coerceIn(0, count - 1)
+    fun targetIndex(sizes: List<TileSize>, from: Int, dragX: Int, dragY: Int): Int {
+        val cells = place(sizes)
+        val cell = cells.getOrNull(from) ?: return from.coerceAtLeast(0)
+        val centerX = x(cell) + dragX + spanPx(cell.columns) / 2
+        val centerY = y(cell) + dragY + spanPx(cell.rows) / 2
+        fun holdsCenter(place: GridCell) = centerX in x(place) until x(place) + spanPx(place.columns) &&
+            centerY in y(place) until y(place) + spanPx(place.rows)
+        if (holdsCenter(cell)) return from
+        val to = sizes.indices.filter { it != from }.sortedBy { abs(it - from) }
+            .firstOrNull { to -> holdsCenter(place(sizes.moved(from, to))[to]) }
+        // In reading order (rows, then units), where the center is and where the last other tile starts.
+        val point = centerY / stepPx to centerX / stepPx
+        val lastStart = cells.filterIndexed { index, _ -> index != from }.maxOfOrNull { it.row * columns + it.column }
+        val afterEveryTile = lastStart != null && point.first * columns + point.second > lastStart &&
+            centerX in 0 until columns * stepPx
+        return when {
+            to != null -> to
+            centerY >= heightPx(cells) || afterEveryTile -> sizes.size - 1
+            centerY < 0 -> 0
+            else -> from
+        }
     }
 
     companion object {
-        private const val MIN_COLUMNS = 2
-        private const val MAX_COLUMNS = 6
+        private const val MIN_LARGE_COLUMNS = 2
+        private const val MAX_LARGE_COLUMNS = 6
 
-        /** Builds the grid for a container [widthPx] wide, fitting as many columns as [minTilePx] allows. */
-        fun fit(widthPx: Int, minTilePx: Int, gapPx: Int): TileGridMath {
-            val columns = ((widthPx + gapPx) / (minTilePx + gapPx).coerceAtLeast(1)).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
-            val tilePx = ((widthPx - gapPx * (columns - 1)) / columns).coerceAtLeast(0)
-            return TileGridMath(columns, tilePx, gapPx)
+        /**
+         * Builds the grid for a container [widthPx] wide: as many large tiles across as [minLargeTilePx] allows
+         * (two to six), each two units wide.
+         */
+        fun fit(widthPx: Int, minLargeTilePx: Int, gapPx: Int): TileGridMath {
+            val large = ((widthPx + gapPx) / (minLargeTilePx + gapPx).coerceAtLeast(1))
+                .coerceIn(MIN_LARGE_COLUMNS, MAX_LARGE_COLUMNS)
+            val columns = large * 2
+            val unitPx = ((widthPx - gapPx * (columns - 1)) / columns).coerceAtLeast(0)
+            return TileGridMath(columns, unitPx, gapPx)
         }
     }
 }

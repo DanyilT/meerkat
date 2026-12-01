@@ -22,6 +22,9 @@ data class LocalSubnet(val address: Ipv4, val prefixLength: Int, val wired: Bool
 
     /** The network in CIDR form, such as "192.168.1.0/24". */
     val cidr: String get() = "${block.first}/$prefixLength"
+
+    /** The network's broadcast address, such as "192.168.1.255", which reaches every device on it. */
+    val broadcast: Ipv4 get() = block.last
 }
 
 /**
@@ -82,6 +85,25 @@ class LocalNetwork(context: Context) {
 
     /** The device's own addresses on those networks. */
     fun ownAddresses(): List<Ipv4> = snapshot().ownAddresses
+
+    /** Whether the network in use is mobile data, where a speed test costs the user's data allowance. */
+    fun isOnMobileData(): Boolean {
+        val manager = connectivity ?: return false
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork ?: return false) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    /**
+     * The DNS servers the network in use gave the device, IPv4 first, or an empty list without a network. With a
+     * VPN on, these are the VPN's.
+     */
+    fun dnsServers(): List<java.net.InetAddress> {
+        val manager = connectivity ?: return emptyList()
+        val network = manager.activeNetwork ?: return emptyList()
+        return manager.getLinkProperties(network)?.dnsServers.orEmpty()
+            .sortedBy { if (it is java.net.Inet4Address) 0 else 1 }
+    }
 
     private fun currentSubnet(shared: Set<String>?): LocalSubnet? {
         val manager = connectivity ?: return null
@@ -158,4 +180,16 @@ class LocalNetwork(context: Context) {
         /** How hotspot, USB, and Bluetooth tethering interfaces are named on common Android builds. */
         val TetheringPrefixes = listOf("ap", "swlan", "softap", "wlan", "wifi_br", "rndis", "usb", "ncm", "bt-pan")
     }
+}
+
+/**
+ * Whether reaching this address counts as local-network access, which Android 17 puts behind a permission:
+ * private, link-local, unique local (IPv6), shared (100.64/10), multicast, and broadcast addresses.
+ */
+fun java.net.InetAddress.isOnLocalNetwork(): Boolean {
+    val bytes = address
+    val sharedV4 = this is java.net.Inet4Address && bytes[0] == 100.toByte() && (bytes[1].toInt() and 0xC0) == 0x40
+    val uniqueLocalV6 = this is java.net.Inet6Address && (bytes[0].toInt() and 0xFE) == 0xFC
+    val broadcastV4 = this is java.net.Inet4Address && bytes.all { it == 0xFF.toByte() }
+    return isSiteLocalAddress || isLinkLocalAddress || isMulticastAddress || sharedV4 || uniqueLocalV6 || broadcastV4
 }

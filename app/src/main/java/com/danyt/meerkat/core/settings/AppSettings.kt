@@ -30,6 +30,10 @@ enum class ThemeMode { System, Light, Dark }
  *   the chart falls back to by itself is never stored here.
  * @property foldedSections keys of the sections the user folded away, such as a tool's chart.
  * @property wifiFilter the Nearby tool's Wi-Fi filter as named text entries; the tool reads and writes them.
+ * @property tileSizes the size of each dashboard tile that is not large, by tile id (a tool's or tab's route), as
+ *   the size's name.
+ * @property speedTestConsent whether the user agreed to the internet speed test contacting Cloudflare.
+ * @property wakeDevices the computers saved in Wake-on-LAN, in the user's order.
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -52,6 +56,9 @@ data class AppSettings(
     val channelChartBand: String? = null,
     val foldedSections: Set<String> = emptySet(),
     val wifiFilter: Map<String, String> = emptyMap(),
+    val tileSizes: Map<String, String> = emptyMap(),
+    val speedTestConsent: Boolean = false,
+    val wakeDevices: List<WakeDevice> = emptyList(),
 ) {
     /**
      * The tab the tool at [route] should open on when no tab was asked for, or null for its first tab.
@@ -89,3 +96,12 @@ data class SavedScanOptions(
     val resolveNames: Boolean = true,
     val dnsServer: String = "",
 )
+
+/**
+ * A computer saved in Wake-on-LAN.
+ *
+ * @property mac its network card's address, as "AA:BB:CC:DD:EE:FF".
+ * @property broadcast where the magic packet is sent: usually the network's broadcast address.
+ * @property port the UDP port, usually 9.
+ */
+data class WakeDevice(val name: String, val mac: String, val broadcast: String, val port: Int)

@@ -1,79 +1,107 @@
 package com.danyt.meerkat.feature.home
 
+import com.danyt.meerkat.core.design.TileSize.Large
+import com.danyt.meerkat.core.design.TileSize.Small
+import com.danyt.meerkat.core.design.TileSize.Wide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
 class TileGridMathTest {
 
-    // Two columns of 100 px tiles with a 10 px gap: slots start at 0 and 110 on each axis.
-    private val grid = TileGridMath(columns = 2, tilePx = 100, gapPx = 10)
+    // Four units of 50 px with a 10 px gap: units start at 0, 60, 120, and 180; a large tile is 110 px.
+    private val grid = TileGridMath(columns = 4, unitPx = 50, gapPx = 10)
 
     @Test
-    fun `slots run left to right, then top to bottom`() {
-        assertEquals(0 to 0, grid.slotX(0) to grid.slotY(0))
-        assertEquals(110 to 0, grid.slotX(1) to grid.slotY(1))
-        assertEquals(0 to 110, grid.slotX(2) to grid.slotY(2))
-        assertEquals(110 to 220, grid.slotX(5) to grid.slotY(5))
+    fun `large tiles run two across, then down`() {
+        val cells = grid.place(listOf(Large, Large, Large))
+        assertEquals(GridCell(0, 0, 2, 2), cells[0])
+        assertEquals(GridCell(2, 0, 2, 2), cells[1])
+        assertEquals(GridCell(0, 2, 2, 2), cells[2])
+        assertEquals(110, grid.spanPx(2))
+        assertEquals(230, grid.heightPx(cells))
     }
 
     @Test
-    fun `height covers every row without a trailing gap`() {
-        assertEquals(0, grid.heightPx(0))
-        assertEquals(100, grid.heightPx(1))
-        assertEquals(100, grid.heightPx(2))
-        assertEquals(210, grid.heightPx(3))
-        assertEquals(320, grid.heightPx(6))
+    fun `smaller tiles fill the space beside a large one`() {
+        val cells = grid.place(listOf(Large, Small, Small, Wide, Large))
+        assertEquals(GridCell(0, 0, 2, 2), cells[0])
+        assertEquals(GridCell(2, 0, 1, 1), cells[1])
+        assertEquals(GridCell(3, 0, 1, 1), cells[2])
+        assertEquals(GridCell(2, 1, 2, 1), cells[3])
+        assertEquals(GridCell(0, 2, 2, 2), cells[4])
     }
 
     @Test
-    fun `a tile that has not moved stays in its slot`() {
-        for (index in 0 until 6) assertEquals(index, grid.targetIndex(index, 0, 0, count = 6))
+    fun `a small tile can fill a gap left earlier`() {
+        // A small tile, a large one beside it, then a wide one that only fits below both.
+        val cells = grid.place(listOf(Small, Large, Wide, Small))
+        assertEquals(GridCell(0, 0, 1, 1), cells[0])
+        assertEquals(GridCell(1, 0, 2, 2), cells[1])
+        assertEquals(GridCell(0, 2, 2, 1), cells[2])
+        // The unit at column 3, row 0 is free, so the last small tile goes there.
+        assertEquals(GridCell(3, 0, 1, 1), cells[3])
     }
 
     @Test
-    fun `a small drag does not change the slot`() {
-        assertEquals(0, grid.targetIndex(from = 0, dragX = 40, dragY = 40, count = 6))
+    fun `height is zero for an empty grid`() {
+        assertEquals(0, grid.heightPx(emptyList()))
+        assertEquals(50, grid.heightPx(grid.place(listOf(Wide))))
     }
 
     @Test
-    fun `the target is the slot under the tile's center`() {
-        // Center crosses into the second column once dragged more than half a step.
-        assertEquals(1, grid.targetIndex(from = 0, dragX = 70, dragY = 0, count = 6))
-        assertEquals(2, grid.targetIndex(from = 0, dragX = 0, dragY = 70, count = 6))
-        assertEquals(3, grid.targetIndex(from = 0, dragX = 110, dragY = 110, count = 6))
-        assertEquals(0, grid.targetIndex(from = 3, dragX = -110, dragY = -110, count = 6))
+    fun `a tile that has not moved stays where it is`() {
+        val sizes = listOf(Large, Large, Small, Small)
+        for (index in sizes.indices) assertEquals(index, grid.targetIndex(sizes, index, 0, 0))
     }
 
     @Test
-    fun `dragging outside the grid clamps to the nearest slot`() {
-        assertEquals(0, grid.targetIndex(from = 0, dragX = -500, dragY = -500, count = 6))
-        assertEquals(1, grid.targetIndex(from = 0, dragX = 5_000, dragY = 0, count = 6))
-        assertEquals(5, grid.targetIndex(from = 0, dragX = 5_000, dragY = 5_000, count = 6))
+    fun `the target is the place that would hold the dragged tile's center`() {
+        val sizes = listOf(Large, Large, Small, Small)
+        // The first large tile's center is at 55; dragged 120 right it is over the second one's place.
+        assertEquals(1, grid.targetIndex(sizes, from = 0, dragX = 120, dragY = 0))
+        // The small tile at the start of the third row, dragged up into the top left corner.
+        assertEquals(0, grid.targetIndex(sizes, from = 2, dragX = 20, dragY = -100))
     }
 
     @Test
-    fun `the target never points past the last tile`() {
-        // Five tiles: the bottom-right slot is empty, so dropping there means "last".
-        assertEquals(4, grid.targetIndex(from = 0, dragX = 110, dragY = 220, count = 5))
-        assertEquals(0, grid.targetIndex(from = 0, dragX = 300, dragY = 300, count = 1))
-        assertEquals(0, grid.targetIndex(from = 0, dragX = 0, dragY = 0, count = 0))
+    fun `a swap with a tile of another size does not flip back`() {
+        // A small tile right of a large one, dragged left so its center is at x = 25.
+        assertEquals(0, grid.targetIndex(listOf(Large, Small), from = 1, dragX = -120, dragY = 0))
+        // Now first, with the large tile beside it; the center is still at 25, over its own new place.
+        assertEquals(0, grid.targetIndex(listOf(Small, Large), from = 0, dragX = 0, dragY = 0))
+        // Over the large tile's left edge (x = 65) it would not fit there, so nothing moves.
+        assertEquals(1, grid.targetIndex(listOf(Large, Small), from = 1, dragX = -80, dragY = 0))
     }
 
     @Test
-    fun `fit uses as many columns as the minimum tile width allows, within two to six`() {
-        assertEquals(2, TileGridMath.fit(widthPx = 300, minTilePx = 170, gapPx = 12).columns)
-        assertEquals(2, TileGridMath.fit(widthPx = 100, minTilePx = 170, gapPx = 12).columns)
-        assertEquals(4, TileGridMath.fit(widthPx = 800, minTilePx = 170, gapPx = 12).columns)
-        assertEquals(6, TileGridMath.fit(widthPx = 5_000, minTilePx = 170, gapPx = 12).columns)
+    fun `the empty end of the last row means last`() {
+        // Five large tiles leave the bottom right empty; the first one dropped there goes last.
+        val sizes = listOf(Large, Large, Large, Large, Large)
+        assertEquals(4, grid.targetIndex(sizes, from = 0, dragX = 120, dragY = 240))
     }
 
     @Test
-    fun `fit sizes tiles to fill the width exactly`() {
-        val fitted = TileGridMath.fit(widthPx = 352, minTilePx = 170, gapPx = 12)
-        assertEquals(2, fitted.columns)
-        assertEquals(170, fitted.tilePx)
-        assertEquals(352, fitted.columns * fitted.tilePx + (fitted.columns - 1) * fitted.gapPx)
+    fun `dropping below every tile means last, above means first`() {
+        val sizes = listOf(Large, Large, Small)
+        assertEquals(2, grid.targetIndex(sizes, from = 0, dragX = 0, dragY = 1_000))
+        assertEquals(0, grid.targetIndex(sizes, from = 2, dragX = 0, dragY = -1_000))
+    }
+
+    @Test
+    fun `fit gives two units for every large tile that fits`() {
+        assertEquals(4, TileGridMath.fit(widthPx = 300, minLargeTilePx = 170, gapPx = 12).columns)
+        assertEquals(4, TileGridMath.fit(widthPx = 100, minLargeTilePx = 170, gapPx = 12).columns)
+        assertEquals(8, TileGridMath.fit(widthPx = 800, minLargeTilePx = 170, gapPx = 12).columns)
+        assertEquals(12, TileGridMath.fit(widthPx = 5_000, minLargeTilePx = 170, gapPx = 12).columns)
+    }
+
+    @Test
+    fun `fit sizes units to fill the width`() {
+        val fitted = TileGridMath.fit(widthPx = 352, minLargeTilePx = 170, gapPx = 12)
+        assertEquals(4, fitted.columns)
+        assertEquals(79, fitted.unitPx)
+        assertEquals(170, fitted.spanPx(2))
     }
 
     @Test

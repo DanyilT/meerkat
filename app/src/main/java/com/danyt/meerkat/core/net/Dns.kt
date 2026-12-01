@@ -76,7 +76,7 @@ internal fun sanitizeHostname(name: String): String? {
 internal fun ByteArray.u16(index: Int): Int =
     ((this[index].toInt() and 0xFF) shl 8) or (this[index + 1].toInt() and 0xFF)
 
-private fun skipName(packet: ByteArray, start: Int): Int {
+internal fun skipName(packet: ByteArray, start: Int): Int {
     var position = start
     while (true) {
         val length = packet[position].toInt() and 0xFF
@@ -88,7 +88,7 @@ private fun skipName(packet: ByteArray, start: Int): Int {
     }
 }
 
-private fun readName(packet: ByteArray, start: Int): String {
+internal fun readName(packet: ByteArray, start: Int): String {
     val labels = mutableListOf<String>()
     var position = start
     var jumps = 0

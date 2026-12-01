@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -52,9 +54,9 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.HoldMenu
 import com.danyt.meerkat.core.design.HoldMenuOption
 import com.danyt.meerkat.core.design.Tile
+import com.danyt.meerkat.core.design.TileSize
 import com.danyt.meerkat.core.design.holdMenuSource
 import com.danyt.meerkat.core.design.rememberHoldMenuState
-import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -68,9 +70,13 @@ private const val EDIT_DIM = 0.72f
 private const val UNFOCUSED_DIM = 0.4f
 private const val TILE_SETTLE_MILLIS = 150
 
+/** A tool with more tabs than this lists them beside its tile, not over it. */
+private const val MAX_COVER_TABS = 4
+
 /**
- * Lays tiles out in as many equal columns as fit, never fewer than two. While [editing], a tile can be dragged
- * to a new slot and removed with its corner button. [onReorder] is called once, when a drag ends.
+ * Lays tiles out on a grid as wide as fits two or more large tiles; smaller tiles fill the space beside larger
+ * ones. While [editing], a tile can be dragged to a new place, removed with its corner button, and tapped to
+ * select it ([onSelect]) for changing its size. [onReorder] is called once, when a drag ends.
  *
  * Where tiles go is decided by [TileGridMath]. This composable only handles touch, animation, and drawing.
  */
@@ -81,6 +87,8 @@ internal fun TileGrid(
     onOpenFeature: (String) -> Unit,
     onRemove: (String) -> Unit,
     onReorder: (List<String>) -> Unit,
+    selected: String? = null,
+    onSelect: (String) -> Unit = {},
 ) {
     // Working copy so tiles can move while a drag is in progress, before the new order is saved.
     var order by remember { mutableStateOf(tiles) }
@@ -117,9 +125,10 @@ internal fun TileGrid(
         val grid = remember(constraints.maxWidth, density) {
             with(density) { TileGridMath.fit(constraints.maxWidth, MinTileWidth.roundToPx(), TileGap.roundToPx()) }
         }
-        fun slot(index: Int) = IntOffset(grid.slotX(index), grid.slotY(index))
+        val cells = remember(grid, order) { grid.place(order.map { it.size }) }
+        fun slot(index: Int) = cells.getOrNull(index)?.let { IntOffset(grid.x(it), grid.y(it)) } ?: IntOffset.Zero
 
-        Box(Modifier.fillMaxWidth().height(with(density) { grid.heightPx(order.size).toDp() })) {
+        Box(Modifier.fillMaxWidth().height(with(density) { grid.heightPx(cells).toDp() })) {
             order.forEachIndexed { index, item ->
                 key(item.route) {
                     val dragged = draggedRoute == item.route
@@ -164,6 +173,8 @@ internal fun TileGrid(
                         Modifier
                     }
                     val drag = if (editing) {
+                        // Keyed only on what the handler needs: a key that changes with every reorder (such as the
+                        // cells) would restart it, and with it the drag in progress.
                         Modifier.pointerInput(item.route, grid) {
                             detectDragGestures(
                                 onDragStart = {
@@ -180,12 +191,16 @@ internal fun TileGrid(
                                     dragOffset += amount
                                     val from = order.indexOfFirst { it.route == item.route }
                                     val moved = dragOffset.round()
-                                    val to = grid.targetIndex(from, moved.x, moved.y, order.size)
+                                    val sizes = order.map { it.size }
+                                    val to = grid.targetIndex(sizes, from, moved.x, moved.y)
                                     if (from >= 0 && to != from) {
+                                        val before = grid.place(sizes)[from]
                                         order = order.moved(from, to)
-                                        // Keep the tile under the finger now that its home slot has changed.
-                                        val shift = slot(from) - slot(to)
-                                        dragOffset += Offset(shift.x.toFloat(), shift.y.toFloat())
+                                        // Keep the tile under the finger now that its home place has changed.
+                                        val after = grid.place(order.map { it.size })[to]
+                                        val shiftX = grid.x(before) - grid.x(after)
+                                        val shiftY = grid.y(before) - grid.y(after)
+                                        dragOffset += Offset(shiftX.toFloat(), shiftY.toFloat())
                                     }
                                 },
                             )
@@ -197,15 +212,22 @@ internal fun TileGrid(
                     // A tool with tabs offers them on a long press, outside edit mode.
                     val tabs = item.tabs.takeIf { !editing && item.built }.orEmpty()
                     val tabMenu = rememberHoldMenuState()
+                    val cell = cells.getOrNull(index)
                     Box(
                         Modifier
                             .zIndex(if (focused) 1f else 0f)
                             .offset { if (dragged) target + dragOffset.round() else settled }
-                            .size(with(density) { grid.tilePx.toDp() })
+                            .size(
+                                width = with(density) { grid.spanPx(cell?.columns ?: 2).toDp() },
+                                height = with(density) { grid.spanPx(cell?.rows ?: 2).toDp() },
+                            )
                             .graphicsLayer {
                                 scaleX = lift
                                 scaleY = lift
                                 alpha = emphasis
+                                // Dimmed without an offscreen copy, which would cut off a small tile's remove
+                                // button where it hangs over the tile's corner.
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
                             }
                             // Tiles are translucent. A solid backing keeps the lifted tile from showing the
                             // ones beneath it.
@@ -217,7 +239,8 @@ internal fun TileGrid(
                         Tile(
                             title = title,
                             icon = item.icon,
-                            onClick = if (editing) null else ({ onOpenFeature(item.route) }),
+                            // While editing, a tap selects the tile, to change its size.
+                            onClick = if (editing) ({ onSelect(item.route) }) else ({ onOpenFeature(item.route) }),
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(if (tabs.isNotEmpty()) Modifier.holdMenuSource(tabMenu, openTab) else Modifier),
@@ -231,14 +254,21 @@ internal fun TileGrid(
                             action = if (editing) ({ RemoveButton(title) { onRemove(item.route) } }) else null,
                             onLongClick = if (tabs.isNotEmpty()) tabMenu::open else null,
                             onLongClickLabel = stringResource(R.string.tool_tabs_open),
+                            size = item.size,
+                            selected = editing && selected == item.route,
+                            // While editing, a tab's tile shows which tool it belongs to.
+                            cornerIcon = item.parent?.icon?.takeIf { editing },
                         )
                         if (tabs.isNotEmpty()) {
-                            // The tabs appear on the tile itself, under the finger.
+                            // A few tabs appear on a large tile itself, under the finger. More of them, or a
+                            // smaller tile, list them beside the tile instead.
                             HoldMenu(
                                 state = tabMenu,
-                                options = tabs.map { HoldMenuOption(stringResource(it.title), it.icon) },
+                                options = tabs.map { tab ->
+                                    HoldMenuOption(stringResource(tab.title), tab.icon)
+                                },
                                 onSelect = openTab,
-                                cover = true,
+                                cover = item.size == TileSize.Large && tabs.size <= MAX_COVER_TABS,
                             )
                         }
                     }

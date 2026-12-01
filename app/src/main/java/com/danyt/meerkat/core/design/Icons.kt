@@ -37,7 +37,7 @@ object AppIcons {
             ChevronRight, ChevronLeft, ChevronUp, ChevronDown, Check, Close, Search, Clock, Info, Home, Plus,
             Edit, Grid,
             Lan, Ports, Terminal, Traffic, Tools, Reports, Settings, Hotspot, Export, Trash, Wifi, Ethernet,
-            Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc,
+            Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
         ).map { it.name to it }
     }
 
@@ -223,6 +223,70 @@ object AppIcons {
             moveTo(11f, 17f); lineTo(20f, 17f)
         }
     }
+    /** A phone, for Device info. */
+    val Phone by lazy {
+        icon("Phone") {
+            roundRect(6.5f, 2.5f, 11f, 19f, 2.5f)
+            moveTo(10.5f, 18.5f); lineTo(13.5f, 18.5f)
+        }
+    }
+
+    /** A gauge, for the speed test. */
+    val Speed by lazy {
+        icon("Speed") {
+            moveTo(4.2f, 17f); arcTo(8.5f, 8.5f, 0f, true, true, 19.8f, 17f)
+            moveTo(12f, 14f); lineTo(16f, 9f)
+            circle(12f, 14f, 1.2f)
+        }
+    }
+
+    /** A pulse line, for ping. */
+    val Ping by lazy {
+        icon("Ping") {
+            moveTo(3f, 12f); lineTo(7.5f, 12f); lineTo(9.5f, 6f); lineTo(13.5f, 18f); lineTo(15.5f, 12f)
+            lineTo(21f, 12f)
+        }
+    }
+
+    /** Hops along a path, for traceroute. */
+    val Route by lazy {
+        icon("Route") {
+            circle(6f, 18f, 2f)
+            circle(18f, 6f, 2f)
+            moveTo(8f, 18f); lineTo(15f, 18f); arcTo(3f, 3f, 0f, false, false, 15f, 12f)
+            lineTo(9f, 12f); arcTo(3f, 3f, 0f, false, true, 9f, 6f); lineTo(16f, 6f)
+        }
+    }
+
+    /** A globe, for DNS lookup. */
+    val Dns by lazy {
+        icon("Dns") {
+            circle(12f, 12f, 9f)
+            moveTo(3f, 12f); lineTo(21f, 12f)
+            moveTo(12f, 3f); arcTo(14f, 14f, 0f, false, true, 12f, 21f)
+            moveTo(12f, 3f); arcTo(14f, 14f, 0f, false, false, 12f, 21f)
+        }
+    }
+
+    /** An ID card, for Whois. */
+    val IdCard by lazy {
+        icon("IdCard") {
+            roundRect(3f, 5f, 18f, 14f, 2.5f)
+            circle(8.5f, 11f, 2f)
+            moveTo(5.5f, 16f); arcTo(3.2f, 3.2f, 0f, false, true, 11.5f, 16f)
+            moveTo(14f, 10f); lineTo(18f, 10f)
+            moveTo(14f, 13.5f); lineTo(17f, 13.5f)
+        }
+    }
+
+    /** A power symbol, for Wake-on-LAN. */
+    val Power by lazy {
+        icon("Power", 2f) {
+            moveTo(12f, 3f); lineTo(12f, 11f)
+            moveTo(7.2f, 6.2f); arcTo(7.5f, 7.5f, 0f, true, false, 16.8f, 6.2f)
+        }
+    }
+
     val Reports by lazy {
         icon("Reports") {
             moveTo(7f, 3f); lineTo(14f, 3f); lineTo(19f, 8f); lineTo(19f, 21f); lineTo(7f, 21f); close()

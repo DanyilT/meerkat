@@ -159,6 +159,12 @@ internal val ReportKind.label: Int
         ReportKind.Bluetooth -> R.string.report_kind_bluetooth
         ReportKind.Cell -> R.string.report_kind_cell
         ReportKind.Nfc -> R.string.report_kind_nfc
+        ReportKind.Ping -> R.string.tool_ping_title
+        ReportKind.Traceroute -> R.string.tool_traceroute_title
+        ReportKind.Dns -> R.string.tool_dns_title
+        ReportKind.Whois -> R.string.tool_whois_title
+        ReportKind.Speed -> R.string.tool_speed_title
+        ReportKind.Device -> R.string.tool_device_title
     }
 
 private val ReportKind.icon
@@ -169,6 +175,12 @@ private val ReportKind.icon
         ReportKind.Bluetooth -> AppIcons.Bluetooth
         ReportKind.Cell -> AppIcons.Cell
         ReportKind.Nfc -> AppIcons.Nfc
+        ReportKind.Ping -> AppIcons.Ping
+        ReportKind.Traceroute -> AppIcons.Route
+        ReportKind.Dns -> AppIcons.Dns
+        ReportKind.Whois -> AppIcons.IdCard
+        ReportKind.Speed -> AppIcons.Speed
+        ReportKind.Device -> AppIcons.Phone
     }
 
 @Preview

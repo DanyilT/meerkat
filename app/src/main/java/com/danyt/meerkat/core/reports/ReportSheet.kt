@@ -77,7 +77,9 @@ fun ToolReportSheet(
     var savedId by rememberSaveable { mutableStateOf<String?>(null) }
     var failed by rememberSaveable { mutableStateOf(false) }
     if (visible) {
-        val snapshot = remember { report() }
+        // Cut to what a report file may hold, so the copy saved, exported, and checked for copies is one that
+        // can be read back.
+        val snapshot = remember { report().withinLimits() }
         ReportSheet(
             report = snapshot,
             hashes = hashes,

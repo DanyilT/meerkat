@@ -67,4 +67,29 @@ class NewToolsTest {
         )
         assertEquals(expected, update)
     }
+
+    private val tabs = mapOf(
+        "nearby" to listOf("nearby?tab=wifi", "nearby?tab=nfc"),
+        "tools" to listOf("tools/ping", "tools/dns"),
+    )
+
+    @Test
+    fun `on a fresh install no tab is new`() {
+        assertEquals(NewTabsUpdate(tabs.values.flatten().toSet(), emptySet()), reconcileNewTabs(tabs, null, null))
+    }
+
+    @Test
+    fun `when tabs are first tracked only those of a new tool are new`() {
+        val update = reconcileNewTabs(tabs, knownTools = setOf("lan", "nearby"), knownTabs = null)
+        assertEquals(setOf("tools/ping", "tools/dns"), update?.added)
+        assertEquals(tabs.values.flatten().toSet(), update?.known)
+    }
+
+    @Test
+    fun `a tab added to a known tool is new, and nothing changes once it is known`() {
+        val known = setOf("nearby?tab=wifi", "nearby?tab=nfc", "tools/ping")
+        val update = reconcileNewTabs(tabs, knownTools = setOf("nearby", "tools"), knownTabs = known)
+        assertEquals(NewTabsUpdate(known + "tools/dns", setOf("tools/dns")), update)
+        assertNull(reconcileNewTabs(tabs, setOf("nearby", "tools"), known + "tools/dns"))
+    }
 }

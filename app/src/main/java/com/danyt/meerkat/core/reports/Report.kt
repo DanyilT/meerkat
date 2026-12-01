@@ -14,6 +14,12 @@ enum class ReportKind(val code: String) {
     Bluetooth("bluetooth"),
     Cell("cell"),
     Nfc("nfc"),
+    Ping("ping"),
+    Traceroute("traceroute"),
+    Dns("dns"),
+    Whois("whois"),
+    Speed("speed"),
+    Device("device"),
 }
 
 /**
@@ -58,6 +64,22 @@ private const val MAX_ROWS = 20_000
 private const val MAX_COLUMNS = 32
 private const val MAX_DETAILS = 64
 private const val MAX_TEXT = 2_000
+
+/**
+ * This report cut down to what a report file may hold: texts longer than the reader accepts end in "…", and
+ * lists longer than it accepts are cut short. Without this, a report could be saved that can never be read back.
+ */
+fun Report.withinLimits(): Report {
+    fun fit(text: String) = if (text.length <= MAX_TEXT) text else text.take(MAX_TEXT - 1) + "…"
+    return copy(
+        title = fit(title),
+        details = details.take(MAX_DETAILS).map { (label, value) -> fit(label) to fit(value) },
+        columns = columns.take(MAX_COLUMNS).map(::fit),
+        rows = rows.take(MAX_ROWS).map { row -> row.take(MAX_COLUMNS).map(::fit) },
+        name = fit(name),
+        description = fit(description),
+    )
+}
 
 /**
  * Everything that makes up the scan the report records. Left out are the id, which only says where a copy is

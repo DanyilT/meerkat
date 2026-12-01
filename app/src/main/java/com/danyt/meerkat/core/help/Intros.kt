@@ -98,4 +98,12 @@ object IntroKeys {
     const val REPORTS = "reports"
     const val HOTSPOT = "hotspot"
     const val NEARBY = "nearby"
+    const val TOOLS = "tools"
+    const val DEVICE = "tools.device"
+    const val SPEED = "tools.speed"
+    const val PING = "tools.ping"
+    const val TRACEROUTE = "tools.traceroute"
+    const val DNS = "tools.dns"
+    const val WAKE = "tools.wol"
+    const val WHOIS = "tools.whois"
 }

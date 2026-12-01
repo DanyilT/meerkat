@@ -1,6 +1,5 @@
 package com.danyt.meerkat.feature.settings
 
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -256,6 +257,18 @@ private fun SettingsContent(
                     value = LICENSE_NAME,
                     chevron = true,
                     onClick = onOpenLicense,
+                )
+                // The legal pages open in the browser; nothing is loaded until tapped.
+                val uriHandler = LocalUriHandler.current
+                GroupedRow(
+                    title = stringResource(R.string.settings_privacy_policy),
+                    chevron = true,
+                    onClick = { runCatching { uriHandler.openUri(PRIVACY_URL) } },
+                )
+                GroupedRow(
+                    title = stringResource(R.string.settings_terms),
+                    chevron = true,
+                    onClick = { runCatching { uriHandler.openUri(TERMS_URL) } },
                 )
             }
         }
