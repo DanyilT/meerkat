@@ -40,10 +40,28 @@ class NewToolsTest {
     }
 
     @Test
-    fun `with the default dashboard new tools show anyway and only get the badge`() {
-        val update =
-            reconcileNewTools(listOf("lan", "hotspot"), layout = null, known = setOf("lan"), fresh = emptySet())
-        assertEquals(NewToolsUpdate(null, setOf("lan", "hotspot"), setOf("hotspot")), update)
+    fun `the default dashboard shows working tools before Soon ones`() {
+        assertEquals(
+            listOf("lan", "tools", "reports", "ssh", "traffic"),
+            defaultDashboard(built = listOf("lan", "tools", "reports"), soon = listOf("ssh", "traffic")),
+        )
+    }
+
+    @Test
+    fun `on the default dashboard a new tool goes after the others and before Soon, and stays there`() {
+        // SSH has just been finished: it was "Soon", between LAN and Tools in the catalog.
+        val update = reconcileNewTools(
+            built = listOf("lan", "ssh", "tools"),
+            layout = null,
+            known = setOf("lan", "tools"),
+            fresh = emptySet(),
+            soon = listOf("traffic"),
+        )
+        // The order is saved, so SSH keeps its place once its badge is gone.
+        assertEquals(
+            NewToolsUpdate(listOf("lan", "tools", "ssh", "traffic"), setOf("lan", "tools", "ssh"), setOf("ssh")),
+            update,
+        )
     }
 
     @Test

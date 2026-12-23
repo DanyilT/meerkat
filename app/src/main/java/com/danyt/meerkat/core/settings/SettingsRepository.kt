@@ -89,8 +89,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
      * @param built routes of the tools that work in this version, in catalog order.
      * @param tabs routes of each working tool's tabs and sub-tools, by the tool's route. New ones get a "New"
      *   badge but are not put on the dashboard; see [reconcileNewTabs].
+     * @param soon routes of the tools not built yet, in catalog order, which stay after the working ones.
      */
-    suspend fun reconcileTools(built: List<String>, tabs: Map<String, List<String>> = emptyMap()) {
+    suspend fun reconcileTools(
+        built: List<String>,
+        tabs: Map<String, List<String>> = emptyMap(),
+        soon: List<String> = emptyList(),
+    ) {
         dataStore.edit { preferences ->
             val layoutBefore = preferences[Keys.dashboardTiles]?.split(ROUTE_SEPARATOR)?.filter { it.isNotEmpty() }
             val toolsBefore = preferences[Keys.knownTools] ?: layoutBefore?.filter { it in built }?.toSet()
@@ -103,6 +108,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 layout = layoutBefore,
                 known = preferences[Keys.knownTools],
                 fresh = preferences[Keys.newTools].orEmpty(),
+                soon = soon,
             ) ?: return@edit
             update.layout?.let { preferences[Keys.dashboardTiles] = it.joinToString(ROUTE_SEPARATOR) }
             preferences[Keys.knownTools] = update.known

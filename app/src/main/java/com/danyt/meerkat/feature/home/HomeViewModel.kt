@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.design.TileSize
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.ThemeMode
+import com.danyt.meerkat.core.settings.defaultDashboard
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -104,9 +105,13 @@ class HomeViewModel(
                     )
                 }
             }
-            // Until the user customizes the dashboard, every tool is shown in catalog order.
+            // Until the user customizes the dashboard, every tool is shown: the working ones first, then "Soon".
             val byRoute = (tools + tabItems).associateBy { it.route }
-            val tiles = settings.dashboardTiles?.mapNotNull(byRoute::get) ?: tools
+            val defaultTiles = defaultDashboard(
+                built = tools.filter { it.built }.map { it.route },
+                soon = tools.filterNot { it.built }.map { it.route },
+            )
+            val tiles = (settings.dashboardTiles ?: defaultTiles).mapNotNull(byRoute::get)
             val onDashboard = tiles.map { it.route }.toSet()
             HomeUiState(
                 tiles = tiles,
@@ -131,6 +136,7 @@ class HomeViewModel(
             settingsRepository.reconcileTools(
                 built = built.map { it.route },
                 tabs = built.associate { tool -> tool.route to tool.tabs.map { it.route } },
+                soon = items.filterNot { it.built }.map { it.route },
             )
         }
     }
