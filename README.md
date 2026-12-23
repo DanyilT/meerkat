@@ -1,6 +1,6 @@
 # Meerkat Toolbox
 
-![GitHub release (latest)](https://img.shields.io/github/v/release/danyilt/meerkat)
+[![GitHub release](https://img.shields.io/github/v/release/danyilt/meerkat?include_prereleases)](https://github.com/DanyilT/meerkat/releases)
 
 An open-source Android toolkit for looking at networks and radios: find devices on your network, check
 ports, see the Wi-Fi networks, Bluetooth devices, mobile cells, and NFC tags around you, and run everyday
@@ -57,7 +57,7 @@ Wi-Fi and Bluetooth are asked for with "never for location": the app never works
 
 ## Install
 
-- Google Play: coming soon.
+- Get on [Google Play](https://play.google.com/store/apps/details?id=com.danyt.meerkat).
 - Download the APK from [Releases](https://github.com/DanyilT/meerkat/releases). The Play and GitHub builds may be signed with different keys; if so, uninstall one before installing the other.
 
 ## Build
