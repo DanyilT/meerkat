@@ -1,0 +1,78 @@
+# Meerkat Toolbox
+
+![GitHub release (latest)](https://img.shields.io/github/v/release/danyilt/meerkat)
+
+An open-source Android toolkit for looking at networks and radios: find devices on your network, check
+ports, see the Wi-Fi networks, Bluetooth devices, mobile cells, and NFC tags around you, and run everyday
+network tools. No root, no account, no ads, and no tracking.
+
+> [!TIP]  
+> Status: beta. Android 7.0 or newer.
+
+## What it does
+
+- **LAN scanner.** Finds the devices on your network by ping, TCP, and UDP, with names from DNS, mDNS, and NetBIOS. Quick, Full, and Custom profiles. Each device has its own page with a port scan and Wake-on-LAN.
+- **Port scanner.** TCP or UDP, on common ports, 1 to 1024, or your own list, with service names.
+- **Nearby.**
+  - Wi-Fi: networks in range, a channel chart, filters, and access point details.
+  - Bluetooth: classic and Low Energy devices.
+  - Cellular: the cells your phone sees, on both SIMs.
+  - NFC: what a tag is and what it does. Reading a bank card's number is off by default and never stored.
+- **Hotspot.** Your hotspot's status, a local-only hotspot with a QR code to join it, and a scan of the
+  devices connected to it.
+- **Tools.**
+  - Device info: a phone you can look inside, layer by layer.
+  - Speed test: over the internet, or between two phones on the same Wi-Fi.
+  - Network checks: ping, traceroute, DNS lookup, whois, and Wake-on-LAN.
+- **Reports.** Save any result, encrypted, inside the app. Export it as text, CSV, or JSON, or import a JSON report back.
+- A dashboard you can arrange, light and dark themes, and an accent color of your choice.
+
+Some things need a rooted phone, so they are not here: SYN scans, reading the ARP table (MAC addresses of every device), controlling hotspot clients, and Wi-Fi monitor mode.
+
+## Privacy
+
+- No analytics, no crash reporting, no ads, no account.
+- The app goes on the network only when you start a scan or a tool. It contacts outside services only for these, and only when you start them:
+  - Speed test over the internet: Cloudflare's speed test servers, after you agree to it on screen.
+  - Whois: whois.iana.org and the registry it points to.
+  - Maker list: a one-off download of the IEEE MAC address registry, when you tap it in settings.
+  - DNS lookup: the DNS server you choose.
+- Saved reports are encrypted (AES-256-GCM) with a key kept in the Android Keystore. Nothing is backed up to the cloud. Exported files are plain files, so they are not encrypted.
+
+**Privacy policy:** [privacy.html](https://danyilt.github.io/meerkat/privacy.html)  
+**Terms of use:** [terms.html](https://danyilt.github.io/meerkat/terms.html)
+
+## Permissions
+
+| Permission | Why | Asked |
+|---|---|---|
+| Internet, network state | Scans and tools | At install |
+| Local network (Android 17+) | Scanning devices on your network | Before the first local scan |
+| Nearby Wi-Fi devices (Android 13+) | Wi-Fi networks, local-only hotspot | When you open those tools |
+| Nearby devices, Bluetooth scan (Android 12+) | Bluetooth devices | When you open the Bluetooth tab |
+| Location | Mobile cells; Wi-Fi scans; Bluetooth on Android 11 and older | When you open those tabs |
+| NFC | Reading tags | At install |
+
+Wi-Fi and Bluetooth are asked for with "never for location": the app never works out where you are.
+
+## Install
+
+- Google Play: coming soon.
+- Download the APK from [Releases](https://github.com/DanyilT/meerkat/releases). The Play and GitHub builds may be signed with different keys; if so, uninstall one before installing the other.
+
+## Build
+
+Needs Android Studio (its bundled JDK is enough) or JDK 17 or newer with the Android SDK.
+
+```sh
+./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+./gradlew test            # unit tests
+```
+
+Release builds are shrunk with R8 and signed with the key named in `keystore.properties`, which is never committed. Copy `keystore.properties.example`, fill it in, then run `./gradlew assembleRelease` (APK) or `./gradlew bundleRelease` (Play bundle). Without that file, release builds come out unsigned.
+
+Kotlin and Jetpack Compose. Apart from AndroidX and Kotlin's own libraries, the only one is Haze (blur). There is no dependency injection framework and no networking library: DNS, whois, ping, and the scan engine are written here.
+
+## License
+
+Copyright [Danyil Tymchuk](https://github.com/DanyilT). Licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). See [LICENSE](LICENSE).
