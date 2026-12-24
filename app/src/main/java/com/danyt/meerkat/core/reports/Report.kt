@@ -6,8 +6,12 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Which tool a report came from. [code] is the name used in files, so it must never change. */
-enum class ReportKind(val code: String) {
+/**
+ * Which tool a report came from. [code] is the name used in files, so it must never change.
+ *
+ * @property rawOutput whether the rows are lines another device printed, which only line up in a fixed-width font.
+ */
+enum class ReportKind(val code: String, val rawOutput: Boolean = false) {
     Lan("lan"),
     Ports("ports"),
     Wifi("wifi"),
@@ -20,6 +24,8 @@ enum class ReportKind(val code: String) {
     Whois("whois"),
     Speed("speed"),
     Device("device"),
+    Telnet("telnet", rawOutput = true),
+    Netcat("netcat"),
 }
 
 /**
@@ -65,20 +71,68 @@ private const val MAX_COLUMNS = 32
 private const val MAX_DETAILS = 64
 private const val MAX_TEXT = 2_000
 
+/** How much of [MAX_REPORT_BYTES] the rows may take. The rest is for the title, the details, and the notes. */
+private const val MAX_ROWS_BYTES = MAX_REPORT_BYTES - 256 * 1024
+
 /**
  * This report cut down to what a report file may hold: texts longer than the reader accepts end in "…", and
  * lists longer than it accepts are cut short. Without this, a report could be saved that can never be read back.
  */
 fun Report.withinLimits(): Report {
     fun fit(text: String) = if (text.length <= MAX_TEXT) text else text.take(MAX_TEXT - 1) + "…"
+    var bytes = 0
     return copy(
         title = fit(title),
         details = details.take(MAX_DETAILS).map { (label, value) -> fit(label) to fit(value) },
         columns = columns.take(MAX_COLUMNS).map(::fit),
-        rows = rows.take(MAX_ROWS).map { row -> row.take(MAX_COLUMNS).map(::fit) },
+        rows = rows.asSequence().take(MAX_ROWS).map { row -> row.take(MAX_COLUMNS).map(::fit) }
+            .takeWhile { row ->
+                bytes += rowBytes(row)
+                bytes <= MAX_ROWS_BYTES
+            }
+            .toList(),
         name = fit(name),
         description = fit(description),
     )
+}
+
+/** The last of [rows] that fit into a report file. For logs, where the newest lines matter most. */
+fun lastRowsWithinLimits(rows: List<List<String>>): List<List<String>> {
+    var bytes = 0
+    val kept = rows.asReversed().asSequence().take(MAX_ROWS).takeWhile { row ->
+        bytes += rowBytes(row)
+        bytes <= MAX_ROWS_BYTES
+    }.count()
+    return if (kept == rows.size) rows else rows.takeLast(kept)
+}
+
+/** [text] in pieces no longer than a report file's texts may be, so a long line continues on the next row. */
+fun reportPieces(text: String): List<String> {
+    if (text.length <= MAX_TEXT) return listOf(text)
+    val pieces = mutableListOf<String>()
+    var from = 0
+    while (from < text.length) {
+        var end = (from + MAX_TEXT).coerceAtMost(text.length)
+        // Not between the two halves of a character outside the basic range, such as an emoji.
+        if (end < text.length && text[end].isLowSurrogate() && end - 1 > from) end--
+        pieces += text.substring(from, end)
+        from = end
+    }
+    return pieces
+}
+
+/** How many bytes [row] takes in a report file, or slightly more. */
+private fun rowBytes(row: List<String>): Int = 3 + row.sumOf { cell ->
+    3 + cell.sumOf { char ->
+        val bytes: Int = when {
+            char < ' ' -> 6
+            char == '"' || char == '\\' -> 2
+            char.code < 0x80 -> 1
+            char.code < 0x800 || char.isSurrogate() -> 2
+            else -> 3
+        }
+        bytes
+    }
 }
 
 /**

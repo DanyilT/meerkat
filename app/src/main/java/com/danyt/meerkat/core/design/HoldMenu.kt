@@ -14,7 +14,10 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -35,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -207,7 +211,11 @@ fun HoldMenu(
         }
     }
     if (!cover) {
-        Menu(expanded = state.isOpen, onDismiss = state::close) { items(Modifier) }
+        // As tall as the screen allows: an option that has to be scrolled to cannot be reached by sliding.
+        val insets = WindowInsets.safeDrawing.asPaddingValues()
+        val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+        val room = screen - insets.calculateTopPadding() - insets.calculateBottomPadding() - ScreenEdge * 2
+        Menu(expanded = state.isOpen, onDismiss = state::close, maxHeight = room) { items(Modifier) }
         return
     }
     CoverMenu(state, coverShape) { items(Modifier.weight(1f)) }
@@ -253,6 +261,9 @@ private fun CoverMenu(
         }
     }
 }
+
+/** The least space between a menu and the edges of the screen's safe part. */
+private val ScreenEdge = 4.dp
 
 /** Puts the popup exactly where its anchor is. */
 private object OverAnchor : PopupPositionProvider {

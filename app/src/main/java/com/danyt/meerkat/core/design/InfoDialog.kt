@@ -1,6 +1,5 @@
 package com.danyt.meerkat.core.design
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -10,32 +9,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import kotlinx.coroutines.delay
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.foundation.text.InlineTextContent
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.hazeSource
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,20 +24,40 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -67,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.danyt.meerkat.R
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.delay
 
 private val InfoShape = RoundedCornerShape(28.dp)
 
@@ -134,7 +135,8 @@ private fun InfoCard(
     // Like a screen title: the title stays put, and once the text scrolls under it, it turns into a glass bar.
     val covered by remember { derivedStateOf { (scroll.value / fadePx).coerceIn(0f, 1f) } }
     val blurSource = if (isBlurSupported()) Modifier.hazeSource(hazeState) else Modifier
-    Box(
+    TitledLayout(
+        onTitleMeasured = { titleHeight = it },
         modifier = modifier
             .widthIn(max = 460.dp)
             .fillMaxWidth()
@@ -146,12 +148,18 @@ private fun InfoCard(
             modifier = Modifier
                 .then(blurSource)
                 .verticalScroll(scroll)
+                // Room for the title inside what scrolls, so the text can pass under it.
+                .layout { measurable, constraints ->
+                    val top = titleHeight
+                    val text = measurable.measure(constraints)
+                    layout(text.width, text.height + top) { text.place(0, top) }
+                }
                 .padding(horizontal = 22.dp)
-                .padding(top = with(density) { titleHeight.toDp() }, bottom = 22.dp),
+                .padding(bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content,
         )
-        Box(Modifier.fillMaxWidth().onSizeChanged { titleHeight = it.height }) {
+        Box(Modifier.fillMaxWidth()) {
             GlassSurface(Modifier.matchParentSize().graphicsLayer { alpha = covered }, hazeState = hazeState)
             Hairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = covered })
             Column {
@@ -174,6 +182,24 @@ private fun InfoCard(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Lays out the text of an info window and, over its top, the title. The title is measured first and its height told
+ * to [onTitleMeasured], so the text already knows how much room to leave when it is measured itself.
+ */
+@Composable
+private fun TitledLayout(onTitleMeasured: (Int) -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { (text, title), constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        val placedTitle = title.measure(loose)
+        onTitleMeasured(placedTitle.height)
+        val placedText = text.measure(loose)
+        layout(placedText.width, maxOf(placedText.height, placedTitle.height)) {
+            placedText.place(0, 0)
+            placedTitle.place(0, 0)
         }
     }
 }

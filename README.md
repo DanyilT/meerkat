@@ -24,6 +24,8 @@ network tools. No root, no account, no ads, and no tracking.
   - Device info: a phone you can look inside, layer by layer.
   - Speed test: over the internet, or between two phones on the same Wi-Fi.
   - Network checks: ping, traceroute, DNS lookup, whois, and Wake-on-LAN.
+  - Telnet: a full terminal, with colors, scrolling, and the keys phone keyboards lack.
+  - Netcat: raw TCP and UDP, as text or hex. Connect to a port, or wait for others on one.
 - **Reports.** Save any result, encrypted, inside the app. Export it as text, CSV, or JSON, or import a JSON report back.
 - A dashboard you can arrange, light and dark themes, and an accent color of your choice.
 
@@ -37,6 +39,7 @@ Some things need a rooted phone, so they are not here: SYN scans, reading the AR
   - Whois: whois.iana.org and the registry it points to.
   - Maker list: a one-off download of the IEEE MAC address registry, when you tap it in settings.
   - DNS lookup: the DNS server you choose.
+  - Telnet and Netcat: the host you enter. Neither is encrypted.
 - Saved reports are encrypted (AES-256-GCM) with a key kept in the Android Keystore. Nothing is backed up to the cloud. Exported files are plain files, so they are not encrypted.
 
 **Privacy policy:** [privacy.html](https://danyilt.github.io/meerkat/privacy.html)  
@@ -69,9 +72,11 @@ Needs Android Studio (its bundled JDK is enough) or JDK 17 or newer with the And
 ./gradlew test            # unit tests
 ```
 
+Debug builds have an app ID of their own, so they install next to the released app, as "Meerkat Debug".
+
 Release builds are shrunk with R8 and signed with the key named in `keystore.properties`, which is never committed. Copy `keystore.properties.example`, fill it in, then run `./gradlew assembleRelease` (APK) or `./gradlew bundleRelease` (Play bundle). Without that file, release builds come out unsigned.
 
-Kotlin and Jetpack Compose. Apart from AndroidX and Kotlin's own libraries, the only one is Haze (blur). There is no dependency injection framework and no networking library: DNS, whois, ping, and the scan engine are written here.
+Kotlin and Jetpack Compose. Apart from AndroidX and Kotlin's own libraries, the only one is Haze (blur). There is no dependency injection framework and no networking library: DNS, whois, ping, telnet, the terminal, and the scan engine are written here.
 
 ## License
 

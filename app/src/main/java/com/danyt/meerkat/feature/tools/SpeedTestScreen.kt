@@ -50,6 +50,8 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
+import com.danyt.meerkat.core.design.KeepScreenOn
+import com.danyt.meerkat.core.design.LeaveEffect
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
@@ -63,7 +65,6 @@ import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
-import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.speed.InternetSpeedTest
@@ -210,6 +211,11 @@ class SpeedTestViewModel(
         }
     }
 
+    /** Called when the screen is no longer seen. Waiting ends then, as nobody would notice who uses the port. */
+    fun leaveScreen() {
+        if (_state.value.listening) stop()
+    }
+
     fun stop() {
         job?.cancel()
         job = null
@@ -233,10 +239,13 @@ fun SpeedTestScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val consent by viewModel.consent.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LeaveEffect(viewModel::leaveScreen)
+    // Waiting ends with the display, and the other device may be a walk away.
+    KeepScreenOn(state.listening)
     // Local tests need Android's local network permission; the action runs once it is given.
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val askLocalAccess = rememberLocalNetworkRequest { granted ->
-        if (granted) pending?.invoke()
+    val askLocalAccess = rememberLocalAccess {
+        pending?.invoke()
         pending = null
     }
     val local = { action: () -> Unit ->

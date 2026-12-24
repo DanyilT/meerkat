@@ -165,6 +165,8 @@ internal val ReportKind.label: Int
         ReportKind.Whois -> R.string.tool_whois_title
         ReportKind.Speed -> R.string.tool_speed_title
         ReportKind.Device -> R.string.tool_device_title
+        ReportKind.Telnet -> R.string.tool_telnet_title
+        ReportKind.Netcat -> R.string.tool_netcat_title
     }
 
 private val ReportKind.icon
@@ -181,6 +183,8 @@ private val ReportKind.icon
         ReportKind.Whois -> AppIcons.IdCard
         ReportKind.Speed -> AppIcons.Speed
         ReportKind.Device -> AppIcons.Phone
+        ReportKind.Telnet -> AppIcons.Terminal
+        ReportKind.Netcat -> AppIcons.Plug
     }
 
 @Preview

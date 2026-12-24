@@ -1,8 +1,6 @@
 package com.danyt.meerkat.feature.nearby
 
 import android.Manifest
-import android.view.WindowManager
-import androidx.compose.runtime.DisposableEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -26,6 +24,7 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.HideFromScreenshots
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
@@ -88,11 +87,7 @@ fun NearbyScreen(
 
     // Bank card details on screen: keep them out of screenshots and the recent apps view.
     val secret = tab == NearbyTab.Nfc && nfc.cardDetailsAllowed && nfc.tags.any { it.card != null }
-    DisposableEffect(secret, activity) {
-        val window = activity?.window
-        if (secret) window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { if (secret) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
+    HideFromScreenshots(secret)
 
     // Only the radio of the tab in front is used, and only while the app is in front.
     val lifecycle = LocalLifecycleOwner.current.lifecycle

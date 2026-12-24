@@ -1,5 +1,6 @@
 package com.danyt.meerkat.core.speed
 
+import com.danyt.meerkat.core.net.closingOnCancel
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import java.io.IOException
 import java.io.InputStream
@@ -32,11 +33,14 @@ sealed interface LanServerEvent {
  * The waiting side of a LAN speed test between two devices running this app. It listens on [LAN_SPEED_PORT] while the
  * user keeps the screen open, takes one test at a time, and accepts only devices on the local network that
  * open with the test's greeting.
+ *
+ * @param accepts whether a device may run a test. It gets the device's address and the one of this device it came to;
+ *   see [com.danyt.meerkat.core.net.NearNetworks.admit].
  */
 class LanSpeedServer(
     private val port: Int = LAN_SPEED_PORT,
     private val durationMillis: Long = DURATION_MILLIS,
-    private val accepts: (InetAddress) -> Boolean = { it.isOnLocalNetwork() },
+    private val accepts: (peer: InetAddress, at: InetAddress) -> Boolean = { peer, _ -> peer.isOnLocalNetwork() },
 ) {
 
     /**
@@ -72,7 +76,7 @@ class LanSpeedServer(
                 socket.use {
                     val from = socket.inetAddress
                     // Only devices on this network, never the internet.
-                    if (!accepts(from)) return@use
+                    if (!accepts(from, socket.localAddress)) return@use
                     socket.soTimeout = IO_TIMEOUT_MILLIS
                     val request = try {
                         readLine(socket.getInputStream())

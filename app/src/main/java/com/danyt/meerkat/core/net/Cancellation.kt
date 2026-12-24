@@ -1,4 +1,4 @@
-package com.danyt.meerkat.core.speed
+package com.danyt.meerkat.core.net
 
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean

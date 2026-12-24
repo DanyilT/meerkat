@@ -73,7 +73,9 @@ class AppContainer(context: Context) {
     val wakeOnLan: WakeOnLan by lazy { WakeOnLan() }
     val internetSpeedTest: InternetSpeedTest by lazy { InternetSpeedTest() }
     val lanSpeedClient: LanSpeedClient by lazy { LanSpeedClient() }
-    val lanSpeedServer: LanSpeedServer by lazy { LanSpeedServer() }
+    val lanSpeedServer: LanSpeedServer by lazy {
+        LanSpeedServer(accepts = { peer, at -> localNetwork.near().admit(peer, at) })
+    }
     val deviceInfoReader: DeviceInfoReader by lazy { DeviceInfoReader(appContext) }
 
     // The Nearby tool's radios. Each reads only while its tab is in front.

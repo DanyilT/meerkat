@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import java.io.IOException
@@ -136,6 +137,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** Remembers the size of the text in terminals, in sp. */
+    suspend fun setTerminalTextSize(size: Float) {
+        dataStore.edit { it[Keys.terminalTextSize] = size }
+    }
+
     /** Remembers whether the user agreed to the internet speed test contacting Cloudflare. */
     suspend fun setSpeedTestConsent(agreed: Boolean) {
         dataStore.edit { it[Keys.speedTestConsent] = agreed }
@@ -252,6 +258,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 val port = fields.getOrNull(3)?.toIntOrNull() ?: return@mapNotNull null
                 WakeDevice(fields[0], fields[1], fields[2], port)
             },
+            terminalTextSize = preferences[Keys.terminalTextSize],
         )
     }
 
@@ -297,6 +304,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val knownTabs = stringSetPreferencesKey("known_tabs")
         val speedTestConsent = booleanPreferencesKey("speed_test_consent")
         val wakeDevices = stringPreferencesKey("wake_devices")
+        val terminalTextSize = floatPreferencesKey("terminal_text_size")
     }
 
     private companion object {

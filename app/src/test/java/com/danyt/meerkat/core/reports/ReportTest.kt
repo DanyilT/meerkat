@@ -54,6 +54,35 @@ class ReportTest {
     }
 
     @Test
+    fun `a report never grows past what can be read back`() {
+        // Each cell is allowed, and together they are far too much. Quotes and "é" take more room in the file.
+        val rows = List(3_000) { index -> listOf("$index", "\"é".repeat(900), "x") }
+        val fitted = report.copy(rows = rows).withinLimits()
+        assertTrue(fitted.rows.size in 100 until rows.size)
+        val json = fitted.toJson()
+        assertTrue(json.toByteArray().size <= MAX_REPORT_BYTES)
+        assertEquals(fitted, reportFromJson(json))
+        // A log keeps its end rather than its start.
+        val latest = lastRowsWithinLimits(rows)
+        assertEquals("2999", latest.last().first())
+        assertTrue(latest.size < rows.size)
+        assertEquals(latest, report.copy(rows = latest).withinLimits().rows)
+        assertEquals(report.rows, lastRowsWithinLimits(report.rows))
+    }
+
+    @Test
+    fun `long lines go on in the next row, without cutting characters`() {
+        assertEquals(listOf("short"), reportPieces("short"))
+        val long = "a" + "🙂".repeat(3_000)
+        val pieces = reportPieces(long)
+        assertTrue(pieces.size > 1)
+        assertEquals(long, pieces.joinToString(""))
+        assertTrue(pieces.none { it.first().isLowSurrogate() })
+        val fitted = report.copy(rows = pieces.map { listOf(it, "", "") }).withinLimits()
+        assertEquals(pieces, fitted.rows.map { it.first() })
+    }
+
+    @Test
     fun `the JSON reader handles the whole syntax`() {
         val value = Json.read(""" { "a" : [1, -2.5, true, false, null, "xA\n\/"], "b" : {} , "c":[] } """)
         val expected = mapOf(

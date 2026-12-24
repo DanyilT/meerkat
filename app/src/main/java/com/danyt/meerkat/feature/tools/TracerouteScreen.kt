@@ -45,7 +45,6 @@ import com.danyt.meerkat.core.net.TraceHop
 import com.danyt.meerkat.core.net.Tracer
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
-import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 import com.danyt.meerkat.core.reports.ReportStore
 import java.io.IOException
 import java.net.InetAddress
@@ -163,7 +162,7 @@ fun TracerouteScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val copy = rememberCopyText()
-    val askLocalAccess = rememberLocalNetworkRequest { granted -> if (granted) viewModel.start(localAccess = true) }
+    val askLocalAccess = rememberLocalAccess { viewModel.start(localAccess = true) }
     LaunchedEffect(state.problem) {
         if (state.problem == PingProblem.NeedsLocalAccess) {
             viewModel.clearProblem()

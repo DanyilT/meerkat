@@ -17,17 +17,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,9 +35,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -55,18 +58,27 @@ private val MenuMaxHeight = 380.dp
  * A small list of choices that opens next to the element it belongs to. Place it inside the same Box as that
  * element. It opens below when there is room and above otherwise, a few dp away, lined up with the element's
  * right edge. Back or a tap outside closes it.
+ *
+ * @param maxHeight how tall it may get before it scrolls.
  */
 @Composable
-fun Menu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Menu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    maxHeight: Dp = MenuMaxHeight,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colors = AppTheme.colors
     val animate = AppTheme.animationsEnabled
     // Kept on screen until the closing fade has finished.
     val state = remember { MutableTransitionState(false) }
     state.targetState = expanded
     if (!state.currentState && !state.targetState) return
-    val gap = with(LocalDensity.current) { MenuGap.roundToPx() }
+    val density = LocalDensity.current
+    val gap = with(density) { MenuGap.roundToPx() }
+    val top = WindowInsets.safeDrawing.getTop(density)
     Popup(
-        popupPositionProvider = remember(gap) { AttachedPosition(gap) },
+        popupPositionProvider = remember(gap, top) { AttachedPosition(gap, top) },
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
@@ -87,7 +99,7 @@ fun Menu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnSc
                     .background(colors.elevated)
                     .border(1.dp, colors.outline, MenuShape)
                     // A long list scrolls instead of running off the screen.
-                    .heightIn(max = MenuMaxHeight)
+                    .heightIn(max = maxHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 6.dp),
                 content = content,
@@ -132,8 +144,11 @@ fun MenuItem(
     }
 }
 
-/** Below the anchor when the menu fits there, otherwise above it, [gap] pixels away; right edges aligned. */
-private class AttachedPosition(private val gap: Int) : PopupPositionProvider {
+/**
+ * Below the anchor when the menu fits there, otherwise above it, [gap] pixels away; right edges aligned. Where it
+ * fits neither way it covers the anchor, starting [top] pixels from the top, below the status bar.
+ */
+private class AttachedPosition(private val gap: Int, private val top: Int) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -146,7 +161,7 @@ private class AttachedPosition(private val gap: Int) : PopupPositionProvider {
         val y = if (below + popupContentSize.height <= windowSize.height) {
             below
         } else {
-            (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0)
+            (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(top)
         }
         return IntOffset(x, y)
     }

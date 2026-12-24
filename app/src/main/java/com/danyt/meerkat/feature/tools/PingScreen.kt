@@ -53,7 +53,6 @@ import com.danyt.meerkat.core.net.PingTally
 import com.danyt.meerkat.core.net.Pinger
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
-import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 import com.danyt.meerkat.core.reports.ReportStore
 import java.io.IOException
 import java.net.UnknownHostException
@@ -187,7 +186,7 @@ fun PingScreen(viewModel: PingViewModel, intros: Intros, onBack: () -> Unit, onO
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
-    val askLocalAccess = rememberLocalNetworkRequest { granted -> if (granted) viewModel.start(localAccess = true) }
+    val askLocalAccess = rememberLocalAccess { viewModel.start(localAccess = true) }
     val start = { viewModel.start(hasLocalNetworkAccess(context)) }
     // A local target needs Android's local network permission: ask, then start again once it is given.
     LaunchedEffect(state.problem) {

@@ -11,17 +11,18 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -57,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -67,11 +70,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.danyt.meerkat.R
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 
 private val BarHeight = 60.dp
+
+/** Less than this above the keyboard is little: the bars would take most of it. */
+private val TightHeight = 280.dp
 private val CollapseDistance = 24.dp
 /** How long a title must be held before it shows what a tap does. Shared with [InfoDialog]. */
 internal const val HOLD_REVEAL_MILLIS = 180L
@@ -114,6 +121,81 @@ fun AppScaffold(
             else (listState.firstVisibleItemScrollOffset / collapsePx).coerceIn(0f, 1f)
         }
     }
+    val sideInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+
+    // Capturing the list for blur has a cost, so it is skipped entirely while blur is off or unsupported.
+    val blurSource = if (isBlurSupported()) Modifier.hazeSource(hazeState) else Modifier
+    Box(modifier.fillMaxSize().background(colors.background)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().then(blurSource).then(sideInsets),
+            state = listState,
+            contentPadding = PaddingValues(
+                top = topInset + BarHeight + 8.dp,
+                bottom = insets.calculateBottomPadding() + 32.dp,
+            ),
+            content = content,
+        )
+
+        TopRow(title, onTitleClick, actions, collapsed = { collapsed }, hazeState)
+    }
+}
+
+/**
+ * Screen container for content that manages its own space instead of scrolling as a list, such as a terminal. It
+ * has the same top row as [AppScaffold], always in its small form, and gives [content] the space between that row
+ * and the keyboard or the bottom of the screen. Where the keyboard leaves little of the height, as on a phone held
+ * sideways, the row and the status bar go away until it is closed.
+ *
+ * @param title shown on the left.
+ * @param onTitleClick called when the title is tapped; screens use it to go back.
+ * @param actions buttons on the right of the title.
+ */
+@Composable
+fun AppPane(
+    title: String,
+    modifier: Modifier = Modifier,
+    onTitleClick: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current
+    val keyboard = WindowInsets.ime
+    val tight by remember(density, window, keyboard) {
+        derivedStateOf {
+            val covered = keyboard.getBottom(density)
+            covered > 0 && window.containerSize.height - covered < with(density) { TightHeight.roundToPx() }
+        }
+    }
+    HideStatusBar(active = tight)
+    Box(modifier.fillMaxSize().background(AppTheme.colors.background)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(top = if (tight) 0.dp else BarHeight),
+            content = content,
+        )
+        if (!tight) TopRow(title, onTitleClick, actions, collapsed = { 1f }, hazeState = null)
+    }
+}
+
+/**
+ * The top row of a screen: the title on the left, [actions] on the right.
+ *
+ * @param collapsed how far the row has shrunk, from 0 (large title, no bar) to 1 (small title on a glass bar).
+ * @param hazeState the content to blur behind the bar, or null when nothing scrolls under it.
+ */
+@Composable
+private fun TopRow(
+    title: String,
+    onTitleClick: (() -> Unit)?,
+    actions: @Composable RowScope.() -> Unit,
+    collapsed: () -> Float,
+    hazeState: HazeState?,
+) {
+    val colors = AppTheme.colors
+    val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
     // Tapping the title goes back, and slides a back chevron in from the left, pushing the title aside.
     val animate = AppTheme.animationsEnabled
     var leaving by remember { mutableStateOf(false) }
@@ -157,101 +239,86 @@ fun AppScaffold(
         Modifier
     }
     val sideInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-
-    // Capturing the list for blur has a cost, so it is skipped entirely while blur is off or unsupported.
-    val blurSource = if (isBlurSupported()) Modifier.hazeSource(hazeState) else Modifier
-    Box(modifier.fillMaxSize().background(colors.background)) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().then(blurSource).then(sideInsets),
-            state = listState,
-            contentPadding = PaddingValues(
-                top = topInset + BarHeight + 8.dp,
-                bottom = insets.calculateBottomPadding() + 32.dp,
-            ),
-            content = content,
-        )
-
-        Box(Modifier.fillMaxWidth().height(topInset + BarHeight)) {
-            GlassSurface(Modifier.matchParentSize().graphicsLayer { alpha = collapsed }, hazeState = hazeState)
-            Hairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = collapsed })
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = topInset)
-                    .height(BarHeight)
-                    .then(sideInsets)
-                    .padding(start = 12.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier
-                            .graphicsLayer {
-                                val scale = 1f - (1f - CollapsedTitleScale) * collapsed
-                                scaleX = scale
-                                scaleY = scale
-                                transformOrigin = TransformOrigin(0f, 0.5f)
-                            }
-                            .clip(RoundedCornerShape(10.dp))
-                            .then(titleClick)
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+    Box(Modifier.fillMaxWidth().height(topInset + BarHeight)) {
+        GlassSurface(Modifier.matchParentSize().graphicsLayer { alpha = collapsed() }, hazeState = hazeState)
+        Hairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = collapsed() })
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = topInset)
+                .height(BarHeight)
+                .then(sideInsets)
+                .padding(start = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            val scale = 1f - (1f - CollapsedTitleScale) * collapsed()
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
+                        .clip(RoundedCornerShape(10.dp))
+                        .then(titleClick)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedVisibility(
+                        visible = showChevron,
+                        enter = expandHorizontally(tween(BACK_REVEAL_MILLIS), expandFrom = Alignment.Start) +
+                            slideInHorizontally(tween(BACK_REVEAL_MILLIS)) { -it } +
+                            fadeIn(tween(BACK_REVEAL_MILLIS)),
+                        // Let go without tapping (the finger slid away): the chevron folds back in.
+                        exit = if (leaving) {
+                            ExitTransition.None
+                        } else {
+                            shrinkHorizontally(tween(BACK_REVEAL_MILLIS), shrinkTowards = Alignment.Start) +
+                                fadeOut(tween(BACK_REVEAL_MILLIS))
+                        },
                     ) {
-                        AnimatedVisibility(
-                            visible = showChevron,
-                            enter = expandHorizontally(tween(BACK_REVEAL_MILLIS), expandFrom = Alignment.Start) +
-                                slideInHorizontally(tween(BACK_REVEAL_MILLIS)) { -it } +
-                                fadeIn(tween(BACK_REVEAL_MILLIS)),
-                            // Let go without tapping (the finger slid away): the chevron folds back in.
-                            exit = if (leaving) {
-                                ExitTransition.None
+                        Icon(
+                            imageVector = AppIcons.ChevronLeft,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.padding(end = 14.dp).size(28.dp),
+                        )
+                    }
+                    // When the title changes on the same screen, the old one lifts away and the new one rises in.
+                    AnimatedContent(
+                        targetState = title,
+                        modifier = Modifier.weight(1f, fill = false),
+                        transitionSpec = {
+                            if (animate) {
+                                // Both titles move the same short distance on the same curve while they
+                                // cross-fade, and
+                                // the width switches at once instead of animating, so nothing re-measures mid-way.
+                                val move = tween<IntOffset>(TITLE_SWAP_MILLIS, easing = FastOutSlowInEasing)
+                                val enter = fadeIn(tween(TITLE_SWAP_MILLIS, delayMillis = 60)) +
+                                    slideInVertically(move) { it / 4 }
+                                val exit = fadeOut(tween(TITLE_SWAP_MILLIS - 100)) +
+                                    slideOutVertically(move) { -it / 4 }
+                                (enter togetherWith exit).using(SizeTransform(clip = false) { _, _ -> snap() })
                             } else {
-                                shrinkHorizontally(tween(BACK_REVEAL_MILLIS), shrinkTowards = Alignment.Start) +
-                                    fadeOut(tween(BACK_REVEAL_MILLIS))
-                            },
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.ChevronLeft,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.padding(end = 14.dp).size(28.dp),
-                            )
-                        }
-                        // When the title changes on the same screen, the old one lifts away and the new one rises in.
-                        AnimatedContent(
-                            targetState = title,
-                            modifier = Modifier.weight(1f, fill = false),
-                            transitionSpec = {
-                                if (animate) {
-                                    // Both titles move the same short distance on the same curve while they
-                                    // cross-fade, and
-                                    // the width switches at once instead of animating, so nothing re-measures mid-way.
-                                    val move = tween<IntOffset>(TITLE_SWAP_MILLIS, easing = FastOutSlowInEasing)
-                                    val enter = fadeIn(tween(TITLE_SWAP_MILLIS, delayMillis = 60)) +
-                                        slideInVertically(move) { it / 4 }
-                                    val exit = fadeOut(tween(TITLE_SWAP_MILLIS - 100)) +
-                                        slideOutVertically(move) { -it / 4 }
-                                    (enter togetherWith exit).using(SizeTransform(clip = false) { _, _ -> snap() })
-                                } else {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                }
-                            },
-                            label = "title",
-                        ) { text ->
-                            Text(
-                                text = text,
-                                style = AppTheme.typography.largeTitle,
-                                color = colors.label,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                autoSize = TitleAutoSize,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                        }
+                                EnterTransition.None togetherWith ExitTransition.None
+                            }
+                        },
+                        label = "title",
+                    ) { text ->
+                        Text(
+                            text = text,
+                            style = AppTheme.typography.largeTitle,
+                            color = colors.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            autoSize = TitleAutoSize,
+                            modifier = Modifier.semantics { heading() },
+                        )
                     }
                 }
-                actions()
             }
+            actions()
         }
     }
 }
@@ -278,6 +345,20 @@ private fun AppScaffoldPreview() {
                     GroupedRow(title = "Port Scanner", icon = AppIcons.Ports, chevron = true, onClick = {})
                 }
             }
+        }
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 240)
+@Composable
+private fun AppPanePreview() {
+    AppTheme {
+        AppPane(
+            title = "192.168.1.1",
+            onTitleClick = {},
+            actions = { IconButton(AppIcons.Close, contentDescription = "Disconnect", onClick = {}) },
+        ) {
+            Text("The space between the bar and the keyboard", color = AppTheme.colors.label)
         }
     }
 }

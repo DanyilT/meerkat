@@ -32,13 +32,13 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
-import com.danyt.meerkat.core.design.DataColumn
-import com.danyt.meerkat.core.design.DataTable
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.dataTableItems
+import com.danyt.meerkat.core.design.rememberColumnWidths
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportKind
@@ -125,6 +125,7 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
     val report = state.report
     val animate = AppTheme.animationsEnabled
     val copy = rememberCopyText()
+    val widths = rememberColumnWidths(report?.columns.orEmpty(), report?.rows.orEmpty())
     // While editing, the large title follows what is typed.
     val title = when {
         report == null -> stringResource(R.string.report_title)
@@ -209,14 +210,15 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
             }
         }
         if (report.rows.isNotEmpty()) {
-            item(key = "table") {
-                DataTable(
-                    columns = report.columns.map { DataColumn(it) },
-                    rows = report.rows,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 22.dp),
-                    onRowLongClick = { index -> copy(report.rows[index].joinToString("\t")) },
-                )
-            }
+            dataTableItems(
+                key = "table",
+                columns = report.columns,
+                rows = report.rows,
+                widths = widths,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                rawOutput = report.kind.rawOutput,
+                onRowLongClick = { index -> copy(report.rows[index].joinToString("\t")) },
+            )
         }
     }
 }

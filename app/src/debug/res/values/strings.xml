@@ -1,0 +1,4 @@
+<resources>
+    <!-- Debug builds install next to the release build, so their launcher label tells the two apart. -->
+    <string name="app_name">Meerkat Debug</string>
+</resources>

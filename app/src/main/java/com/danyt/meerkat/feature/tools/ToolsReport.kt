@@ -4,11 +4,22 @@ import android.content.res.Resources
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.net.DnsRecord
 import com.danyt.meerkat.core.net.DnsType
+import com.danyt.meerkat.core.net.NetcatData
+import com.danyt.meerkat.core.net.NetcatEntry
+import com.danyt.meerkat.core.net.NetcatEvent
+import com.danyt.meerkat.core.net.NetcatNote
 import com.danyt.meerkat.core.net.PingFailure
 import com.danyt.meerkat.core.net.PingMode
 import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportKind
+import com.danyt.meerkat.core.reports.lastRowsWithinLimits
+import com.danyt.meerkat.core.reports.reportPieces
 import com.danyt.meerkat.core.speed.SpeedPhase
+import com.danyt.meerkat.core.text.isPlainText
+import com.danyt.meerkat.core.text.toHex
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /*
  * Each tool's result as a report, with labels in the user's language. The time is when the run started (or the
@@ -198,6 +209,102 @@ internal fun speedReport(resources: Resources, state: SpeedUiState): Report = wi
     )
 }
 
+/** True when a telnet connection has ended, so that its text is complete. */
+internal fun TelnetUiState.hasReport(): Boolean = phase == TelnetPhase.Ended && terminal != null && run != null
+
+/** A telnet report: everything the terminal still holds, one line to a row. */
+internal fun telnetReport(resources: Resources, state: TelnetUiState): Report = with(resources) {
+    val run = requireNotNull(state.run)
+    val lines = state.terminal?.transcript().orEmpty().flatMap(::reportPieces).map { listOf(it) }
+    val kept = lastRowsWithinLimits(lines)
+    Report(
+        kind = ReportKind.Telnet,
+        title = getString(R.string.report_host_port, run.host, run.port),
+        createdAt = run.startedAt,
+        details = listOfNotNull(
+            tool(R.string.tool_telnet_title),
+            run.address?.takeIf { it != run.host }?.let { getString(R.string.report_address) to it },
+            getString(R.string.tool_port) to run.port.toString(),
+            shortened().takeIf { kept.size < lines.size },
+        ),
+        columns = listOf(getString(R.string.report_output)),
+        rows = kept,
+    )
+}
+
+/** True when a netcat session has ended with something in its log. */
+internal fun NetcatUiState.hasReport(): Boolean = !running && run != null && record.entries.isNotEmpty()
+
+/** What a netcat session was, such as "TCP, 192.168.1.1:80" or "TCP, listening on port 5000". */
+internal fun Resources.netcatTitle(run: NetcatRun): String = getString(
+    R.string.report_netcat_title,
+    getString(run.protocol.label),
+    run.host?.let { getString(R.string.report_host_port, it, run.port) }
+        ?: getString(R.string.report_netcat_listening, run.port),
+)
+
+/** A netcat report: the log with one line of data to a row, as text where it is text and as hex where it is not. */
+internal fun netcatReport(resources: Resources, state: NetcatUiState): Report = with(resources) {
+    val run = requireNotNull(state.run)
+    val clock = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    val lines = state.record.entries.flatMap { entry -> netcatRows(run, entry, clock.format(Date(entry.time))) }
+    val kept = lastRowsWithinLimits(lines)
+    Report(
+        kind = ReportKind.Netcat,
+        title = netcatTitle(run),
+        createdAt = run.startedAt,
+        details = listOfNotNull(
+            tool(R.string.tool_netcat_title),
+            getString(R.string.tool_ping_sent) to bytes(state.record.sent),
+            getString(R.string.tool_ping_received) to bytes(state.record.received),
+            shortened().takeIf { state.record.shortened || kept.size < lines.size },
+        ),
+        columns = listOf(R.string.report_time, R.string.report_netcat_who, R.string.report_netcat_data)
+            .map(::getString),
+        rows = kept,
+    )
+}
+
+/** Says that a long log lost its beginning. */
+private fun Resources.shortened() = getString(R.string.report_ping_table) to getString(R.string.report_newest_only)
+
+private fun Resources.netcatRows(run: NetcatRun, entry: NetcatEntry, time: String): List<List<String>> = when (entry) {
+    is NetcatNote -> listOf(listOf(time, "", describe(entry)))
+    is NetcatData -> {
+        val direction = getString(if (entry.sent) R.string.tool_ping_sent else R.string.tool_ping_received)
+        // Who it was matters only where several devices can write.
+        val who = if (run.role == NetcatRole.Listen) "$direction ${entry.peer.orEmpty()}" else direction
+        dataLines(entry.bytes).flatMap(::reportPieces).map { listOf(time, who, it) }
+    }
+}
+
+private fun Resources.dataLines(data: ByteArray): List<String> = when {
+    data.isEmpty() -> listOf(getString(R.string.report_netcat_empty))
+    isPlainText(data) -> data.decodeToString().removeSuffix("\n").removeSuffix("\r").split("\r\n", "\n", "\r")
+    else -> data.indices.step(HEX_PER_ROW).map { start ->
+        getString(R.string.report_netcat_hex, toHex(data, start, (start + HEX_PER_ROW).coerceAtMost(data.size)))
+    }
+}
+
+/** A note of the netcat log in words. */
+internal fun Resources.describe(note: NetcatNote): String {
+    val text = when (note.event) {
+        NetcatEvent.Connected -> R.string.netcat_connected
+        NetcatEvent.Listening -> R.string.netcat_listening
+        NetcatEvent.Joined -> R.string.netcat_joined
+        NetcatEvent.Left -> R.string.netcat_left
+        NetcatEvent.TheyFinished -> R.string.netcat_they_finished
+        NetcatEvent.WeFinished -> R.string.netcat_we_finished
+        NetcatEvent.NobodyThere -> R.string.netcat_nobody_there
+        NetcatEvent.Busy -> R.string.netcat_busy
+        NetcatEvent.NotLocal -> R.string.netcat_not_local
+        NetcatEvent.NotSent -> R.string.netcat_not_sent
+        NetcatEvent.Lost -> R.string.netcat_lost
+        NetcatEvent.Hidden -> R.string.netcat_hidden
+    }
+    return getString(text, note.peer.orEmpty())
+}
+
 /** A device info report: every detail as section, label, and value, dated [readAt] (when they were read). */
 internal fun deviceReport(
     resources: Resources,
@@ -217,3 +324,4 @@ internal fun deviceReport(
 
 private const val MAX_RAW_LINES = 2_000
 private const val BYTES_PER_MB = 1_000_000
+private const val HEX_PER_ROW = 32

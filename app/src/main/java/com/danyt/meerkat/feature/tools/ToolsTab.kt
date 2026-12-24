@@ -22,4 +22,6 @@ enum class ToolsTab(
     Dns("dns", R.string.tool_dns_title, R.string.tool_dns_description, AppIcons.Dns),
     Whois("whois", R.string.tool_whois_title, R.string.tool_whois_description, AppIcons.IdCard),
     WakeOnLan("wol", R.string.tool_wol_title, R.string.tool_wol_description, AppIcons.Power),
+    Telnet("telnet", R.string.tool_telnet_title, R.string.tool_telnet_description, AppIcons.Terminal),
+    Netcat("netcat", R.string.tool_netcat_title, R.string.tool_netcat_description, AppIcons.Plug),
 }

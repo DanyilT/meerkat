@@ -6,7 +6,6 @@ import android.system.OsConstants
 import android.system.StructPollfd
 import java.io.FileDescriptor
 import java.io.IOException
-import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -18,7 +17,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.withContext
 
 /** How a ping asks: an ICMP echo request, or a TCP connection to a port (for hosts that block ICMP). */
 enum class PingMode { Icmp, Tcp }
@@ -123,9 +121,7 @@ class Pinger {
      * Looks up [host] (a name or an address) with the system resolver, IPv4 addresses first. Throws
      * [java.net.UnknownHostException] when the name does not exist.
      */
-    suspend fun resolve(host: String): List<InetAddress> = withContext(Dispatchers.IO) {
-        InetAddress.getAllByName(host.trim()).sortedBy { if (it is Inet4Address) 0 else 1 }
-    }
+    suspend fun resolve(host: String): List<InetAddress> = resolveHost(host)
 
     /**
      * Pings [address] every [intervalMillis], [count] times, or until collection stops when [count] is null.

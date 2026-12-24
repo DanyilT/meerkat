@@ -16,6 +16,9 @@ value class Ipv4(val bits: UInt) : Comparable<Ipv4> {
     override fun toString(): String = toBytes().joinToString(".") { (it.toInt() and 0xFF).toString() }
 
     companion object {
+        /** The address made of four [bytes], most significant first. */
+        fun of(bytes: ByteArray): Ipv4 = Ipv4(bytes.fold(0u) { all, byte -> (all shl 8) or (byte.toUInt() and 0xFFu) })
+
         /**
          * Parses dotted notation such as "192.168.1.10". Returns null for anything else.
          *

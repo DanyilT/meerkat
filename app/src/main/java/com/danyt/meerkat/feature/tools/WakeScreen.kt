@@ -51,7 +51,6 @@ import com.danyt.meerkat.core.net.formatMacInput
 import com.danyt.meerkat.core.net.parseMac
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
-import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.WakeDevice
 import java.io.IOException
@@ -126,8 +125,8 @@ fun WakeScreen(viewModel: WakeViewModel, intros: Intros, onBack: () -> Unit) {
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
     var pending by remember { mutableStateOf<WakeDevice?>(null) }
     // The magic packet is a broadcast on the local network, which Android 17 puts behind a permission.
-    val askLocalAccess = rememberLocalNetworkRequest { granted ->
-        pending?.let { device -> if (granted) viewModel.wake(device) }
+    val askLocalAccess = rememberLocalAccess {
+        pending?.let(viewModel::wake)
         pending = null
     }
     val wake = { device: WakeDevice ->

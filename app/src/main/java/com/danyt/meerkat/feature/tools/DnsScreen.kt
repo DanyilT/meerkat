@@ -44,7 +44,6 @@ import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
-import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 import com.danyt.meerkat.core.reports.ReportStore
 import java.io.IOException
 import java.net.InetAddress
@@ -151,7 +150,7 @@ fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpe
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val copy = rememberCopyText()
-    val askLocalAccess = rememberLocalNetworkRequest { granted -> if (granted) viewModel.look(localAccess = true) }
+    val askLocalAccess = rememberLocalAccess { viewModel.look(localAccess = true) }
     LaunchedEffect(state.problem) {
         if (state.problem == DnsProblem.NeedsLocalAccess) {
             viewModel.clearProblem()

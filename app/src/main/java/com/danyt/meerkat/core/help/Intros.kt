@@ -106,4 +106,6 @@ object IntroKeys {
     const val DNS = "tools.dns"
     const val WAKE = "tools.wol"
     const val WHOIS = "tools.whois"
+    const val TELNET = "tools.telnet"
+    const val NETCAT = "tools.netcat"
 }

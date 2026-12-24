@@ -23,7 +23,7 @@ class LanSpeedTest {
     fun aTestRunsBetweenServerAndClient() = runBlocking {
         val port = 50_517
         // Loopback stands in for the local network here.
-        val server = LanSpeedServer(port = port, durationMillis = 600, accepts = { true })
+        val server = LanSpeedServer(port = port, durationMillis = 600, accepts = { _, _ -> true })
         val tested = launch { server.serve().filterIsInstance<LanServerEvent.Tested>().first() }
         // Give the server a moment to start listening.
         kotlinx.coroutines.delay(300)
@@ -42,7 +42,7 @@ class LanSpeedTest {
     @Test
     fun aStrangerIsTurnedAway() = runBlocking {
         val port = 50_518
-        val server = LanSpeedServer(port = port, durationMillis = 300, accepts = { false })
+        val server = LanSpeedServer(port = port, durationMillis = 300, accepts = { _, _ -> false })
         val job = launch { server.serve().collect {} }
         kotlinx.coroutines.delay(300)
         val failed = runCatching {
@@ -56,7 +56,7 @@ class LanSpeedTest {
 
     @Test
     fun stoppingLetsGoOfABlockedTest() = runBlocking {
-        val server = LanSpeedServer(port = 0, durationMillis = 60_000, accepts = { true })
+        val server = LanSpeedServer(port = 0, durationMillis = 60_000, accepts = { _, _ -> true })
         val listening = CompletableDeferred<Int>()
         val job = launch(Dispatchers.IO) {
             server.serve().collect { if (it is LanServerEvent.Listening) listening.complete(it.port) }

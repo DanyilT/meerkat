@@ -40,6 +40,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Its own app id, so a debug build installs next to the release build instead of clashing with it.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             // R8 removes unused code and resources, and shortens names. Smaller APK, less to reverse-read.
             isMinifyEnabled = true

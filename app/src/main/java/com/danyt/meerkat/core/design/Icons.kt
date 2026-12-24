@@ -38,6 +38,7 @@ object AppIcons {
             Edit, Grid,
             Lan, Ports, Terminal, Traffic, Tools, Reports, Settings, Hotspot, Export, Trash, Wifi, Ethernet,
             Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
+            Plug, Send,
         ).map { it.name to it }
     }
 
@@ -276,6 +277,25 @@ object AppIcons {
             moveTo(5.5f, 16f); arcTo(3.2f, 3.2f, 0f, false, true, 11.5f, 16f)
             moveTo(14f, 10f); lineTo(18f, 10f)
             moveTo(14f, 13.5f); lineTo(17f, 13.5f)
+        }
+    }
+
+    /** A plug with its cable, for netcat: a bare connection to anything. */
+    val Plug by lazy {
+        icon("Plug") {
+            moveTo(9f, 3f); lineTo(9f, 8f)
+            moveTo(15f, 3f); lineTo(15f, 8f)
+            moveTo(6f, 8f); lineTo(18f, 8f); lineTo(18f, 11f)
+            arcTo(6f, 6f, 0f, false, true, 6f, 11f); close()
+            moveTo(12f, 17f); lineTo(12f, 21f)
+        }
+    }
+
+    /** An arrow pointing up, for sending what was typed. */
+    val Send by lazy {
+        icon("Send", 2.2f) {
+            moveTo(12f, 20f); lineTo(12f, 5f)
+            moveTo(5.5f, 11.5f); lineTo(12f, 5f); lineTo(18.5f, 11.5f)
         }
     }
 

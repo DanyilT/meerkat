@@ -34,6 +34,7 @@ enum class ThemeMode { System, Light, Dark }
  *   the size's name.
  * @property speedTestConsent whether the user agreed to the internet speed test contacting Cloudflare.
  * @property wakeDevices the computers saved in Wake-on-LAN, in the user's order.
+ * @property terminalTextSize the size of the text in terminals, in sp, or null while the user never changed it.
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -59,6 +60,7 @@ data class AppSettings(
     val tileSizes: Map<String, String> = emptyMap(),
     val speedTestConsent: Boolean = false,
     val wakeDevices: List<WakeDevice> = emptyList(),
+    val terminalTextSize: Float? = null,
 ) {
     /**
      * The tab the tool at [route] should open on when no tab was asked for, or null for its first tab.

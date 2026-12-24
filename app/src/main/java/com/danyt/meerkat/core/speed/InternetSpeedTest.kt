@@ -1,5 +1,6 @@
 package com.danyt.meerkat.core.speed
 
+import com.danyt.meerkat.core.net.closingOnCancel
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
