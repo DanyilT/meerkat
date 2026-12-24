@@ -8,7 +8,7 @@
 <body>
 <main>
 <h1 id="privacy">Privacy Policy</h1>
-<p>Last updated: 26 November 2026.</p>
+<p>Last updated: 24 December 2026.</p>
 
 <h2>Summary</h2>
 <ul>
@@ -24,6 +24,11 @@ ranges, filters, saved Wake-on-LAN devices, and similar choices. They are stored
 storage.</li>
 <li><strong>Saved reports</strong>: scan results you choose to save. They are encrypted with a key held
 in the Android Keystore, which cannot leave the device.</li>
+<li><strong>SSH servers and keys</strong>: the servers you save, the keys you make or import, and the servers
+whose fingerprint you have confirmed. They are encrypted like the reports. Saved passwords and private keys are
+encrypted with a second key, which Android lets the app use only after you have confirmed with your fingerprint, your
+face, or the screen lock. Private keys never leave the app. If you remove the screen lock, Android destroys that key,
+and saved passwords and private keys with it.</li>
 <li><strong>Maker list</strong>: the public IEEE list of hardware makers, only if you download it.</li>
 <li>App data is excluded from Android backup and device-to-device transfer. Uninstalling the app or clearing
 its data deletes all of it.</li>
@@ -45,6 +50,8 @@ advertise.</li>
 read, never written. For bank cards the app reads the payment network. The card number and expiry date are
 read only if you turn this on in Tools Settings. They are then kept in memory only: never saved, never
 included in reports, and hidden from screenshots.</li>
+<li><strong>SSH, Telnet, and Netcat</strong>: what you and the other side send through a connection you open. It is
+shown on the screen and kept in memory only, unless you save it as a report.</li>
 <li><strong>Device information</strong>: hardware and software details of your own device, shown in the
 Device info tool.</li>
 </ul>
@@ -59,6 +66,10 @@ devices in range. Declared as never used to determine your location.</li>
 <li><strong>Location</strong>: Android requires it to start Wi-Fi scans and to read mobile cell details, and
 on older Android versions to list Wi-Fi and Bluetooth results. The app never reads your position.</li>
 <li><strong>NFC</strong>: to read tags and cards you hold to the device.</li>
+<li><strong>Notifications and foreground service</strong>: to keep SSH connections open while you use another app, and
+to show you that they are.</li>
+<li><strong>Biometrics</strong>: to have Android check your fingerprint or face before a saved password or key is used.
+The app only learns whether it was you, never the fingerprint or face itself.</li>
 </ul>
 <p>Each permission is requested only when you open the feature that needs it, and the app works without
 the ones you decline.</p>
@@ -69,6 +80,14 @@ reveals, such as your IP address.</p>
 <ul>
 <li><strong>Devices and hosts you scan or test</strong>: the targets you enter, or devices on your local
 network.</li>
+<li><strong>Servers you connect to with SSH</strong>: your user name, and what you use to log in, go to the server you
+enter, and then what you type. The connection is encrypted. It lasts until you or the server end it, also while you use
+another app; a notification shows that.</li>
+<li><strong>Hosts you connect to with Telnet or Netcat</strong>: what you type or send goes to the host you
+enter. These protocols have no encryption, so others on the way can read it.</li>
+<li><strong>Devices that connect to yours</strong>: only while you let Netcat or the LAN speed test wait for a
+connection. Only devices on your local network are let in, and it ends when you stop it or leave the
+screen.</li>
 <li><strong>DNS servers</strong>: your network's DNS server, or one you pick (such as Google, Cloudflare,
 or Quad9), to look up names.</li>
 <li><strong>IEEE</strong> (standards-oui.ieee.org): only when you tap to download or update the maker
