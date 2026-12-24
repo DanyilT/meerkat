@@ -10,9 +10,9 @@ import kotlinx.coroutines.flow.stateIn
 
 data class FeaturesUiState(val items: List<HomeItem> = emptyList())
 
-/** The list of every tool, with the "New" mark on tools that arrived recently. */
+/** The list of every tool, in the same order and with the same "New" badges as on the dashboard. */
 class FeaturesViewModel(items: List<HomeItem>, settingsRepository: SettingsRepository) : ViewModel() {
     val uiState: StateFlow<FeaturesUiState> = settingsRepository.settings
-        .map { settings -> FeaturesUiState(items.map { it.copy(isNew = it.built && it.route in settings.newTools) }) }
+        .map { settings -> FeaturesUiState(items.map { it.withBadges(settings.newTools) }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FeaturesUiState(items))
 }

@@ -36,7 +36,13 @@ data class HomeItem(
     val tabs: List<HomeTab> = emptyList(),
     val size: TileSize = TileSize.Large,
     val parent: HomeParent? = null,
-)
+) {
+    /** This tool with "New" badges on it and its tabs, for the routes in [fresh]. */
+    fun withBadges(fresh: Set<String>): HomeItem {
+        val tabs = tabs.map { it.copy(isNew = built && it.route in fresh) }
+        return copy(isNew = built && (route in fresh || tabs.any { it.isNew }), tabs = tabs)
+    }
+}
 
 /** The tool a tab tile belongs to, shown in its corner while editing. */
 @Immutable
@@ -80,17 +86,9 @@ class HomeViewModel(
 
     val uiState: StateFlow<HomeUiState> = settingsRepository.settings
         .map { settings ->
-            val fresh = settings.newTools
             fun sizeOf(route: String) = TileSize.entries.firstOrNull { it.name == settings.tileSizes[route] }
                 ?: TileSize.Large
-            val tools = items.map { item ->
-                val tabs = item.tabs.map { it.copy(isNew = item.built && it.route in fresh) }
-                item.copy(
-                    isNew = item.built && (item.route in fresh || tabs.any { it.isNew }),
-                    tabs = tabs,
-                    size = sizeOf(item.route),
-                )
-            }
+            val tools = items.map { it.withBadges(settings.newTools).copy(size = sizeOf(it.route)) }
             val tabItems = tools.filter { it.built }.flatMap { tool ->
                 tool.tabs.map { tab ->
                     HomeItem(

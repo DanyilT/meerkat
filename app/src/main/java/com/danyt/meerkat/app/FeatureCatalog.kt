@@ -84,7 +84,11 @@ data class FeatureTab(
     @param:StringRes val description: Int? = null,
 )
 
-/** Every tool, in home screen order. Flip `built` and add a destination in [AppNavHost] when one ships. */
+/**
+ * Every tool, in the order of the dashboard and of the All Tools list: the working ones in the order they were
+ * finished, then those still to come. So when one is finished, it goes after the other working ones: flip `built`, put
+ * it there, and add a destination in [AppNavHost].
+ */
 val Features = listOf(
     Feature(Routes.LAN, R.string.feature_lan_title, R.string.feature_lan_description, AppIcons.Lan, built = true),
     Feature(
@@ -109,8 +113,6 @@ val Features = listOf(
         built = true,
         tabs = NearbyTab.entries.map { FeatureTab(it.key, it.longTitle, it.icon) },
     ),
-    Feature(Routes.SSH, R.string.feature_ssh_title, R.string.feature_ssh_description, AppIcons.Terminal),
-    Feature("traffic", R.string.feature_traffic_title, R.string.feature_traffic_description, AppIcons.Traffic),
     Feature(
         route = Routes.TOOLS,
         title = R.string.feature_tools_title,
@@ -127,4 +129,7 @@ val Features = listOf(
         icon = AppIcons.Reports,
         built = true,
     ),
+    // Still to come.
+    Feature(Routes.SSH, R.string.feature_ssh_title, R.string.feature_ssh_description, AppIcons.Terminal),
+    Feature("traffic", R.string.feature_traffic_title, R.string.feature_traffic_description, AppIcons.Traffic),
 )

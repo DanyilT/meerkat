@@ -6,14 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -22,9 +26,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Filled button in the accent color, for the main action on a screen or sheet. */
 @Composable
@@ -141,9 +147,21 @@ private fun BaseButton(
             .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = textStyle, color = contentColor, maxLines = 1)
+        Text(
+            text = text,
+            style = textStyle,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // Two buttons next to each other leave little room on a narrow phone. Smaller is better than half the text.
+            autoSize = remember(textStyle) {
+                TextAutoSize.StepBased(minFontSize = MinTextSize, maxFontSize = textStyle.fontSize, stepSize = 0.5.sp)
+            },
+        )
     }
 }
+
+private val MinTextSize = 12.sp
 
 @Preview
 @Composable
@@ -157,6 +175,10 @@ private fun ButtonsPreview() {
             PrimaryButton("Delete", onClick = {}, modifier = Modifier.fillMaxWidth(), destructive = true)
             SecondaryButton("Cancel", onClick = {}, modifier = Modifier.fillMaxWidth())
             PrimaryButton("Disabled", onClick = {}, modifier = Modifier.fillMaxWidth(), enabled = false)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton("Never Show", onClick = {}, modifier = Modifier.width(140.dp))
+                PrimaryButton("Wi-Fi Settings", onClick = {}, modifier = Modifier.width(140.dp))
+            }
             TextButton("Learn More", onClick = {})
             IconButton(AppIcons.Settings, contentDescription = "Settings", onClick = {})
         }
