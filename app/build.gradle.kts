@@ -22,8 +22,8 @@ android {
         applicationId = "com.danyt.meerkat"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -64,6 +64,10 @@ android {
         compose = true
         buildConfig = true
     }
+    packaging {
+        // Bouncy Castle's error messages and tables for things the app does not use. This does not touch its code.
+        resources.excludes += "org/bouncycastle/**"
+    }
 }
 
 dependencies {
@@ -80,6 +84,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.haze)
     implementation(libs.haze.blur)
+    implementation(libs.jsch)
+    implementation(libs.bouncycastle)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }

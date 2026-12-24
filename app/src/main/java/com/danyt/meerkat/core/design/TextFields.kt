@@ -1,8 +1,5 @@
 package com.danyt.meerkat.core.design
 
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,24 +21,35 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
+import kotlinx.coroutines.flow.first
 
 private val FieldShape = RoundedCornerShape(16.dp)
 
@@ -153,6 +161,63 @@ fun TextField(
             )
         }
     }
+}
+
+/**
+ * Puts the cursor into the field with [focus], and opens the keyboard. It belongs inside the sheet or dialog with that
+ * field: Android ignores both until the window of the sheet is in front, so it waits for that.
+ */
+@Composable
+fun FocusWhenOpen(focus: FocusRequester) {
+    val window = LocalWindowInfo.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focus) {
+        snapshotFlow { window.isWindowFocused }.first { it }
+        focus.requestFocus()
+        keyboard?.show()
+    }
+}
+
+/**
+ * A [TextField] for something secret. It shows dots, and a button at its right end shows the text instead. The keyboard
+ * is told not to learn what is typed.
+ *
+ * @param onDone called for the action key of the keyboard, which shows [imeAction].
+ */
+@Composable
+fun PasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    error: String? = null,
+    imeAction: ImeAction = ImeAction.Done,
+    onDone: () -> Unit = {},
+) {
+    var shown by remember { mutableStateOf(false) }
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        label = label,
+        placeholder = placeholder,
+        error = error,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            autoCorrectEnabled = false,
+            imeAction = imeAction,
+        ),
+        keyboardActions = KeyboardActions(onAny = { onDone() }),
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        trailing = {
+            FieldButton(
+                icon = if (shown) AppIcons.EyeOff else AppIcons.Eye,
+                contentDescription = stringResource(if (shown) R.string.password_hide else R.string.password_show),
+                onClick = { shown = !shown },
+            )
+        },
+    )
 }
 
 /**
@@ -287,6 +352,7 @@ private fun TextFieldsPreview() {
             TextField(value = text, onValueChange = { text = it }, label = "Target")
             TextField(value = "", onValueChange = {}, label = "Host", placeholder = "example.com")
             TextField(value = "10.0.0.999", onValueChange = {}, label = "Address", error = "Not a valid IP address")
+            PasswordField(value = "secret", onValueChange = {}, label = "Password")
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.danyt.meerkat.core.reports
 
+import com.danyt.meerkat.core.storage.Json
+import com.danyt.meerkat.core.storage.JsonException
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -25,6 +27,7 @@ enum class ReportKind(val code: String, val rawOutput: Boolean = false) {
     Speed("speed"),
     Device("device"),
     Telnet("telnet", rawOutput = true),
+    Ssh("ssh", rawOutput = true),
     Netcat("netcat"),
 }
 

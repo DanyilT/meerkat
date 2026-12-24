@@ -1,6 +1,7 @@
 package com.danyt.meerkat.core.reports
 
 import com.danyt.meerkat.core.storage.Sealer
+import com.danyt.meerkat.core.storage.writeSafely
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -124,12 +125,7 @@ class ReportStore(
 
     private fun write(report: Report) {
         try {
-            if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create the reports folder")
-            // Written to a side file first, so a crash half way never leaves a broken report behind.
-            val target = fileFor(report.id)
-            val temporary = File(directory, target.name + ".tmp")
-            temporary.writeBytes(sealer.seal(report.toJson().toByteArray(Charsets.UTF_8)))
-            if (!temporary.renameTo(target)) throw IOException("Cannot store the report")
+            writeSafely(fileFor(report.id), sealer.seal(report.toJson().toByteArray(Charsets.UTF_8)))
         } catch (e: GeneralSecurityException) {
             throw IOException("Cannot encrypt the report", e)
         }

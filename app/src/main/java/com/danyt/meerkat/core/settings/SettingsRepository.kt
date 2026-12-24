@@ -142,6 +142,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[Keys.terminalTextSize] = size }
     }
 
+    /** Remembers that the user was told what the notification of an SSH connection is for. */
+    suspend fun setSshNotificationExplained() {
+        dataStore.edit { it[Keys.sshNotificationExplained] = true }
+    }
+
     /** Remembers whether the user agreed to the internet speed test contacting Cloudflare. */
     suspend fun setSpeedTestConsent(agreed: Boolean) {
         dataStore.edit { it[Keys.speedTestConsent] = agreed }
@@ -253,6 +258,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 .mapNotNull { entry -> entry.split(ENTRY_SEPARATOR, limit = 2).takeIf { it.size == 2 } }
                 .associate { (size, id) -> id to size },
             speedTestConsent = preferences[Keys.speedTestConsent] ?: defaults.speedTestConsent,
+            sshNotificationExplained = preferences[Keys.sshNotificationExplained] ?: defaults.sshNotificationExplained,
             wakeDevices = preferences[Keys.wakeDevices].orEmpty().split(RANGE_SEPARATOR).mapNotNull { line ->
                 val fields = line.split(FIELD_SEPARATOR)
                 val port = fields.getOrNull(3)?.toIntOrNull() ?: return@mapNotNull null
@@ -303,6 +309,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val tileSizes = stringSetPreferencesKey("tile_sizes")
         val knownTabs = stringSetPreferencesKey("known_tabs")
         val speedTestConsent = booleanPreferencesKey("speed_test_consent")
+        val sshNotificationExplained = booleanPreferencesKey("ssh_notification_explained")
         val wakeDevices = stringPreferencesKey("wake_devices")
         val terminalTextSize = floatPreferencesKey("terminal_text_size")
     }

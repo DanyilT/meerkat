@@ -16,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +62,7 @@ import com.danyt.meerkat.feature.reports.ReportsScreen
 import com.danyt.meerkat.feature.reports.ReportsViewModel
 import com.danyt.meerkat.feature.settings.CreditsScreen
 import com.danyt.meerkat.feature.settings.LicenseScreen
+import com.danyt.meerkat.feature.settings.NoticesScreen
 import com.danyt.meerkat.feature.settings.ScopeScreen
 import com.danyt.meerkat.feature.settings.ScopeViewModel
 import com.danyt.meerkat.feature.settings.SettingsScreen
@@ -69,6 +71,14 @@ import com.danyt.meerkat.feature.settings.TabbedTool
 import com.danyt.meerkat.feature.settings.ToolSettingsScreen
 import com.danyt.meerkat.feature.settings.ToolSettingsViewModel
 import com.danyt.meerkat.feature.settings.ToolTab
+import com.danyt.meerkat.feature.ssh.SshHostScreen
+import com.danyt.meerkat.feature.ssh.SshHostViewModel
+import com.danyt.meerkat.feature.ssh.SshKeysScreen
+import com.danyt.meerkat.feature.ssh.SshKeysViewModel
+import com.danyt.meerkat.feature.ssh.SshScreen
+import com.danyt.meerkat.feature.ssh.SshSessionScreen
+import com.danyt.meerkat.feature.ssh.SshSessionViewModel
+import com.danyt.meerkat.feature.ssh.SshViewModel
 import com.danyt.meerkat.feature.tools.DeviceInfoScreen
 import com.danyt.meerkat.feature.tools.DeviceInfoViewModel
 import com.danyt.meerkat.feature.tools.DnsScreen
@@ -110,12 +120,19 @@ private val homeItems = Features.map { feature ->
     HomeItem(feature.route, feature.title, feature.description, feature.icon, feature.built, tabs = tabs)
 }
 
-/** The app's single navigation graph. */
+/**
+ * The app's single navigation graph.
+ *
+ * @param requestedSession the SSH session to show, asked for by tapping its notification, or null.
+ * @param onSessionShown called once that has been done.
+ */
 @Composable
 fun AppNavHost(
     container: AppContainer,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    requestedSession: String? = null,
+    onSessionShown: () -> Unit = {},
 ) {
     val animate = AppTheme.animationsEnabled
     val open: (String) -> Unit = { route -> navController.navigate(route) { launchSingleTop = true } }
@@ -243,7 +260,7 @@ fun AppNavHost(
         screen(Routes.DEVICE) { entry ->
             val address = entry.arguments?.getString(Routes.ARG_ADDRESS).orEmpty()
             val viewModel: DeviceViewModel = viewModel(
-                factory = viewModelFactory { 
+                factory = viewModelFactory {
                     initializer {
                         DeviceViewModel(
                             session = container.lanScanSession,
@@ -253,13 +270,13 @@ fun AppNavHost(
                             wakeOnLan = container.wakeOnLan,
                         )
                     }
-                 },
+                },
             )
             DeviceScreen(
                 viewModel = viewModel,
                 onBack = back,
                 onPortScan = { open(Routes.ports(it)) },
-                onOpenSsh = { open(Routes.SSH) },
+                onOpenSsh = { open(Routes.newSshHost(address)) },
             )
         }
         // The host is optional: the dashboard opens the scanner empty, a device opens it with its address.
@@ -494,6 +511,86 @@ fun AppNavHost(
             )
         }
 
+        screen(Routes.SSH) {
+            val viewModel: SshViewModel = viewModel(
+                factory = viewModelFactory { initializer { SshViewModel(container.sshStore, container.sshSessions) } },
+            )
+            SshScreen(
+                viewModel = viewModel,
+                intros = container.intros,
+                onBack = back,
+                onOpenSession = { open(Routes.sshSession(it)) },
+                onNewHost = { open(Routes.newSshHost()) },
+                onEditHost = { open(Routes.sshHost(it)) },
+                onOpenKeys = { open(Routes.SSH_KEYS) },
+            )
+        }
+        // A stored server by its id, or a new one with the address filled in.
+        screen(
+            "${Routes.SSH_HOST}?${Routes.ARG_ID}={${Routes.ARG_ID}}" +
+                "&${Routes.ARG_HOST}={${Routes.ARG_HOST}}&${Routes.ARG_PORT}={${Routes.ARG_PORT}}",
+        ) { entry ->
+            val arguments = entry.arguments
+            val viewModel: SshHostViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        SshHostViewModel(
+                            store = container.sshStore,
+                            sessions = container.sshSessions,
+                            id = arguments?.getString(Routes.ARG_ID),
+                            address = arguments?.getString(Routes.ARG_HOST),
+                            port = arguments?.getString(Routes.ARG_PORT)?.toIntOrNull(),
+                        )
+                    }
+                },
+            )
+            SshHostScreen(
+                viewModel = viewModel,
+                onBack = back,
+                onConnected = { id ->
+                    // The form has done its work: from the terminal, back leads to where it was opened.
+                    navController.navigate(Routes.sshSession(id)) {
+                        entry.destination.route?.let { popUpTo(it) { inclusive = true } }
+                    }
+                },
+                onOpenKeys = { open(Routes.SSH_KEYS) },
+            )
+        }
+        screen(Routes.SSH_SESSION) { entry ->
+            val id = entry.arguments?.getString(Routes.ARG_ID).orEmpty()
+            // By its id, because a notification can replace one session on the screen with another.
+            val viewModel: SshSessionViewModel = viewModel(
+                key = id,
+                factory = viewModelFactory {
+                    initializer {
+                        SshSessionViewModel(
+                            sessions = container.sshSessions,
+                            store = container.sshStore,
+                            settingsRepository = container.settingsRepository,
+                            reportStore = container.reportStore,
+                            id = id,
+                        )
+                    }
+                },
+            )
+            val context = LocalContext.current
+            SshSessionScreen(
+                viewModel = viewModel,
+                onBack = back,
+                onEditHost = { open(Routes.sshHost(it)) },
+                onOpenReport = { open(Routes.report(it)) },
+                onNotificationAllowed = { SshService.start(context) },
+            )
+        }
+        screen(Routes.SSH_KEYS) {
+            val viewModel: SshKeysViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer { SshKeysViewModel(container.sshStore, container.sshLibrary) }
+                },
+            )
+            SshKeysScreen(viewModel = viewModel, onBack = back)
+        }
+
         Features.filterNot { it.built }.forEach { feature ->
             screen(feature.route) {
                 ComingSoonScreen(
@@ -541,8 +638,17 @@ fun AppNavHost(
             )
             ScopeScreen(viewModel = viewModel, onBack = back)
         }
-        screen(Routes.CREDITS) { CreditsScreen(onBack = back) }
+        screen(Routes.CREDITS) { CreditsScreen(onBack = back, onOpenNotices = { open(Routes.NOTICES) }) }
+        screen(Routes.NOTICES) { NoticesScreen(onBack = back) }
         screen(Routes.LICENSE) { LicenseScreen(onBack = back) }
+    }
+
+    // After the graph, which has to be there first.
+    LaunchedEffect(requestedSession) {
+        if (requestedSession != null) {
+            open(Routes.sshSession(requestedSession))
+            onSessionShown()
+        }
     }
 }
 

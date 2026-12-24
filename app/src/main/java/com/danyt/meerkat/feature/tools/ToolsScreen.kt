@@ -15,8 +15,6 @@ import com.danyt.meerkat.core.design.Badge
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
-import com.danyt.meerkat.core.design.InfoHeading
-import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys

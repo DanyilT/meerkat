@@ -11,6 +11,7 @@ import com.danyt.meerkat.core.net.TelnetOptions
 import com.danyt.meerkat.core.net.TelnetSession
 import com.danyt.meerkat.core.net.connectProblem
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.terminal.LiveTerminal
 import com.danyt.meerkat.core.terminal.TerminalViewState

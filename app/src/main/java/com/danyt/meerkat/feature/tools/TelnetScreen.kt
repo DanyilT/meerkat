@@ -41,6 +41,7 @@ import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.KeepScreenOn
 import com.danyt.meerkat.core.design.Note
+import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.TextField
@@ -55,6 +56,8 @@ import com.danyt.meerkat.core.net.TelnetCommand
 import com.danyt.meerkat.core.net.TelnetOptions
 import com.danyt.meerkat.core.net.TypingMode
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.rememberLocalAccess
+import com.danyt.meerkat.core.reports.ToolReport
 import com.danyt.meerkat.core.terminal.LiveTerminal
 import com.danyt.meerkat.core.terminal.TerminalPane
 import com.danyt.meerkat.core.terminal.TerminalViewState

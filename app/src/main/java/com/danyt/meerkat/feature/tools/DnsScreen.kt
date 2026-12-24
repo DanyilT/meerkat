@@ -29,6 +29,7 @@ import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.Note
+import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.design.rememberCopyText
@@ -44,7 +45,10 @@ import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.ReportingViewModel
+import com.danyt.meerkat.core.reports.ToolReport
 import java.io.IOException
 import java.net.InetAddress
 import kotlinx.coroutines.Job

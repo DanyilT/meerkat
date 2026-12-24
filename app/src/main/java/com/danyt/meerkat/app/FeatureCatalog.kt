@@ -31,6 +31,20 @@ object Routes {
     const val DEVICE = "lan/device/{address}"
     const val PORTS = "ports"
     const val SSH = "ssh"
+    const val SSH_KEYS = "ssh/keys"
+    const val SSH_SESSION = "ssh/session/{id}"
+    const val ARG_PORT = "port"
+
+    fun sshSession(id: String) = "ssh/session/$id"
+
+    /** The form for a stored server. */
+    fun sshHost(id: String) = "$SSH_HOST?$ARG_ID=$id"
+
+    /** The form for a new server, with its address filled in when there is one. */
+    fun newSshHost(host: String? = null, port: Int? = null): String =
+        SSH_HOST + if (host == null) "" else "?$ARG_HOST=${Uri.encode(host)}&$ARG_PORT=${port ?: ""}"
+
+    const val SSH_HOST = "ssh/host"
     const val REPORTS = "reports"
     const val REPORT = "reports/{id}"
     const val ARG_ID = "id"
@@ -45,6 +59,7 @@ object Routes {
 
     fun ports(host: String) = "$PORTS?$ARG_HOST=$host"
     const val CREDITS = "settings/credits"
+    const val NOTICES = "settings/credits/notices"
     const val LICENSE = "settings/license"
     const val SCOPE = "settings/scope"
     const val TOOL_SETTINGS = "settings/tools"
@@ -129,7 +144,7 @@ val Features = listOf(
         icon = AppIcons.Reports,
         built = true,
     ),
+    Feature(Routes.SSH, R.string.feature_ssh_title, R.string.feature_ssh_description, AppIcons.Terminal, built = true),
     // Still to come.
-    Feature(Routes.SSH, R.string.feature_ssh_title, R.string.feature_ssh_description, AppIcons.Terminal),
     Feature("traffic", R.string.feature_traffic_title, R.string.feature_traffic_description, AppIcons.Traffic),
 )

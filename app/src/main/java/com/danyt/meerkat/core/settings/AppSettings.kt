@@ -35,6 +35,7 @@ enum class ThemeMode { System, Light, Dark }
  * @property speedTestConsent whether the user agreed to the internet speed test contacting Cloudflare.
  * @property wakeDevices the computers saved in Wake-on-LAN, in the user's order.
  * @property terminalTextSize the size of the text in terminals, in sp, or null while the user never changed it.
+ * @property sshNotificationExplained whether the user was told what the notification of an SSH connection is for.
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -61,6 +62,7 @@ data class AppSettings(
     val speedTestConsent: Boolean = false,
     val wakeDevices: List<WakeDevice> = emptyList(),
     val terminalTextSize: Float? = null,
+    val sshNotificationExplained: Boolean = false,
 ) {
     /**
      * The tab the tool at [route] should open on when no tab was asked for, or null for its first tab.

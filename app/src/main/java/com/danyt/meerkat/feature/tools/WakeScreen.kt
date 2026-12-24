@@ -51,6 +51,7 @@ import com.danyt.meerkat.core.net.formatMacInput
 import com.danyt.meerkat.core.net.parseMac
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.WakeDevice
 import java.io.IOException

@@ -38,7 +38,7 @@ object AppIcons {
             Edit, Grid,
             Lan, Ports, Terminal, Traffic, Tools, Reports, Settings, Hotspot, Export, Trash, Wifi, Ethernet,
             Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
-            Plug, Send,
+            Plug, Send, Key, Eye, EyeOff,
         ).map { it.name to it }
     }
 
@@ -289,6 +289,29 @@ object AppIcons {
             arcTo(6f, 6f, 0f, false, true, 6f, 11f); close()
             moveTo(12f, 17f); lineTo(12f, 21f)
         }
+    }
+
+    val Key by lazy {
+        icon("Key") {
+            circle(7.5f, 16.5f, 4f)
+            moveTo(10.4f, 13.6f); lineTo(20f, 4f)
+            moveTo(15.5f, 8.5f); lineTo(18.5f, 11.5f)
+            moveTo(18f, 6f); lineTo(20f, 8f)
+        }
+    }
+
+    /** For showing what is hidden, such as a password, and [EyeOff] for hiding it again. */
+    val Eye by lazy { icon("Eye") { eye() } }
+    val EyeOff by lazy { icon("EyeOff") { eye(); moveTo(4f, 20f); lineTo(20f, 4f) } }
+
+    private fun PathBuilder.eye() {
+        moveTo(2.5f, 12f)
+        quadTo(6.5f, 5.5f, 12f, 5.5f)
+        quadTo(17.5f, 5.5f, 21.5f, 12f)
+        quadTo(17.5f, 18.5f, 12f, 18.5f)
+        quadTo(6.5f, 18.5f, 2.5f, 12f)
+        close()
+        circle(12f, 12f, 3f)
     }
 
     /** An arrow pointing up, for sending what was typed. */

@@ -27,16 +27,27 @@ import com.danyt.meerkat.core.net.SocketProber
 import com.danyt.meerkat.core.net.Tracer
 import com.danyt.meerkat.core.net.WakeOnLan
 import com.danyt.meerkat.core.net.Whois
+import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.hasScreenLock
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.speed.InternetSpeedTest
 import com.danyt.meerkat.core.speed.LanSpeedClient
 import com.danyt.meerkat.core.speed.LanSpeedServer
+import com.danyt.meerkat.core.ssh.JschLibrary
+import com.danyt.meerkat.core.ssh.SshLibrary
+import com.danyt.meerkat.core.ssh.SshSession
+import com.danyt.meerkat.core.ssh.SshSessions
+import com.danyt.meerkat.core.ssh.SshStore
+import com.danyt.meerkat.core.ssh.SshSurroundings
 import com.danyt.meerkat.core.storage.AesGcmSealer
 import com.danyt.meerkat.core.storage.CacheManager
+import com.danyt.meerkat.core.storage.OwnerSealer
+import com.danyt.meerkat.core.storage.SecretStore
 import com.danyt.meerkat.core.storage.keystoreKey
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -94,6 +105,32 @@ class AppContainer(context: Context) {
         // Looked up on first use, then kept: reading the Keystore on every save or load would be wasted work.
         val key by lazy { keystoreKey("meerkat_reports") }
         ReportStore(File(appContext.filesDir, "reports"), AesGcmSealer { key })
+    }
+
+    // SSH.
+    val sshLibrary: SshLibrary by lazy { JschLibrary() }
+
+    /** Servers and keys. The secrets among them are only for the device's owner; see [OwnerSealer]. */
+    val sshStore: SshStore by lazy {
+        val key by lazy { keystoreKey("meerkat_ssh") }
+        val owner = OwnerSealer("meerkat_ssh_secrets")
+        val folder = File(appContext.filesDir, "ssh")
+        val secrets = SecretStore(File(folder, "secrets"), owner, owner::renewKey)
+        SshStore(File(folder, "book"), AesGcmSealer { key }, secrets)
+    }
+
+    /** The open SSH sessions, which go on when their screen is left. */
+    val sshSessions: SshSessions by lazy {
+        val surroundings = object : SshSurroundings {
+            override val network get() = localNetwork
+            override fun hasScreenLock() = hasScreenLock(appContext)
+            override suspend fun lookUp(host: String) =
+                localNetwork.lookUp(host, localAccess = hasLocalNetworkAccess(appContext))
+        }
+        SshSessions(
+            create = { SshSession(UUID.randomUUID().toString(), it, sshStore, sshLibrary, surroundings, appScope) },
+            onConnect = { SshService.start(appContext) },
+        )
     }
 
     val cacheManager: CacheManager by lazy {

@@ -1,5 +1,6 @@
 package com.danyt.meerkat.core.design
 
+import android.view.Window
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -12,6 +13,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.WeakHashMap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -37,12 +39,28 @@ fun HideStatusBar(active: Boolean) {
 
 @Composable
 private fun WindowFlag(flag: Int, active: Boolean) {
-    val window = LocalActivity.current?.window
-    DisposableEffect(window, active) {
-        if (active) window?.addFlags(flag)
-        onDispose { if (active) window?.clearFlags(flag) }
+    val window = LocalActivity.current?.window?.takeIf { active }
+    DisposableEffect(window) {
+        val holders = window?.let { flagHolders.getOrPut(it) { mutableMapOf() } }
+        if (holders != null) {
+            holders[flag] = (holders[flag] ?: 0) + 1
+            window.addFlags(flag)
+        }
+        onDispose {
+            if (holders != null) {
+                val left = (holders[flag] ?: 1) - 1
+                holders[flag] = left
+                if (left == 0) window.clearFlags(flag)
+            }
+        }
     }
 }
+
+/**
+ * How many parts of the screen want each flag of a window. While one screen replaces another both are there for a
+ * moment, and the one that leaves must not take away what the new one needs.
+ */
+private val flagHolders = WeakHashMap<Window, MutableMap<Int, Int>>()
 
 /**
  * Calls [onLeave] once this screen is no longer in use: another screen covers it, the app went to the background, or

@@ -1,7 +1,7 @@
-package com.danyt.meerkat.core.reports
+package com.danyt.meerkat.core.storage
 
 /**
- * A small JSON reader and writer, enough for report files.
+ * A small JSON reader and writer, enough for the files this app writes.
  *
  * Values are plain Kotlin types: `Map<String, Any?>`, `List<Any?>`, `String`, `Long`, `Double`, `Boolean`, and
  * null. The reader is strict and limits nesting, because imported files come from outside the app.

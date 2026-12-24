@@ -11,8 +11,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.ConfirmDialog
 
 /** Android 17 (API 37) put access to devices on the local network behind this runtime permission. */
 private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -41,6 +47,31 @@ fun rememberLocalNetworkRequest(onResult: (granted: Boolean) -> Unit): () -> Uni
     return {
         if (hasLocalNetworkAccess(context)) currentOnResult(true) else launcher.launch(ACCESS_LOCAL_NETWORK)
     }
+}
+
+/**
+ * Returns a function that asks for local network access, which Android 17 wants for hosts on the local network, and
+ * then calls [onGranted]. When the user says no, or Android no longer asks, a dialog explains it and leads to the
+ * settings.
+ */
+@Composable
+fun rememberLocalAccess(onGranted: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    var refused by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLocalNetworkRequest { granted -> if (granted) onGranted() else refused = true }
+    if (refused) {
+        ConfirmDialog(
+            title = stringResource(R.string.lan_access_title),
+            message = stringResource(R.string.tool_access_message),
+            confirmLabel = stringResource(R.string.lan_access_open_settings),
+            onConfirm = {
+                refused = false
+                openAppSettings(context)
+            },
+            onDismiss = { refused = false },
+        )
+    }
+    return ask
 }
 
 /** Opens this app's page in system Settings, where the user can change its permissions. */

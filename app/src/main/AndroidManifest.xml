@@ -36,6 +36,15 @@
     <!-- NFC: reading tags held to the device. Install-time, no prompt. -->
     <uses-permission android:name="android.permission.NFC" />
 
+    <!-- SSH: connections go on while the user looks at another app, for as long as the notification says so. Android
+         counts that as an interaction with a device over a network connection. Android 13 and newer: showing the
+         notification is asked for with a system prompt. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- SSH: a fingerprint or face before a saved password or key is used. Install-time, no prompt. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <!-- None of the radios is required: the app installs on devices without them and says so in the tool. -->
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
@@ -65,6 +74,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".app.SshService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 
 </manifest>

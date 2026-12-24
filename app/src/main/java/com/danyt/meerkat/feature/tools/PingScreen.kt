@@ -53,7 +53,10 @@ import com.danyt.meerkat.core.net.PingTally
 import com.danyt.meerkat.core.net.Pinger
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.ReportingViewModel
+import com.danyt.meerkat.core.reports.ToolReport
 import java.io.IOException
 import java.net.UnknownHostException
 import kotlinx.coroutines.Job

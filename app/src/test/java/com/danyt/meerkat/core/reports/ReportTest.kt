@@ -1,6 +1,8 @@
 package com.danyt.meerkat.core.reports
 
 import com.danyt.meerkat.core.storage.AesGcmSealer
+import com.danyt.meerkat.core.storage.Json
+import com.danyt.meerkat.core.storage.JsonException
 import java.io.File
 import java.security.GeneralSecurityException
 import javax.crypto.KeyGenerator

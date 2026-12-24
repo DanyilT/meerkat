@@ -15,6 +15,7 @@ import com.danyt.meerkat.core.net.NetcatStatus
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.connectProblem
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.text.parseHex
 import java.io.IOException
 import java.net.Inet4Address

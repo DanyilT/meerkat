@@ -47,6 +47,8 @@ import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.KeepScreenOn
 import com.danyt.meerkat.core.design.LeaveEffect
 import com.danyt.meerkat.core.design.Note
+import com.danyt.meerkat.core.design.PickPill
+import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.TextField
@@ -62,6 +64,8 @@ import com.danyt.meerkat.core.net.NetcatSession
 import com.danyt.meerkat.core.net.NetcatStatus
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.rememberLocalAccess
+import com.danyt.meerkat.core.reports.ToolReport
 import com.danyt.meerkat.core.text.formatHexInput
 import com.danyt.meerkat.core.text.hexListing
 import com.danyt.meerkat.core.text.readableText

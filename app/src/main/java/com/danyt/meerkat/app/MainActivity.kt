@@ -1,5 +1,6 @@
 package com.danyt.meerkat.app
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -9,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.core.design.AppTheme
@@ -17,10 +20,19 @@ import com.danyt.meerkat.core.settings.ThemeMode
 
 /** The app's only activity. Applies the saved theme and hosts the navigation graph. */
 class MainActivity : ComponentActivity() {
+    // The SSH session whose notification was tapped, until its screen is there.
+    private var requestedSession by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        requestedSession = intent.getStringExtra(EXTRA_SSH_SESSION)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Not again when the device was turned.
+        if (savedInstanceState == null) requestedSession = intent.getStringExtra(EXTRA_SSH_SESSION)
         val container = (application as MeerkatApp).container
 
         setContent {
@@ -52,8 +64,19 @@ class MainActivity : ComponentActivity() {
                 blurEnabled = current.blurEnabled,
                 fadeColorChanges = true,
             ) {
-                GlassBackdrop { AppNavHost(container) }
+                GlassBackdrop {
+                    AppNavHost(
+                        container = container,
+                        requestedSession = requestedSession,
+                        onSessionShown = { requestedSession = null },
+                    )
+                }
             }
         }
+    }
+
+    companion object {
+        /** The id of the SSH session to show. One that is not there leads back to the first screen. */
+        const val EXTRA_SSH_SESSION = "ssh_session"
     }
 }

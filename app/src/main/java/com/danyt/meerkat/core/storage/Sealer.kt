@@ -4,6 +4,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -11,12 +13,15 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Encrypts data before it is written to disk, and decrypts it again. */
 interface Sealer {
-    /** Encrypts [plain]. The result can only be read back by [open] with the same key. */
+    /**
+     * Encrypts [plain]. The result can only be read back by [open] with the same key. Throws a
+     * [GeneralSecurityException] when the system cannot do it at the moment.
+     */
     fun seal(plain: ByteArray): ByteArray
 
     /**
-     * Decrypts data made by [seal]. Throws [GeneralSecurityException] when the data was changed, is damaged,
-     * or was sealed with another key.
+     * Decrypts data made by [seal]. Throws an [AEADBadTagException] when the data was changed, is damaged, or was
+     * sealed with another key, and another [GeneralSecurityException] when the system cannot do it at the moment.
      */
     fun open(sealed: ByteArray): ByteArray
 }
@@ -29,20 +34,27 @@ interface Sealer {
  */
 class AesGcmSealer(private val key: () -> SecretKey) : Sealer {
 
-    override fun seal(plain: ByteArray): ByteArray {
+    override fun seal(plain: ByteArray): ByteArray = orSecurityException {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         // The cipher picks the nonce itself. The Android Keystore insists on that, to rule out reuse.
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val nonce = cipher.iv
         check(nonce.size == NONCE_BYTES) { "Unexpected nonce length" }
-        return nonce + cipher.doFinal(plain)
+        nonce + cipher.doFinal(plain)
     }
 
-    override fun open(sealed: ByteArray): ByteArray {
-        if (sealed.size < NONCE_BYTES + TAG_BITS / 8) throw GeneralSecurityException("Sealed data is too short")
+    override fun open(sealed: ByteArray): ByteArray = orSecurityException {
+        if (sealed.size < NONCE_BYTES + TAG_BITS / 8) throw AEADBadTagException("Sealed data is too short")
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, sealed, 0, NONCE_BYTES))
-        return cipher.doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
+        cipher.doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
+    }
+
+    /** The Android Keystore reports some of its troubles as a runtime exception, which nobody expects. */
+    private inline fun orSecurityException(block: () -> ByteArray): ByteArray = try {
+        block()
+    } catch (error: ProviderException) {
+        throw GeneralSecurityException(error)
     }
 
     private companion object {
@@ -67,10 +79,13 @@ fun keystoreKey(alias: String): SecretKey {
         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
         .setKeySize(256)
         .build()
-    return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).run {
+    return createKeystoreKey(spec)
+}
+
+internal fun createKeystoreKey(spec: KeyGenParameterSpec): SecretKey =
+    KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).run {
         init(spec)
         generateKey()
     }
-}
 
-private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+internal const val ANDROID_KEYSTORE = "AndroidKeyStore"

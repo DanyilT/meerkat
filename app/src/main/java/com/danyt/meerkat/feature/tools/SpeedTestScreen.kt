@@ -65,7 +65,10 @@ import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.ReportingViewModel
+import com.danyt.meerkat.core.reports.ToolReport
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.speed.InternetSpeedTest
 import com.danyt.meerkat.core.speed.LAN_SPEED_PORT

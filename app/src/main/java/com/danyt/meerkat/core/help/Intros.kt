@@ -98,6 +98,7 @@ object IntroKeys {
     const val REPORTS = "reports"
     const val HOTSPOT = "hotspot"
     const val NEARBY = "nearby"
+    const val SSH = "ssh"
     const val TOOLS = "tools"
     const val DEVICE = "tools.device"
     const val SPEED = "tools.speed"

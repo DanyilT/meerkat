@@ -14,6 +14,8 @@ import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportKind
 import com.danyt.meerkat.core.reports.lastRowsWithinLimits
 import com.danyt.meerkat.core.reports.reportPieces
+import com.danyt.meerkat.core.reports.shortenedReport
+import com.danyt.meerkat.core.reports.terminalReport
 import com.danyt.meerkat.core.speed.SpeedPhase
 import com.danyt.meerkat.core.text.isPlainText
 import com.danyt.meerkat.core.text.toHex
@@ -215,9 +217,8 @@ internal fun TelnetUiState.hasReport(): Boolean = phase == TelnetPhase.Ended && 
 /** A telnet report: everything the terminal still holds, one line to a row. */
 internal fun telnetReport(resources: Resources, state: TelnetUiState): Report = with(resources) {
     val run = requireNotNull(state.run)
-    val lines = state.terminal?.transcript().orEmpty().flatMap(::reportPieces).map { listOf(it) }
-    val kept = lastRowsWithinLimits(lines)
-    Report(
+    terminalReport(
+        resources = resources,
         kind = ReportKind.Telnet,
         title = getString(R.string.report_host_port, run.host, run.port),
         createdAt = run.startedAt,
@@ -225,10 +226,8 @@ internal fun telnetReport(resources: Resources, state: TelnetUiState): Report = 
             tool(R.string.tool_telnet_title),
             run.address?.takeIf { it != run.host }?.let { getString(R.string.report_address) to it },
             getString(R.string.tool_port) to run.port.toString(),
-            shortened().takeIf { kept.size < lines.size },
         ),
-        columns = listOf(getString(R.string.report_output)),
-        rows = kept,
+        lines = state.terminal?.transcript().orEmpty(),
     )
 }
 
@@ -257,16 +256,13 @@ internal fun netcatReport(resources: Resources, state: NetcatUiState): Report = 
             tool(R.string.tool_netcat_title),
             getString(R.string.tool_ping_sent) to bytes(state.record.sent),
             getString(R.string.tool_ping_received) to bytes(state.record.received),
-            shortened().takeIf { state.record.shortened || kept.size < lines.size },
+            shortenedReport().takeIf { state.record.shortened || kept.size < lines.size },
         ),
         columns = listOf(R.string.report_time, R.string.report_netcat_who, R.string.report_netcat_data)
             .map(::getString),
         rows = kept,
     )
 }
-
-/** Says that a long log lost its beginning. */
-private fun Resources.shortened() = getString(R.string.report_ping_table) to getString(R.string.report_newest_only)
 
 private fun Resources.netcatRows(run: NetcatRun, entry: NetcatEntry, time: String): List<List<String>> = when (entry) {
     is NetcatNote -> listOf(listOf(time, "", describe(entry)))

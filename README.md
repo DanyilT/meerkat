@@ -20,6 +20,11 @@ network tools. No root, no account, no ads, and no tracking.
   - NFC: what a tag is and what it does. Reading a bank card's number is off by default and never stored.
 - **Hotspot.** Your hotspot's status, a local-only hotspot with a QR code to join it, and a scan of the
   devices connected to it.
+- **SSH.** Log in to servers with a password or a key, in a full terminal. Sessions go on in the background, also
+  several at once.
+  - Makes Ed25519 and RSA keys, and imports yours from OpenSSH, PEM, and PuTTY files.
+  - Shows every new server's fingerprint, and warns when it changes.
+  - Passwords and private keys are encrypted, and only your fingerprint, face, or screen lock opens them.
 - **Tools.**
   - Device info: a phone you can look inside, layer by layer.
   - Speed test: over the internet, or between two phones on the same Wi-Fi.
@@ -39,8 +44,9 @@ Some things need a rooted phone, so they are not here: SYN scans, reading the AR
   - Whois: whois.iana.org and the registry it points to.
   - Maker list: a one-off download of the IEEE MAC address registry, when you tap it in settings.
   - DNS lookup: the DNS server you choose.
+  - SSH: the server you enter, encrypted all the way.
   - Telnet and Netcat: the host you enter. Neither is encrypted.
-- Saved reports are encrypted (AES-256-GCM) with a key kept in the Android Keystore. Nothing is backed up to the cloud. Exported files are plain files, so they are not encrypted.
+- Saved reports and SSH servers are encrypted (AES-256-GCM) with a key kept in the Android Keystore. Passwords and private keys have a second one, which Android only lets the app use after you have confirmed that it is you. Nothing is backed up to the cloud. Exported files are plain files, so they are not encrypted.
 
 **Privacy policy:** [privacy.html](https://danyilt.github.io/meerkat/privacy.html)  
 **Terms of use:** [terms.html](https://danyilt.github.io/meerkat/terms.html)
@@ -55,6 +61,8 @@ Some things need a rooted phone, so they are not here: SYN scans, reading the AR
 | Nearby devices, Bluetooth scan (Android 12+) | Bluetooth devices | When you open the Bluetooth tab |
 | Location | Mobile cells; Wi-Fi scans; Bluetooth on Android 11 and older | When you open those tabs |
 | NFC | Reading tags | At install |
+| Notifications (Android 13+), foreground service | SSH sessions that go on in the background | With your first SSH session |
+| Biometrics | Your fingerprint or face before a saved SSH password or key is used | At install |
 
 Wi-Fi and Bluetooth are asked for with "never for location": the app never works out where you are.
 
@@ -76,7 +84,9 @@ Debug builds have an app ID of their own, so they install next to the released a
 
 Release builds are shrunk with R8 and signed with the key named in `keystore.properties`, which is never committed. Copy `keystore.properties.example`, fill it in, then run `./gradlew assembleRelease` (APK) or `./gradlew bundleRelease` (Play bundle). Without that file, release builds come out unsigned.
 
-Kotlin and Jetpack Compose. Apart from AndroidX and Kotlin's own libraries, the only one is Haze (blur). There is no dependency injection framework and no networking library: DNS, whois, ping, telnet, the terminal, and the scan engine are written here.
+Kotlin and Jetpack Compose. Apart from AndroidX and Kotlin's own libraries there are three: Haze (blur), and for SSH JSch with Bouncy Castle. There is no dependency injection framework and no other networking library: DNS, whois, ping, telnet, the terminal, and the scan engine are written here.
+
+Some unit tests start the computer's own OpenSSH server on 127.0.0.1 for a moment, with keys made for the test. Without one they are skipped.
 
 ## License
 

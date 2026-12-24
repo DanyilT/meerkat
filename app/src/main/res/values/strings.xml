@@ -22,6 +22,10 @@
     <string name="action_select_all">Select All</string>
     <string name="copy_shortened">Only the end was copied. The clipboard does not take that much text.</string>
     <string name="action_done">Done</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_not_now">Not Now</string>
+    <string name="password_show">Show the text</string>
+    <string name="password_hide">Hide the text</string>
     <string name="terminal_label">Terminal</string>
     <plurals name="terminal_paste_title">
         <item quantity="one">Paste %1$d Line?</item>
@@ -100,7 +104,7 @@
     <string name="settings_start_tab">Opens on</string>
     <string name="settings_start_tab_footer">Hold the tool\'s tile on the dashboard to open any tab directly.</string>
     <string name="feature_ssh_title">SSH</string>
-    <string name="feature_ssh_description">Connect to a remote shell.</string>
+    <string name="feature_ssh_description">Log in to a server and use its command line.</string>
     <string name="feature_traffic_title">Traffic</string>
     <string name="feature_traffic_description">Watch network activity on this device.</string>
     <string name="feature_tools_title">Tools</string>
@@ -994,6 +998,12 @@
     <string name="credits_kotlin_line">Language and concurrency library by JetBrains. Apache-2.0.</string>
     <string name="credits_haze" translatable="false">Haze</string>
     <string name="credits_haze_line">Background blur for Compose by Chris Banes. Apache-2.0.</string>
+    <string name="credits_jsch" translatable="false">JSch</string>
+    <string name="credits_jsch_line">SSH connections, by JCraft and Matthias Wiede. BSD-3-Clause, with parts under BSD and ISC licenses.</string>
+    <string name="credits_bouncycastle" translatable="false">Bouncy Castle</string>
+    <string name="credits_bouncycastle_line">Newer cryptography for SSH, by the Legion of the Bouncy Castle. MIT.</string>
+    <string name="credits_notices">License Texts</string>
+    <string name="credits_notices_line">The licenses of these libraries in full.</string>
 
     <!-- License -->
     <string name="license_footer">Meerkat Toolbox is free software: you can redistribute and modify it under the GNU General Public License, version 3 or any later version. It comes with no warranty. The full text is in the LICENSE file of the source code.</string>
@@ -1352,4 +1362,148 @@
     <string name="report_kind_bluetooth">Bluetooth devices</string>
     <string name="report_kind_cell">Mobile cells</string>
     <string name="report_kind_nfc">NFC tags</string>
+
+    <!-- SSH -->
+    <string name="ssh_sessions">Sessions</string>
+    <string name="ssh_status_connecting">Connecting…</string>
+    <string name="ssh_status_waiting">Waiting for you</string>
+    <string name="ssh_status_connected">Connected since %1$s</string>
+    <string name="ssh_status_ended">Ended</string>
+    <string name="ssh_hosts">Servers</string>
+    <string name="ssh_hosts_empty">No servers yet.</string>
+    <string name="ssh_new">New Connection</string>
+    <string name="ssh_edit">Edit Server</string>
+    <string name="ssh_delete">Delete Server</string>
+    <string name="ssh_delete_title">Delete %1$s?</string>
+    <string name="ssh_delete_message">This also deletes its saved password. Open sessions stay open.</string>
+    <string name="ssh_user">User name</string>
+    <string name="ssh_user_placeholder" translatable="false">admin</string>
+    <string name="ssh_name">Name</string>
+    <string name="ssh_name_optional">Name (optional)</string>
+    <string name="ssh_name_placeholder">Home server</string>
+    <string name="ssh_login">Login</string>
+    <string name="ssh_login_with">Log in with</string>
+    <string name="ssh_login_password_footer">You are asked for the password when you connect, and can save it then.</string>
+    <string name="ssh_password">Password</string>
+    <string name="ssh_password_saved">Saved password</string>
+    <string name="ssh_remember">Save this server</string>
+    <string name="ssh_outdated">Allow old encryption</string>
+    <string name="ssh_outdated_about">For old routers and switches that know nothing newer. Someone on the way may be able to read along.</string>
+    <string name="ssh_store_failed">Saving did not work. Try again.</string>
+    <string name="ssh_load_failed">Your saved servers and keys cannot be read right now. They are still there.</string>
+    <string name="ssh_load_again">Try Again</string>
+
+    <string name="ssh_connecting">Connecting to %1$s…</string>
+    <string name="ssh_disconnect_message">Whatever is running in this session ends, unless it was started to go on without you.</string>
+    <string name="ssh_disconnect_all">Disconnect All</string>
+    <string name="ssh_ended">The session has ended.</string>
+    <string name="ssh_not_connected">Not connected.</string>
+    <string name="ssh_ended_status">The session has ended with exit status %1$d.</string>
+    <string name="ssh_ended_signal">The session was ended by the signal %1$s.</string>
+    <string name="ssh_ended_closed">The server closed the connection.</string>
+    <string name="ssh_server_said">%1$s It says: %2$s</string>
+    <string name="ssh_not_ssh">Something answers on that port, but it is not an SSH server.</string>
+    <string name="ssh_only_outdated">This server only knows old encryption that is no longer safe. Old routers and switches are like that. If it is your own, you can allow it for this server.</string>
+    <string name="ssh_outdated_allow">Allow Old Encryption</string>
+    <string name="ssh_no_encryption">This server and the app know no common encryption, not even an old one.</string>
+    <string name="ssh_not_trusted">You did not confirm the server, so nothing was sent to it.</string>
+    <string name="ssh_login_refused">The server did not let you in. Check the user name, and the password or key.</string>
+    <string name="ssh_closed_early">The server closed the connection before you were logged in. Some do that after too many tries.</string>
+    <string name="ssh_no_shell">You are logged in, but this account has no command line.</string>
+    <string name="ssh_secret_lost">Android has deleted the key that protected your saved passwords and SSH keys. That happens when the screen lock is removed. They cannot be brought back: enter the password again, or make a new SSH key.</string>
+
+    <string name="ssh_new_server">New Server</string>
+    <string name="ssh_new_server_about">This is the first connection to %1$s. Compare the fingerprint with that of your server to be sure that nobody is in between.</string>
+    <string name="ssh_changed_server">The Server Has Changed</string>
+    <string name="ssh_changed_server_about">%1$s shows another key than before. Either it was set up anew, or someone is in between and wants to read along. If you do not know of a change, do not connect.</string>
+    <string name="ssh_fingerprint">Fingerprint (%1$s)</string>
+    <string name="ssh_fingerprint_now">Now (%1$s)</string>
+    <string name="ssh_fingerprint_before">Before (%1$s)</string>
+    <string name="ssh_fingerprint_label">Fingerprint</string>
+    <string name="ssh_fingerprint_how">On the server itself, this command shows it: %1$s</string>
+    <string name="ssh_trust">Trust and Connect</string>
+    <string name="ssh_trust_changed">Trust the New Key</string>
+    <string name="ssh_do_not_connect">Do Not Connect</string>
+    <string name="ssh_log_in">Log In</string>
+    <string name="ssh_key_refused">The server did not accept the key. You can log in with the password instead.</string>
+    <string name="ssh_password_refused">The server did not accept that password.</string>
+    <string name="ssh_password_save">Save the password</string>
+    <string name="ssh_password_save_about">It is encrypted, and only your fingerprint, face, or screen lock opens it.</string>
+    <string name="ssh_server_asks">%1$s Asks</string>
+    <string name="ssh_owner_key">Use Your SSH Key</string>
+    <string name="ssh_owner_password">Use the Saved Password</string>
+    <string name="ssh_owner_save">Save the Password</string>
+    <string name="ssh_owner_store">Protect Your SSH Key</string>
+    <string name="ssh_owner_store_about">Only you can use it from now on.</string>
+
+    <string name="ssh_details">Connection</string>
+    <string name="ssh_details_server">Server software</string>
+    <string name="ssh_details_since">Connected since</string>
+    <string name="ssh_details_protection">Protection</string>
+    <string name="ssh_details_server_key">Server\'s key (%1$s)</string>
+    <string name="ssh_details_cipher">Encryption</string>
+    <string name="ssh_details_mac">Protection against changes</string>
+    <string name="ssh_details_exchange">Key exchange</string>
+    <string name="ssh_details_quantum">This key exchange is made to hold against quantum computers too, so a recording of the connection stays unreadable.</string>
+    <string name="ssh_report_fingerprint">Server\'s fingerprint</string>
+
+    <string name="ssh_stay_title">Sessions Go On in the Background</string>
+    <string name="ssh_stay_message">You can use other apps while you are connected. Android then shows a notification, where you can also disconnect. It needs your permission for that.</string>
+    <string name="ssh_notification_channel">SSH connections</string>
+    <string name="ssh_notification_channel_about">Shown while you are connected to a server.</string>
+    <plurals name="ssh_notification_title">
+        <item quantity="one">Connected with SSH</item>
+        <item quantity="other">%1$d SSH sessions</item>
+    </plurals>
+
+    <string name="ssh_keys_title">Keys</string>
+    <string name="ssh_keys_manage">Manage Keys</string>
+    <string name="ssh_keys_footer">Log in without a password, and see which servers you have confirmed.</string>
+    <string name="ssh_keys_yours">Your keys</string>
+    <string name="ssh_keys_yours_footer">A key has two halves. The server gets the public one, and the private one stays on this device.</string>
+    <string name="ssh_keys_empty">No keys yet.</string>
+    <string name="ssh_keys_need_lock">Keys are protected by your screen lock, and this device has none. Set one first.</string>
+    <string name="ssh_keys_set_lock">Set a Screen Lock</string>
+    <string name="ssh_key_new">New Key</string>
+    <string name="ssh_key_create">Create</string>
+    <string name="ssh_key_import">Import</string>
+    <string name="ssh_key_working">One moment…</string>
+    <string name="ssh_key_ed25519" translatable="false">Ed25519</string>
+    <string name="ssh_key_rsa" translatable="false">RSA 3072</string>
+    <string name="ssh_key_ed25519_about">Short, fast, and safe. Every server of the last ten years knows it.</string>
+    <string name="ssh_key_rsa_about">For old servers and devices that do not know Ed25519.</string>
+    <string name="ssh_key_import_about">Take a private key from another computer, for example the file id_ed25519. The original stays where it is.</string>
+    <string name="ssh_key_private">Private key</string>
+    <string name="ssh_key_private_placeholder" translatable="false">-----BEGIN OPENSSH PRIVATE KEY-----</string>
+    <string name="ssh_key_choose_file">Choose a File</string>
+    <string name="ssh_key_file">File</string>
+    <string name="ssh_key_passphrase">Passphrase</string>
+    <string name="ssh_key_locked">This key is locked. Enter its passphrase. It is needed only this once: from then on your screen lock protects the key.</string>
+    <string name="ssh_key_wrong_passphrase">That passphrase does not open the key. If you are sure of it, the file has a format the app cannot read. On a computer, “ssh-keygen -p -f” and the name of the file bring it into the usual one.</string>
+    <string name="ssh_key_is_public">This is the public half of a key. The app needs the private one, which is usually the file of the same name without “.pub”.</string>
+    <string name="ssh_key_outdated">DSA keys are no longer safe, and servers refuse them. Make a new key instead.</string>
+    <string name="ssh_key_not_a_key">This is not a private key the app can read. It takes files from OpenSSH and PuTTY, and PEM files.</string>
+    <string name="ssh_key_public_about">The public half. Add this line to the file ~/.ssh/authorized_keys on the server, or paste the command there once you are logged in with your password.</string>
+    <string name="ssh_key_copy">Copy Public Key</string>
+    <string name="ssh_key_copy_command">Copy as Command</string>
+    <string name="ssh_key_created">Created</string>
+    <string name="ssh_key_safe">The private half never leaves this device. It is encrypted, and only your fingerprint, face, or screen lock opens it. If you remove the screen lock, Android deletes it.</string>
+    <string name="ssh_key_delete">Delete Key</string>
+    <string name="ssh_key_delete_title">Delete the key “%1$s”?</string>
+    <string name="ssh_key_delete_message">It cannot be brought back. Servers that only let this key in will not let you in any more.</string>
+    <string name="ssh_servers">Known servers</string>
+    <string name="ssh_servers_footer">Servers you have confirmed. If one shows another key the next time, you get a warning.</string>
+    <string name="ssh_servers_empty">No servers yet.</string>
+    <string name="ssh_server_forget">Forget</string>
+    <string name="ssh_server_forget_title">Forget %1$s?</string>
+    <string name="ssh_server_forget_message">The next time you connect, you are asked about its fingerprint again.</string>
+
+    <string name="intro_ssh_what">Opens the command line of another computer, encrypted all the way: servers, a NAS, a Raspberry Pi, and most routers can be managed like that.</string>
+    <string name="intro_ssh_first_heading">The first connection</string>
+    <string name="intro_ssh_first">Every server has a fingerprint. The first time, compare it with the one your server shows, then confirm it. The app remembers it, and warns you when another one turns up.</string>
+    <string name="intro_ssh_login_heading">Password or key</string>
+    <string name="intro_ssh_login">You can save the password when you log in. A key is safer and needs no typing: make one under Keys, and give its public half to the server.</string>
+    <string name="intro_ssh_background_heading">In the background</string>
+    <string name="intro_ssh_background">A session goes on when you leave it or use another app, until you disconnect. As long as one is open, Android shows a notification.</string>
+    <string name="intro_ssh_privacy">Connections go only to the servers you enter. Servers, keys, and passwords are stored encrypted on this device. What is on the screen is kept out of screenshots and is gone when you close the session, unless you save a report.</string>
 </resources>
