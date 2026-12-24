@@ -401,7 +401,8 @@ fun PasswordField(
             autoCorrectEnabled = false,
             imeAction = imeAction,
         ),
-        keyboardActions = KeyboardActions(onAny = { onDone() }),
+        // "Next" is not among them: without an action of its own it goes on to the next field.
+        keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }),
         visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
         trailing = {
             FieldButton(

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -218,6 +219,7 @@ fun PingScreen(viewModel: PingViewModel, intros: Intros, onBack: () -> Unit, onO
                         autoCorrectEnabled = false,
                         imeAction = ImeAction.Go,
                     ),
+                    keyboardActions = KeyboardActions(onGo = { start() }),
                     clearable = true,
                 )
                 SegmentedControl(
@@ -231,7 +233,8 @@ fun PingScreen(viewModel: PingViewModel, intros: Intros, onBack: () -> Unit, onO
                         onValueChange = viewModel::setPort,
                         label = stringResource(R.string.tool_port),
                         enabled = !state.running,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { start() }),
                     )
                 }
                 SegmentedControl(

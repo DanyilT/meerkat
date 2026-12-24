@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -14,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -161,7 +163,15 @@ fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpe
             askLocalAccess()
         }
     }
-    val look = { viewModel.look(hasLocalNetworkAccess(context)) }
+    val focus = LocalFocusManager.current
+    val canLook = state.name.isNotBlank() && !state.running
+    val look = {
+        if (canLook) {
+            // The answer comes below the form, where the keyboard is.
+            focus.clearFocus()
+            viewModel.look(hasLocalNetworkAccess(context))
+        }
+    }
     val intro = rememberIntro(intros, IntroKeys.DNS)
     val resources = LocalResources.current
     var showReport by rememberSaveable { mutableStateOf(false) }
@@ -182,6 +192,7 @@ fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpe
                         autoCorrectEnabled = false,
                         imeAction = ImeAction.Search,
                     ),
+                    keyboardActions = KeyboardActions(onSearch = { look() }),
                     clearable = true,
                 )
             }
@@ -212,14 +223,19 @@ fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpe
                         onValueChange = viewModel::setCustomServer,
                         label = stringResource(R.string.tool_dns_custom_server),
                         placeholder = stringResource(R.string.tool_dns_custom_placeholder),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Search,
+                        ),
+                        keyboardActions = KeyboardActions(onSearch = { look() }),
                         clearable = true,
                     )
                 }
                 PrimaryButton(
                     text = stringResource(if (state.running) R.string.tool_dns_asking else R.string.tool_dns_look_up),
                     onClick = look,
-                    enabled = state.name.isNotBlank() && !state.running,
+                    enabled = canLook,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 state.problem?.takeIf { it != DnsProblem.NeedsLocalAccess }?.let { problem ->
@@ -240,9 +256,7 @@ fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpe
                         ?.let { stringResource(R.string.tool_dns_code, dnsCodeName(it)) }
                         ?: stringResource(R.string.tool_dns_tcp).takeIf { answer.overTcp },
                 ) {
-                    if (answer.answers.isEmpty()) {
-                        GroupedRow(stringResource(R.string.tool_dns_none))
-                    }
+                    if (answer.answers.isEmpty()) GroupedRow(stringResource(answer.emptyMessage))
                     answer.answers.forEach { record -> RecordRow(record, copy) }
                 }
             }
@@ -298,6 +312,14 @@ private fun serverLabel(choice: DnsServerChoice, network: String?): String = whe
     DnsServerChoice.Custom -> stringResource(R.string.tool_dns_server_custom)
     else -> stringResource(R.string.tool_dns_server_named, choice.name, choice.address.orEmpty())
 }
+
+/** Why there are no records in this answer. Its code is named below them. */
+private val DnsAnswer.emptyMessage: Int
+    get() = when (code) {
+        0 -> R.string.tool_dns_none
+        3 -> R.string.tool_dns_no_name
+        else -> R.string.tool_dns_no_records
+    }
 
 private val DnsProblem.message: Int
     get() = when (this) {

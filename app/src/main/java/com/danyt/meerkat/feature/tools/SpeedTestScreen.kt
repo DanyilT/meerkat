@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -312,13 +314,18 @@ fun SpeedTestScreen(
                         onSelected = { viewModel.setRole(LanRole.entries[it]) },
                     )
                     if (state.role == LanRole.Test) {
+                        val complete = state.lanAddress.count { it == '.' } == 3
                         TextField(
                             value = state.lanAddress,
                             onValueChange = viewModel::setLanAddress,
                             label = stringResource(R.string.tool_speed_other_device),
                             placeholder = stringResource(R.string.tool_speed_other_placeholder),
                             enabled = !state.running,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Phone,
+                                imeAction = ImeAction.Go,
+                            ),
+                            keyboardActions = KeyboardActions(onGo = { if (complete) local(viewModel::startLan) }),
                             clearable = true,
                         )
                         SpeedResults(state.progress, state.running)
@@ -332,7 +339,7 @@ fun SpeedTestScreen(
                             PrimaryButton(
                                 text = stringResource(R.string.tool_speed_start),
                                 onClick = { local(viewModel::startLan) },
-                                enabled = state.lanAddress.count { it == '.' } == 3,
+                                enabled = complete,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -100,6 +102,15 @@ fun WhoisScreen(viewModel: WhoisViewModel, intros: Intros, onBack: () -> Unit, o
     val resources = LocalResources.current
     val copy = rememberCopyText()
     var rawShown by rememberSaveable { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val canLookUp = whoisQuery(state.input) != null && !state.running
+    val lookUp = {
+        if (canLookUp) {
+            // The answer comes below the form, where the keyboard is.
+            focus.clearFocus()
+            viewModel.lookUp()
+        }
+    }
     AppScaffold(
         title = stringResource(R.string.tool_whois_title),
         onTitleClick = onBack,
@@ -117,12 +128,13 @@ fun WhoisScreen(viewModel: WhoisViewModel, intros: Intros, onBack: () -> Unit, o
                         autoCorrectEnabled = false,
                         imeAction = ImeAction.Search,
                     ),
+                    keyboardActions = KeyboardActions(onSearch = { lookUp() }),
                     clearable = true,
                 )
                 PrimaryButton(
                     text = stringResource(if (state.running) R.string.tool_dns_asking else R.string.tool_dns_look_up),
-                    onClick = viewModel::lookUp,
-                    enabled = whoisQuery(state.input) != null && !state.running,
+                    onClick = lookUp,
+                    enabled = canLookUp,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (state.failed) Note(stringResource(R.string.tool_whois_failed))

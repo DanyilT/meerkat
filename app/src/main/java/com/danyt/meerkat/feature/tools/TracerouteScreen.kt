@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -167,6 +168,7 @@ fun TracerouteScreen(
             askLocalAccess()
         }
     }
+    val start = { viewModel.start(hasLocalNetworkAccess(context)) }
     val intro = rememberIntro(intros, IntroKeys.TRACEROUTE)
     var showReport by rememberSaveable { mutableStateOf(false) }
     AppScaffold(
@@ -187,6 +189,7 @@ fun TracerouteScreen(
                         autoCorrectEnabled = false,
                         imeAction = ImeAction.Go,
                     ),
+                    keyboardActions = KeyboardActions(onGo = { start() }),
                     clearable = true,
                 )
                 if (state.running) {
@@ -198,7 +201,7 @@ fun TracerouteScreen(
                 } else {
                     PrimaryButton(
                         text = stringResource(R.string.tool_traceroute_start),
-                        onClick = { viewModel.start(hasLocalNetworkAccess(context)) },
+                        onClick = start,
                         enabled = state.host.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     )

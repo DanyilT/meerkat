@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -269,7 +270,10 @@ private fun WakeForm(
                 onValueChange = { name = it.take(MAX_NAME) },
                 label = stringResource(R.string.tool_wol_name),
                 placeholder = stringResource(R.string.tool_wol_name_placeholder),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next,
+                ),
             )
             TextField(
                 value = mac,
@@ -282,6 +286,7 @@ private fun WakeForm(
                     keyboardType = KeyboardType.Ascii,
                     capitalization = KeyboardCapitalization.Characters,
                     autoCorrectEnabled = false,
+                    imeAction = ImeAction.Next,
                 ),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -289,14 +294,14 @@ private fun WakeForm(
                     value = broadcast,
                     onValueChange = { broadcast = it.filter { c -> c.isDigit() || c == '.' }.take(MAX_ADDRESS) },
                     label = stringResource(R.string.tool_wol_broadcast),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
                     modifier = Modifier.weight(2f),
                 )
                 TextField(
                     value = port,
                     onValueChange = { port = it.filter(Char::isDigit).take(5) },
                     label = stringResource(R.string.tool_port),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     modifier = Modifier.weight(1f),
                 )
             }

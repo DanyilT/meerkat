@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -256,7 +258,12 @@ private fun PortsSetup(state: PortsUiState, running: Boolean, actions: PortsActi
             placeholder = stringResource(R.string.ports_host_placeholder),
             error = stringResource(R.string.ports_host_error).takeIf { state.hostError },
             enabled = !running,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, autoCorrectEnabled = false),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Phone,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Go,
+            ),
+            keyboardActions = KeyboardActions(onGo = { actions.onScan() }),
             transformInput = { old, new -> formatAddressInput(old, new, allowRange = false) },
             clearable = true,
             // Hidden while scanning, and once the field already holds this device's address.
@@ -291,7 +298,12 @@ private fun PortsSetup(state: PortsUiState, running: Boolean, actions: PortsActi
                 error = stringResource(R.string.ports_custom_error).takeIf { state.customPortsError },
                 enabled = !running,
                 onHelp = actions.onPortsHelp,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(onGo = { actions.onScan() }),
             )
         }
         if (state.protocol == Protocol.Udp) {

@@ -482,6 +482,8 @@
     <string name="tool_dns_code">The server answered %1$s.</string>
     <string name="tool_dns_tcp">The answer was too long for UDP, so it was asked for again over TCP.</string>
     <string name="tool_dns_none">No records of this type.</string>
+    <string name="tool_dns_no_name">This name does not exist.</string>
+    <string name="tool_dns_no_records">The server gave no records.</string>
     <string name="tool_dns_authority">Authority</string>
     <string name="tool_dns_record_info">%1$s · %2$s · TTL %3$d s</string>
     <string name="tool_dns_server_network">Network</string>

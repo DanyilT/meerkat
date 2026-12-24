@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -185,7 +187,7 @@ private fun FieldsSheet(question: SshQuestion.Fields, host: SshHost) {
         if (text.isNotEmpty()) SheetText(text)
         if (question.again) Note(stringResource(R.string.ssh_answers_refused), FormInset.padding(bottom = 12.dp))
         question.questions.forEachIndexed { index, field ->
-            val last = index == question.questions.lastIndex
+            val action = if (index == question.questions.lastIndex) ImeAction.Go else ImeAction.Next
             val modifier = FormInset.padding(bottom = 16.dp)
                 .then(if (index == 0) Modifier.focusRequester(focus) else Modifier)
             if (field.visible) {
@@ -194,6 +196,9 @@ private fun FieldsSheet(question: SshQuestion.Fields, host: SshHost) {
                     onValueChange = { answers[index] = it },
                     modifier = modifier,
                     label = field.text,
+                    // Codes and names are not words to be corrected.
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = action),
+                    keyboardActions = KeyboardActions(onGo = { send() }),
                 )
             } else {
                 PasswordField(
@@ -201,8 +206,8 @@ private fun FieldsSheet(question: SshQuestion.Fields, host: SshHost) {
                     onValueChange = { answers[index] = it },
                     modifier = modifier,
                     label = field.text,
-                    imeAction = if (last) ImeAction.Go else ImeAction.Next,
-                    onDone = { if (last) send() },
+                    imeAction = action,
+                    onDone = send,
                 )
             }
         }
