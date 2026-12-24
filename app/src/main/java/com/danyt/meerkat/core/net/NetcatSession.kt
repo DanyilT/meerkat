@@ -241,8 +241,9 @@ class NetcatSession(
                     val here = visit.get()
                     val reason = when {
                         !admit(socket.inetAddress, socket.localAddress) -> NetcatEvent.NotLocal
-                        // One that has finished only waits for an answer. The next one is more important.
-                        here != null && !here.finished -> NetcatEvent.Busy
+                        // One that has finished only waits for an answer, and the next one is more important. One that
+                        // was sent home is about to be gone.
+                        here != null && !here.finished && !here.ended -> NetcatEvent.Busy
                         else -> null
                     }
                     if (reason != null) {
@@ -272,14 +273,19 @@ class NetcatSession(
                 // Broken by the other side or the network; or closed from here, which is no surprise.
                 if (!next.ended && isActive) log.note(NetcatEvent.Lost, peer)
             } finally {
+                next.finished = true
                 next.socket.closeQuietly()
                 log.note(NetcatEvent.Left, peer)
                 _status.value = NetcatStatus(NetcatStatus.Phase.Waiting)
-                // Last, as the next device is let in from here on.
-                visit.compareAndSet(next, null)
             }
         }
         visit.set(next)
+        // From here on the next device is let in. Not part of the above, which does not run at all for one that is sent
+        // home before it has begun.
+        next.job.invokeOnCompletion {
+            next.socket.closeQuietly()
+            visit.compareAndSet(next, null)
+        }
         next.job.start()
     }
 

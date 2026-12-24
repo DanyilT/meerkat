@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -259,6 +260,22 @@ class NetcatTest {
         assertEquals(NetcatEvent.Left, log.events().last())
         assertFalse(NetcatEvent.Lost in log.events())
         assertTrue(job.isActive)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `a device sent home the moment it comes does not block the port`() = session { _, session ->
+        val port = ServerSocket(0).use { it.localPort }
+        val job = launch(Dispatchers.IO) { session.listen(Protocol.Tcp, port, everyone) }
+        until { session.status.value.phase == NetcatStatus.Phase.Waiting }
+        val sending = launch(Dispatchers.IO) { while (isActive) session.letGo() }
+        repeat(300) {
+            // The end of the connection, or a reset.
+            Socket(loopback, port).apply { soTimeout = PATIENCE }.use { runCatching { it.getInputStream().read() } }
+        }
+        sending.cancelAndJoin()
+        // Some of them were gone before they had begun. The next one is still let in.
+        Socket(loopback, port).use { until { session.status.value.canSend } }
         job.cancelAndJoin()
     }
 

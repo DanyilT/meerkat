@@ -7,6 +7,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
 import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -81,17 +82,14 @@ class TelnetTest {
 
     @Test
     fun `the size is sent when it changes, with 255 doubled`() {
-        protocol.resize(100, 30)
-        assertEquals(emptyList<String>(), replies)
+        assertFalse(protocol.resize(100, 30))
         receive("IAC DO NAWS")
         assertEquals("IAC SB NAWS 0 100 0 30 IAC SE", replies.last())
-        protocol.resize(100, 30)
-        assertEquals(2, replies.size)
-        protocol.resize(255, 300)
-        assertArrayEquals(
-            byteArrayOf(-1, -6, 31, 0, -1, -1, 1, 44, -1, -16),
-            bytes(replies.last()),
-        )
+        assertFalse(protocol.resize(100, 30))
+        assertTrue(protocol.resize(255, 300))
+        assertArrayEquals(byteArrayOf(-1, -6, 31, 0, -1, -1, 1, 44, -1, -16), protocol.sizeMessage())
+        receive("IAC DONT NAWS")
+        assertFalse(protocol.resize(100, 30))
     }
 
     // Text.
@@ -407,6 +405,48 @@ class TelnetTest {
             server.close()
             writing.join(5_000)
             assertFalse(writing.isAlive)
+        }
+
+    /** Types more than the connection and the queue hold while nobody reads. */
+    private fun fill(session: TelnetSession) {
+        val text = "x".repeat(16 * 1024)
+        repeat(3_000) { session.type(text) }
+    }
+
+    /** Reads until nothing more comes for a moment, and returns the last bytes. */
+    private fun Socket.readToLast(count: Int): ByteArray {
+        val buffer = ByteArray(64 * 1024)
+        var last = ByteArray(0)
+        soTimeout = 500
+        try {
+            while (true) last = (last + buffer.copyOf(getInputStream().read(buffer))).takeLast(count).toByteArray()
+        } catch (_: SocketTimeoutException) {
+            return last
+        }
+    }
+
+    @Test
+    fun `a server that reads again after a pause is told the last size`() =
+        connected(TelnetOptions(TypingMode.Key)) { session, _, server ->
+            server.getOutputStream().write(bytes("IAC DO NAWS"))
+            server.read(12)
+            fill(session)
+            session.resize(90, 20)
+            session.resize(100, 30)
+            val size = bytes("IAC SB NAWS 0 100 0 30 IAC SE")
+            assertArrayEquals(size, server.readToLast(size.size))
+        }
+
+    @Test
+    fun `a server that no longer wants the size is not told it`() =
+        connected(TelnetOptions(TypingMode.Key)) { session, terminal, server ->
+            server.getOutputStream().write(bytes("IAC DO NAWS"))
+            server.read(12)
+            fill(session)
+            session.resize(100, 30)
+            server.getOutputStream().write(bytes("IAC DONT NAWS"))
+            while (terminal.tellsSize) delay(10)
+            assertArrayEquals(bytes("'xxxx'"), server.readToLast(4))
         }
 
     @Test

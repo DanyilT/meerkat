@@ -177,7 +177,7 @@ internal class TelnetProtocol(
                 val agreed = option in AcceptedFromUs
                 if (agreed) ours += option
                 command(if (agreed) WILL else WONT, option)
-                if (option == WINDOW_SIZE) sendSize()
+                if (option == WINDOW_SIZE) reply(sizeMessage())
             }
             DONT -> if (ours.remove(option)) command(WONT, option)
         }
@@ -196,20 +196,19 @@ internal class TelnetProtocol(
         )
     }
 
-    /** Tells the server the terminal's new size, if it asked to be told. */
-    fun resize(columns: Int, rows: Int) {
-        if (columns == this.columns && rows == this.rows) return
+    /** Takes the terminal's new size. True when the server has to be told, with the [sizeMessage]. */
+    fun resize(columns: Int, rows: Int): Boolean {
+        if (columns == this.columns && rows == this.rows) return false
         this.columns = columns
         this.rows = rows
-        if (WINDOW_SIZE in ours) sendSize()
+        return tellsSize
     }
 
-    private fun sendSize() {
+    /** The bytes that tell the server how large the terminal is now. */
+    fun sizeMessage(): ByteArray {
         val size = listOf(columns shr 8, columns, rows shr 8, rows).map { it.toByte() }.toByteArray()
-        reply(
-            byteArrayOf(IAC.toByte(), DETAILS.toByte(), WINDOW_SIZE.toByte()) + escape(size) +
-                byteArrayOf(IAC.toByte(), DETAILS_END.toByte()),
-        )
+        return byteArrayOf(IAC.toByte(), DETAILS.toByte(), WINDOW_SIZE.toByte()) + escape(size) +
+            byteArrayOf(IAC.toByte(), DETAILS_END.toByte())
     }
 
     private fun command(verb: Int, option: Int) = reply(byteArrayOf(IAC.toByte(), verb.toByte(), option.toByte()))

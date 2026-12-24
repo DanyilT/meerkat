@@ -8,6 +8,7 @@ import java.net.Socket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 /**
@@ -23,6 +24,9 @@ class TelnetSession(
     private val network: NetworkChoice = NetworkChoice.SystemDefault,
 ) {
     private val outgoing = Channel<ByteArray>(OUTGOING_LIMIT)
+
+    // That the server has to be told a new size. Not in line with the text: only the last size counts.
+    private val resized = Channel<Unit>(Channel.CONFLATED)
     private val line = LineInput()
 
     // Also the lock for itself, [line], and [keyByKey]: the network thread and the keyboard both use them.
@@ -103,7 +107,17 @@ class TelnetSession(
     private suspend fun write(socket: Socket) {
         try {
             val output = socket.getOutputStream()
-            for (bytes in outgoing) output.write(bytes)
+            while (true) {
+                // The text comes first when both are there: with it goes the word that this side tells its size at all.
+                val bytes = select {
+                    outgoing.onReceive { it }
+                    resized.onReceive {
+                        // Unless the server has taken that back meanwhile.
+                        synchronized(protocol) { if (protocol.tellsSize) protocol.sizeMessage() else null }
+                    }
+                }
+                if (bytes != null) output.write(bytes)
+            }
         } catch (_: IOException) {
             // The connection broke. The reading side finds out too, and ends the session.
         }
@@ -134,7 +148,7 @@ class TelnetSession(
 
     /** Tells the server the terminal's new size. */
     fun resize(columns: Int, rows: Int) {
-        synchronized(protocol) { protocol.resize(columns, rows) }
+        synchronized(protocol) { if (protocol.resize(columns, rows)) resized.trySend(Unit) }
     }
 
     /** Called from the main thread too, so it never waits. A server that stopped reading loses what is typed. */

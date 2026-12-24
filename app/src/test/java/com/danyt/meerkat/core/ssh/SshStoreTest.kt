@@ -100,6 +100,23 @@ internal class SshStoreTest {
     }
 
     @Test
+    fun `a host typed in once more is the stored one, unless something about it is different`() {
+        val book = SshBook(hosts = listOf(SshHost("a0", host = "nas.lan", port = 2222, user = "root"), nas))
+        val typed = nas.copy(id = "new", name = "", host = "NAS.lan.", hasPassword = false)
+        assertEquals(nas, book.twinOf(typed))
+        assertEquals(nas, book.twinOf(typed.copy(name = "NAS")))
+        val others = listOf(
+            typed.copy(name = "Backup"), typed.copy(host = "nas2.lan"), typed.copy(port = 22), typed.copy(user = "Me"),
+            typed.copy(keyId = "k1"), typed.copy(allowOutdated = false),
+        )
+        others.forEach { assertNull(it.toString(), book.twinOf(it)) }
+        // Of several copies, the one that can log in by itself. The form of a stored host is no copy.
+        val withPassword = nas.copy(id = "a2", hasPassword = true)
+        assertEquals(withPassword, book.copy(hosts = book.hosts + withPassword).twinOf(typed))
+        assertNull(book.twinOf(nas.copy(name = "")))
+    }
+
+    @Test
     fun `a deleted key leaves its hosts with a password`(): Unit = runBlocking {
         val store = store()
         store.saveKey(sshKey, pair.privateKey)

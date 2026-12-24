@@ -80,4 +80,19 @@ data class SshBook(
     val hosts: List<SshHost> = emptyList(),
     val keys: List<SshKey> = emptyList(),
     val servers: List<KnownServer> = emptyList(),
-)
+) {
+    /**
+     * The stored host that [host], which is not stored yet, would only be a copy of: the same server and user with the
+     * same way to log in. One that was given no name matches whatever the other one is called. Null without one.
+     */
+    fun twinOf(host: SshHost): SshHost? {
+        if (hosts.any { it.id == host.id }) return null
+        val twins = hosts.filter {
+            KnownServer.serverName(it.host) == KnownServer.serverName(host.host) && it.port == host.port &&
+                it.user == host.user && it.keyId == host.keyId && it.allowOutdated == host.allowOutdated &&
+                (host.name.isEmpty() || it.name == host.name)
+        }
+        // There can be several, when one was changed into a copy of another.
+        return twins.firstOrNull { it.hasPassword } ?: twins.firstOrNull()
+    }
+}

@@ -195,7 +195,10 @@ class SshHostViewModel(
         busy = true
         viewModelScope.launch {
             try {
-                block(form.complete())
+                val typed = form.complete()
+                // A server typed in once more is the one that is there already, with its saved password.
+                val known = if (form.isNew && form.remember) store.load().twinOf(typed) else null
+                block(known ?: typed)
                 onDone()
             } catch (_: IOException) {
                 _state.update { it?.copy(failed = true) }
