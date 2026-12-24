@@ -33,15 +33,21 @@ sealed class SshQuestion<T> {
     /**
      * The password. A null answer gives up.
      *
-     * @property refused the server did not take the last one.
+     * @property refused the server did not let the user in with the last one.
+     * @property askedMore the server has asked for more than the password, such as a code. If it refused, only the
+     *   server knows which of them was wrong.
      * @property keyRefused the server did not take the key that was to be used.
      * @property canSave whether there is a place to keep it.
      */
-    class Password(val refused: Boolean, val keyRefused: Boolean, val canSave: Boolean) :
+    class Password(val refused: Boolean, val askedMore: Boolean, val keyRefused: Boolean, val canSave: Boolean) :
         SshQuestion<TypedPassword?>()
 
-    /** Questions of the server's own, such as for a code. The answers have the same order; null gives up. */
-    class Fields(val title: String, val text: String, val questions: List<ShellQuestion>) :
+    /**
+     * Questions of the server's own, such as for a code. The answers have the same order; null gives up.
+     *
+     * @property again the server has asked the same before, so it did not take the last answers.
+     */
+    class Fields(val title: String, val text: String, val questions: List<ShellQuestion>, val again: Boolean) :
         SshQuestion<List<String>?>()
 }
 

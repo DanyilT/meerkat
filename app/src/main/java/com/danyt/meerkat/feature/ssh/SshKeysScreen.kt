@@ -164,7 +164,7 @@ fun SshKeysScreen(viewModel: SshKeysViewModel, onBack: () -> Unit) {
     }
     val dismiss = {
         sheet = null
-        viewModel.clearResult()
+        viewModel.abandon()
     }
     when (sheet) {
         KeySheet.New -> NewKeySheet(state, onCreate = viewModel::create, dismiss)

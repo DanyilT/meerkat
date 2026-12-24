@@ -23,6 +23,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -122,22 +123,20 @@ class SshSession(
 
     /** Sends typed or pasted [text]. A carriage return is the Enter key. */
     fun type(text: String) {
-        attempt?.outgoing?.trySend(Outgoing.Text(text.toByteArray(Charsets.UTF_8)))
+        attempt?.outgoing?.trySend(text.toByteArray(Charsets.UTF_8))
     }
 
     /** Tells the server the terminal's new size. */
     fun resize(columns: Int, rows: Int) {
-        attempt?.outgoing?.trySend(Outgoing.Size(columns, rows))
-    }
-
-    private sealed interface Outgoing {
-        class Text(val bytes: ByteArray) : Outgoing
-        class Size(val columns: Int, val rows: Int) : Outgoing
+        attempt?.size?.value = columns to rows
     }
 
     private inner class Attempt {
         // Called from the main thread too, so it never waits. A server that stopped reading loses what is typed.
-        val outgoing = Channel<Outgoing>(OUTGOING_LIMIT)
+        val outgoing = Channel<ByteArray>(OUTGOING_LIMIT)
+
+        /** The terminal's size, when the server has to be told. Not in line with the text: only the last one counts. */
+        val size = MutableStateFlow<Pair<Int, Int>?>(null)
 
         /** Changes the state, unless this attempt was given up. Called from any thread. */
         fun change(change: (SshState) -> SshState) = _state.update { if (attempt === this) change(it) else it }
@@ -191,9 +190,11 @@ class SshSession(
                             openedAt = System.currentTimeMillis(),
                         )
                     }
-                    val (columns, rows) = terminal.size
-                    if (columns != request.columns || rows != request.rows) resize(columns, rows)
-                    val writer = launch { write(shell) }
+                    if (terminal.size != request.columns to request.rows) size.value = terminal.size
+                    val writer = launch {
+                        launch { untilBroken { size.filterNotNull().collect { shell.resize(it.first, it.second) } } }
+                        untilBroken { for (bytes in outgoing) shell.send(bytes) }
+                    }
                     val saver = launch { login.keepPassword() }
                     shell.awaitEnd().also {
                         writer.cancel()
@@ -211,16 +212,12 @@ class SshSession(
             return surroundings.lookUp(host.host) ?: throw SshException(SshProblem.NoLocalAccess)
         }
 
-        private suspend fun write(shell: SshShell) {
+        /** Runs [send] until the connection breaks. The reading side finds out about that too, and ends the session. */
+        private suspend fun untilBroken(send: suspend () -> Unit) {
             try {
-                for (next in outgoing) {
-                    when (next) {
-                        is Outgoing.Text -> shell.send(next.bytes)
-                        is Outgoing.Size -> shell.resize(next.columns, next.rows)
-                    }
-                }
+                send()
             } catch (_: IOException) {
-                // The connection broke. The reading side finds out too, and ends the session.
+                // Nothing more to send to.
             }
         }
 
@@ -242,9 +239,11 @@ class SshSession(
         ) : ShellAsks {
             private val key = book.keys.firstOrNull { it.id == host.keyId }
             private val known = book.servers.firstOrNull { it.isAt(host.host, host.port) }
-            private val hasPassword = book.hosts.any { it.id == host.id && it.hasPassword }
             private var keyUsed = false
             private var passwords = 0
+
+            // The server's own questions so far.
+            private val asked = mutableSetOf<List<String>>()
 
             @Volatile
             private var toKeep: String? = null
@@ -284,13 +283,14 @@ class SshSession(
             }
 
             override fun password(): String {
-                if (hasPassword && passwords == 0) {
+                if (passwords == 0 && waitFor { store.hasPassword(host) }) {
                     passwords++
-                    return waitFor { asOwner({ confirm(Purpose.UsePassword) }) { store.password(host.id) } }
+                    return waitFor { asOwner({ confirm(Purpose.UsePassword) }) { store.password(host) } }
                         ?: throw GaveUp()
                 }
                 val question = SshQuestion.Password(
                     refused = passwords > 0,
+                    askedMore = asked.isNotEmpty(),
                     keyRefused = key != null && !keyUsed,
                     canSave = book.hosts.any { it.id == host.id } && surroundings.hasScreenLock(),
                 )
@@ -302,8 +302,10 @@ class SshSession(
 
             private suspend fun confirm(purpose: Purpose) = ask(SshQuestion.Owner(purpose))
 
-            override fun answers(title: String, text: String, questions: List<ShellQuestion>): List<String> =
-                waitFor { ask(SshQuestion.Fields(title, text, questions)) } ?: throw GaveUp()
+            override fun answers(title: String, text: String, questions: List<ShellQuestion>): List<String> {
+                val again = !asked.add(questions.map { it.text })
+                return waitFor { ask(SshQuestion.Fields(title, text, questions, again)) } ?: throw GaveUp()
+            }
 
             override fun banner(text: String) {
                 if (text.isNotBlank()) terminal.show(text.trimEnd().replace("\n", "\r\n") + "\r\n")
@@ -314,8 +316,8 @@ class SshSession(
                 val password = toKeep ?: return
                 toKeep = null
                 try {
-                    asOwner({ confirm(Purpose.SavePassword) }) { store.savePassword(host.id, password) } ?: return
-                    change { it.copy(host = it.host.copy(hasPassword = true)) }
+                    val kept = asOwner({ confirm(Purpose.SavePassword) }) { store.savePassword(host, password) }
+                    if (kept == true) change { it.copy(host = it.host.copy(hasPassword = true)) }
                 } catch (_: IOException) {
                     // It is asked for again the next time.
                 } catch (_: GeneralSecurityException) {

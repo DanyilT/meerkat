@@ -69,13 +69,13 @@ internal class SshStoreTest {
         first.saveHost(nas)
         first.saveKey(sshKey, pair.privateKey)
         first.saveHost(nas.copy(keyId = "k1"))
-        first.savePassword("a1", "päss word")
+        first.savePassword(nas, "päss word")
         first.trust(KnownServer("nas.lan", 2222, encodeKey(pair.publicKey), since = 7))
 
         val again = store().load()
         assertEquals(first.book.value, again)
         assertEquals(nas.copy(keyId = "k1", hasPassword = true), again.hosts.single())
-        assertEquals("päss word", store().password("a1"))
+        assertEquals("päss word", store().password(nas))
         assertArrayEquals(pair.privateKey, store().privateKey("k1"))
         for (file in folder.root.walk().filter { it.isFile }) {
             val text = file.readText(Charsets.ISO_8859_1)
@@ -88,13 +88,13 @@ internal class SshStoreTest {
         val store = store()
         store.saveHost(nas)
         store.saveHost(SshHost("b2", host = "b", user = "x"))
-        store.savePassword("a1", "p")
+        store.savePassword(nas, "p")
         store.saveHost(nas.copy(name = "Files", hasPassword = false))
         assertEquals(listOf("Files", "x@b"), store.load().hosts.map { it.label })
         assertTrue(store.load().hosts.first().hasPassword)
         store.forgetPassword("a1")
         assertFalse(store.load().hosts.first().hasPassword)
-        assertThrows<NoSuchSecretException> { store.password("a1") }
+        assertThrows<NoSuchSecretException> { store.password(nas) }
         store.deleteHost("a1")
         assertEquals(listOf("b2"), store.load().hosts.map { it.id })
     }
@@ -115,12 +115,12 @@ internal class SshStoreTest {
     fun `a secret that is not there says nothing about the others`(): Unit = runBlocking {
         val store = store()
         store.saveHost(nas)
-        store.savePassword("a1", "p")
+        store.savePassword(nas, "p")
         store.saveKey(sshKey, pair.privateKey)
         val before = store.load()
-        assertThrows<NoSuchSecretException> { store.password("gone") }
+        assertThrows<NoSuchSecretException> { store.password(nas.copy(id = "gone")) }
         assertEquals(before, store.load())
-        assertEquals("p", store.password("a1"))
+        assertEquals("p", store.password(nas))
     }
 
     @Test
@@ -128,11 +128,16 @@ internal class SshStoreTest {
         for (moved in listOf(nas.copy(host = "other.lan"), nas.copy(port = 22), nas.copy(user = "root"))) {
             val store = store()
             store.saveHost(nas)
-            store.savePassword("a1", "p")
+            store.savePassword(nas, "p")
             store.saveHost(moved.copy(hasPassword = true))
             assertFalse(store.load().hosts.single().hasPassword)
-            assertThrows<NoSuchSecretException> { store.password("a1") }
+            for (host in listOf(nas, moved)) assertThrows<NoSuchSecretException> { store.password(host) }
+            // One for the old address that comes late, from a login that was going on.
+            assertFalse(store.savePassword(nas, "late"))
+            assertThrows<NoSuchSecretException> { store.password(moved) }
             store.deleteHost("a1")
+            assertFalse("Not stored any more", store.savePassword(moved, "late"))
+            assertEquals(emptyList<File>(), File(folder.root, "ssh/secrets").listFiles().orEmpty().toList())
         }
     }
 
@@ -155,33 +160,33 @@ internal class SshStoreTest {
     fun `without its key every secret is gone, and new ones can be stored`(): Unit = runBlocking {
         val store = store()
         store.saveHost(nas)
-        store.savePassword("a1", "p")
+        store.savePassword(nas, "p")
         store.saveKey(sshKey, pair.privateKey)
         store.saveHost(nas.copy(keyId = "k1"))
         owner.loseKey()
-        assertThrows<KeyLostException> { store.password("a1") }
+        assertThrows<KeyLostException> { store.password(nas) }
         assertEquals(SshBook(hosts = listOf(nas)), store.load())
 
         // Storing is the first to notice. The old ones must not stay as if they could still be used.
         store.saveKey(sshKey, pair.privateKey)
         owner.loseKey()
-        store.savePassword("a1", "new")
+        store.savePassword(nas, "new")
         assertEquals(SshBook(hosts = listOf(nas.copy(hasPassword = true))), store.load())
-        assertEquals("new", store.password("a1"))
+        assertEquals("new", store.password(nas))
     }
 
     @Test
     fun `asks the owner as often as it takes, within reason`(): Unit = runBlocking {
         val store = store()
         store.saveHost(nas)
-        store.savePassword("a1", "p")
+        store.savePassword(nas, "p")
         owner.locked = true
         var asked = 0
-        val third = asOwner({ if (++asked == 3) owner.locked = false; true }) { store.password("a1") }
+        val third = asOwner({ if (++asked == 3) owner.locked = false; true }) { store.password(nas) }
         assertEquals("p", third)
         owner.locked = true
-        assertThrows<OwnerNeededException> { asOwner({ true }) { store.password("a1") } }
-        assertNull(asOwner({ false }) { store.password("a1") })
+        assertThrows<OwnerNeededException> { asOwner({ true }) { store.password(nas) } }
+        assertNull(asOwner({ false }) { store.password(nas) })
     }
 
     @Test
@@ -189,7 +194,7 @@ internal class SshStoreTest {
         val store = store()
         store.saveHost(nas)
         owner.locked = true
-        assertThrows<OwnerNeededException> { store.savePassword("a1", "p") }
+        assertThrows<OwnerNeededException> { store.savePassword(nas, "p") }
         assertEquals(listOf(nas), store.load().hosts)
     }
 

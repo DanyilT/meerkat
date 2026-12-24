@@ -69,6 +69,13 @@ internal class SshSessionTest {
         private val over = CountDownLatch(1)
 
         @Volatile
+        var refusesSizes = false
+
+        /** While it is closed the server does not read. */
+        @Volatile
+        var gate = CountDownLatch(0)
+
+        @Volatile
         private var end: ShellEnd = ShellEnd.Broken
 
         @Volatile
@@ -80,12 +87,14 @@ internal class SshSessionTest {
         }
 
         override fun send(bytes: ByteArray) {
+            gate.await()
             if (over.count == 0L) throw IOException("closed")
             sent += bytes.toString(Charsets.UTF_8)
         }
 
         override fun resize(columns: Int, rows: Int) {
             sent += "[$columns x $rows]"
+            if (refusesSizes) throw IOException("closed")
         }
 
         override fun awaitEnd(): ShellEnd {
@@ -206,7 +215,7 @@ internal class SshSessionTest {
         owner.locked = false
         confirm.answer(true)
         assertTrue(session.await("saved password") { it.host.hasPassword }.isActive)
-        assertEquals("right", runBlocking { store.password("h") })
+        assertEquals("right", runBlocking { store.password(host) })
         session.disconnect()
 
         // The next time it only takes the owner.
@@ -235,7 +244,7 @@ internal class SshSessionTest {
     fun `a session outlives its stored server, but not the saved password`() {
         runBlocking {
             store.saveHost(host)
-            store.savePassword("h", "right")
+            store.savePassword(host, "right")
         }
         val library = FakeLibrary { _, asks -> while (asks.password() != "right") Unit }
         val session = session(library, host = host.copy(hasPassword = true)).apply { connect() }
@@ -335,12 +344,63 @@ internal class SshSessionTest {
         val asked = "..\u001B[6n".toByteArray()
         library.output.receive(asked, 1, asked.size - 1)
         eventually("typed text") { library.shell.sent.size == 4 }
-        assertEquals(listOf("ls\r", "[100 x 30]", "ü", "\u001B[3;2R"), library.shell.sent.toList())
+        assertEquals(listOf("ls\r", "ü", "\u001B[3;2R"), library.shell.sent.filterNot { it == "[100 x 30]" })
         assertEquals(listOf("Welcome", "to Box", "."), terminal.transcript().take(3))
         val shell = library.shell
         session.disconnect()
         eventually("closed shell") { shell.closed }
         assertNull(session.state.value.end)
+    }
+
+    @Test
+    fun `the server learns of the last size, also while it takes no text`() {
+        val library = FakeLibrary()
+        val session = session(library).apply { connect() }
+        session.connected()
+        library.shell.gate = CountDownLatch(1)
+        repeat(2_000) { session.type("x") }
+        session.resize(100, 30)
+        session.resize(50, 20)
+        eventually("the size") { library.shell.sent.lastOrNull() == "[50 x 20]" }
+        library.shell.gate.countDown()
+        session.disconnect()
+    }
+
+    @Test
+    fun `a size that cannot be sent does not end the session`() {
+        val library = FakeLibrary()
+        val session = session(library).apply { connect() }
+        session.connected()
+        library.shell.refusesSizes = true
+        session.resize(100, 30)
+        eventually("the size") { "[100 x 30]" in library.shell.sent }
+        session.type("x")
+        eventually("the text") { "x" in library.shell.sent }
+        library.shell.finish(ShellEnd.Closed("Bye"))
+        assertEquals(ShellEnd.Closed("Bye"), session.ended().end)
+    }
+
+    @Test
+    fun `says that it may have been the code when the server starts over`() {
+        val code = listOf(ShellQuestion("Verification code:", visible = true))
+        val library = FakeLibrary { _, asks -> repeat(2) { asks.password(); asks.answers("", "", code) } }
+        val session = session(library).apply { connect() }
+        val first = session.asks<SshQuestion.Password>()
+        assertFalse(first.refused || first.askedMore)
+        first.answer(TypedPassword("p", save = false))
+        session.asks<SshQuestion.Fields>().run {
+            assertFalse(again)
+            answer(listOf("1"))
+        }
+        val second = session.asks<SshQuestion.Password>()
+        assertTrue(second.refused && second.askedMore)
+        second.answer(TypedPassword("p", save = false))
+        session.asks<SshQuestion.Fields>().run {
+            assertTrue(again)
+            answer(listOf("2"))
+        }
+        session.connected()
+        session.disconnect()
     }
 
     @Test

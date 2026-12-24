@@ -111,10 +111,11 @@ private fun parseCommand(words: List<String>): TypedServer {
             server = parseTypedServer(word)
             continue
         }
-        if (word[1] !in OptionsWithValue) continue
-        val value = word.drop(2).ifEmpty { words.getOrNull(next++).orEmpty() }
-        if (word[1] == 'p') port = value.toIntOrNull()?.takeIf { it in 1..65_535 }
-        if (word[1] == 'l') user = value
+        // Several can be written as one word, of which only the last has a value: "-vp 2222".
+        val at = (1 until word.length).firstOrNull { word[it] in OptionsWithValue } ?: continue
+        val value = word.drop(at + 1).ifEmpty { words.getOrNull(next++).orEmpty() }
+        if (word[at] == 'p') port = value.toIntOrNull()?.takeIf { it in 1..65_535 }
+        if (word[at] == 'l') user = value
     }
     return TypedServer(server?.host.orEmpty(), server?.user ?: user, server?.port ?: port)
 }

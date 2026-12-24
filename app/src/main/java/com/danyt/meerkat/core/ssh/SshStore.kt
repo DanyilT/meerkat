@@ -13,7 +13,10 @@ import java.security.GeneralSecurityException
 import javax.crypto.AEADBadTagException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,15 +117,25 @@ class SshStore(
         secrets.remove(id)
     }
 
-    /** Keeps the [password] of a stored host. */
-    suspend fun savePassword(hostId: String, password: String) {
+    /** Whether the password of [host] is saved: that of the stored host, if it still is the same server and user. */
+    suspend fun hasPassword(host: SshHost): Boolean = load().stored(host)?.hasPassword == true
+
+    /**
+     * Keeps the [password] of [host]. Returns false, and keeps nothing, when that host is not stored any more or has
+     * become another server or user in the meantime.
+     */
+    suspend fun savePassword(host: SshHost, password: String): Boolean = whole {
+        if (load().stored(host) == null) return@whole false
         val bytes = password.toByteArray(Charsets.UTF_8)
         try {
-            keep(hostId, bytes)
+            keep(host.id, bytes)
         } finally {
             bytes.fill(0)
         }
-        change { book -> book.withHost(hostId) { it.copy(hasPassword = true) } }
+        change { book ->
+            if (book.stored(host) == null) book else book.withHost(host.id) { it.copy(hasPassword = true) }
+        }
+        hasPassword(host).also { kept -> if (!kept) secrets.remove(host.id) }
     }
 
     /** Deletes the saved password of a host, which is asked for from then on. */
@@ -131,14 +144,15 @@ class SshStore(
         secrets.remove(hostId)
     }
 
-    /** The saved password of a host. Throws a [NoSuchSecretException] when it has none. */
-    suspend fun password(hostId: String): String {
-        val bytes = reveal(hostId)
+    /** The saved password of [host]. Throws a [NoSuchSecretException] when there is none; see [hasPassword]. */
+    suspend fun password(host: SshHost): String {
+        if (!hasPassword(host)) throw NoSuchSecretException()
+        val bytes = reveal(host.id)
         return bytes.toString(Charsets.UTF_8).also { bytes.fill(0) }
     }
 
     /** Stores a key pair. [privateKey] is not wiped. */
-    suspend fun saveKey(key: SshKey, privateKey: ByteArray) {
+    suspend fun saveKey(key: SshKey, privateKey: ByteArray) = whole {
         keep(key.id, privateKey)
         change { book -> book.copy(keys = book.keys.filterNot { it.id == key.id } + key) }
     }
@@ -168,6 +182,15 @@ class SshStore(
 
     /** Forgets [server], so that the user is asked about its key again. */
     suspend fun forget(server: KnownServer) = change { book -> book.copy(servers = book.servers - server) }
+
+    private fun SshBook.stored(host: SshHost) =
+        hosts.firstOrNull { it.id == host.id && it.address == host.address }
+
+    /** Runs [block] to its end, or not at all when the caller is cancelled before. A secret has two places to go to. */
+    private suspend fun <T> whole(block: suspend () -> T): T {
+        currentCoroutineContext().ensureActive()
+        return withContext(NonCancellable) { block() }
+    }
 
     private suspend fun keep(id: String, secret: ByteArray) {
         try {

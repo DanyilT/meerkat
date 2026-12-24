@@ -150,11 +150,12 @@ private fun PasswordSheet(question: SshQuestion.Password, host: SshHost) {
         if (question.keyRefused && !question.refused) {
             Note(stringResource(R.string.ssh_key_refused), FormInset.padding(bottom = 12.dp))
         }
+        val refusal = if (question.askedMore) R.string.ssh_answers_refused else R.string.ssh_password_refused
         PasswordField(
             value = password,
             onValueChange = { password = it },
             modifier = FormInset.padding(bottom = 16.dp).focusRequester(focus),
-            error = stringResource(R.string.ssh_password_refused).takeIf { question.refused && password.isEmpty() },
+            error = stringResource(refusal).takeIf { question.refused && password.isEmpty() },
             imeAction = ImeAction.Go,
             onDone = send,
         )
@@ -182,6 +183,7 @@ private fun FieldsSheet(question: SshQuestion.Fields, host: SshHost) {
         FocusWhenOpen(focus)
         val text = listOf(question.title, question.text).filter { it.isNotEmpty() }.joinToString("\n")
         if (text.isNotEmpty()) SheetText(text)
+        if (question.again) Note(stringResource(R.string.ssh_answers_refused), FormInset.padding(bottom = 12.dp))
         question.questions.forEachIndexed { index, field ->
             val last = index == question.questions.lastIndex
             val modifier = FormInset.padding(bottom = 16.dp)

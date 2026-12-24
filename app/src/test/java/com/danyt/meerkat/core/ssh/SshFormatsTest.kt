@@ -53,6 +53,8 @@ class SshFormatsTest {
         assertEquals(listOf("nas", "admin", 2222), parts("ssh -p 2222 admin@nas"))
         assertEquals(listOf("nas", "admin", 2222), parts("ssh admin@nas -p2222 uptime"))
         assertEquals(listOf("nas", "admin", 2222), parts("ssh -v -i ~/.ssh/id -l admin -tt nas -p 2222"))
+        assertEquals(listOf("nas", "admin", 2222), parts("ssh -vp 2222 admin@nas"))
+        assertEquals(listOf("nas", "admin", 2222), parts("ssh -4Cp2222 -tl admin nas"))
         assertEquals(listOf("", null, 22), parts("ssh -p 22"))
         assertEquals(listOf("ssh", null, null), parts("ssh"))
         assertEquals(listOf("nas", "admin", null), parts("ssh://admin:secret@nas"))

@@ -18,6 +18,7 @@ import java.security.GeneralSecurityException
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +51,7 @@ class SshKeysViewModel(private val store: SshStore, private val library: SshLibr
     val book: StateFlow<SshBook?> = store.book
     private val _state = MutableStateFlow(SshKeysUiState())
     val state: StateFlow<SshKeysUiState> = _state.asStateFlow()
+    private var job: Job? = null
 
     init {
         change { store.load() }
@@ -85,7 +87,7 @@ class SshKeysViewModel(private val store: SshStore, private val library: SshLibr
     private fun work(block: suspend () -> SshKey?) {
         if (_state.value.working) return
         _state.value = SshKeysUiState(working = true)
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             var problem: SshKeyException.Problem? = null
             var failed = false
             var key: SshKey? = null
@@ -103,6 +105,12 @@ class SshKeysViewModel(private val store: SshStore, private val library: SshLibr
             }
             _state.value = SshKeysUiState(problem = problem, failed = failed, finished = key, othersLost = lost)
         }
+    }
+
+    /** Stops what is going on, and forgets it: the user has closed the sheet it was for. */
+    fun abandon() {
+        job?.cancel()
+        _state.value = SshKeysUiState()
     }
 
     private suspend fun confirm(): Boolean {

@@ -1427,6 +1427,7 @@
     <string name="ssh_log_in">Log In</string>
     <string name="ssh_key_refused">The server did not accept the key. You can log in with the password instead.</string>
     <string name="ssh_password_refused">The server did not accept that password.</string>
+    <string name="ssh_answers_refused">The server did not let you in. The password or the code was wrong.</string>
     <string name="ssh_password_save">Save the password</string>
     <string name="ssh_password_save_about">It is encrypted, and only your fingerprint, face, or screen lock opens it.</string>
     <string name="ssh_server_asks">%1$s Asks</string>
