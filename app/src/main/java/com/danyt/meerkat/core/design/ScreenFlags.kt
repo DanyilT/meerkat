@@ -1,5 +1,7 @@
 package com.danyt.meerkat.core.design
 
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.Window
 import android.view.WindowManager
@@ -10,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
@@ -29,10 +32,14 @@ fun HideFromScreenshots(active: Boolean) = WindowFlag(WindowManager.LayoutParams
 @Composable
 fun KeepScreenOn(active: Boolean) = WindowFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, active)
 
-/** While [active], gives the status bar's room to the app. A swipe from the top edge shows the bar for a moment. */
+/**
+ * While [active], gives the status bar's room to the app. A swipe from the top edge shows the bar for a moment.
+ *
+ * Not before Android 9: Android 7 shows the bar as long as the keyboard is open, on top of what the app has there.
+ */
 @Composable
 fun HideStatusBar(active: Boolean) {
-    val window = LocalActivity.current?.window
+    val window = LocalActivity.current?.window?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }
     DisposableEffect(window, active) {
         val bars = window?.takeIf { active }?.let { WindowCompat.getInsetsController(it, it.decorView) }
         bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -42,22 +49,33 @@ fun HideStatusBar(active: Boolean) {
 }
 
 /**
- * What is behind the navigation buttons of Android 7 in the light theme, as an ARGB integer. That version only has
- * white buttons, which cannot be seen on a light background. This is dark enough, and still lets the content through.
- */
-const val NAVIGATION_SHADE: Int = 0x801B1B1B.toInt()
-
-/**
- * Puts the [NAVIGATION_SHADE] into the window of the sheet it is used in, where it is needed. Dialogs do not need it:
- * their windows end above the buttons, and dim what is there.
+ * Keeps what the system draws in its bars readable, in the window it is used in: the app's own or a sheet's. The icons
+ * are dark in the light theme and light in the dark one, going by the app's theme instead of the system's, also when
+ * it changes while the window is there. What is behind the app's own window goes by it too.
+ *
+ * Android 7 only has white navigation buttons, which cannot be seen on a light background. There the light theme puts
+ * a [NAVIGATION_SHADE] behind them.
  */
 @Composable
-internal fun ShadeNavigationButtons() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || AppTheme.colors.isDark) return
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-    @Suppress("DEPRECATION") // Only from Android 15 on, where nobody needs it.
-    SideEffect { window.navigationBarColor = NAVIGATION_SHADE }
+fun MatchSystemBars() {
+    val sheet = (LocalView.current.parent as? DialogWindowProvider)?.window
+    val window = sheet ?: LocalActivity.current?.window ?: return
+    val light = !AppTheme.colors.isDark
+    val background = AppTheme.colors.background.toArgb()
+    SideEffect {
+        if (sheet == null) window.setBackgroundDrawable(ColorDrawable(background))
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = light
+        bars.isAppearanceLightNavigationBars = light
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION") // For Android 15 and newer.
+            window.navigationBarColor = if (light) NAVIGATION_SHADE else Color.TRANSPARENT
+        }
+    }
 }
+
+/** Dark enough for white buttons, and still lets the content through. */
+private const val NAVIGATION_SHADE = 0x801B1B1B.toInt()
 
 @Composable
 private fun WindowFlag(flag: Int, active: Boolean) {

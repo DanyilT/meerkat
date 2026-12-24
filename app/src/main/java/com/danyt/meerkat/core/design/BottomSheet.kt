@@ -13,17 +13,23 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +41,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,11 +56,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -95,8 +103,7 @@ fun BottomSheet(
     titleStart: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // The size of the app's own window, which is also right in split screen and on foldables.
-    val window = LocalWindowInfo.current.containerSize
+    val window = LocalWindowSize.current
     if (window.width > window.height) {
         SideSheet(onDismiss, title, titleStart, content)
         return
@@ -105,12 +112,11 @@ fun BottomSheet(
     val scope = rememberCoroutineScope()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { currentOnDismiss() } }
-    // A tall sheet ends below the status bar and the camera, and scrolls.
-    val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-    val tallest = with(LocalDensity.current) { window.height.toDp() } - top - 8.dp
+    // A tall sheet ends below the status bar and the camera, and scrolls. With the keyboard open most sheets are tall.
+    val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 8.dp
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = modifier,
+        modifier = modifier.padding(top = top),
         sheetState = sheetState,
         sheetGesturesEnabled = swipeToDismiss,
         shape = SheetShape,
@@ -120,9 +126,9 @@ fun BottomSheet(
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        ShadeNavigationButtons()
+        MatchSystemBars()
         GlassSurface(
-            modifier = Modifier.fillMaxWidth().heightIn(max = tallest),
+            modifier = Modifier.fillMaxWidth(),
             shape = SheetShape,
             hazeState = LocalBackdropHazeState.current,
         ) {
@@ -133,18 +139,20 @@ fun BottomSheet(
     }
 }
 
-/** The sheet's centered title, with an optional control at the left of the same line. */
+/** The sheet's centered title, with an optional control at the left of the same line. [small] where room is short. */
 @Composable
-private fun SheetTitle(title: String, start: (@Composable () -> Unit)?) {
+private fun SheetTitle(title: String, start: (@Composable () -> Unit)?, small: Boolean = false) {
     Box(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = if (small) 4.dp else 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = title,
-            style = AppTheme.typography.headline,
+            style = if (small) AppTheme.typography.subhead else AppTheme.typography.headline,
             color = AppTheme.colors.label,
             textAlign = TextAlign.Center,
+            maxLines = if (small) 1 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { heading() },
         )
         if (start != null) Box(Modifier.align(Alignment.CenterStart)) { start() }
@@ -172,7 +180,10 @@ private fun SheetContent(
     }
 }
 
-/** The landscape form of [BottomSheet]: a full-height panel on the right edge. */
+/**
+ * The landscape form of [BottomSheet]: a full-height panel on the right edge. The keyboard leaves little of the height,
+ * so the title is small while it is open.
+ */
 @Composable
 private fun SideSheet(
     onDismiss: () -> Unit,
@@ -203,17 +214,26 @@ private fun SideSheet(
 
     Dialog(
         onDismissRequest = { scope.launch { close() } },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        // The panel keeps clear of the system bars, the camera, and the keyboard by itself. Otherwise Android would
+        // push the whole window up for the keyboard, on top of that.
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        val density = LocalDensity.current
+        val keyboard = WindowInsets.ime
+        val typing by remember(density, keyboard) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+        // A camera on this side: the panel still reaches the edge, only what is in it makes room.
+        val camera = WindowInsets.displayCutout.exclude(WindowInsets.systemBars).only(WindowInsetsSides.Right)
+        val cameraWidth = with(density) { camera.getRight(this, LayoutDirection.Ltr).toDp() }
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = noRipple, indication = null) { scope.launch { close() } },
+                .clickable(interactionSource = noRipple, indication = null) { scope.launch { close() } }
+                .windowInsetsPadding(WindowInsets.safeDrawing.exclude(camera)),
             contentAlignment = Alignment.CenterEnd,
         ) {
             GlassSurface(
                 modifier = Modifier
-                    .width(minOf(SideSheetMaxWidth, maxWidth * 0.62f))
+                    .width(minOf(SideSheetMaxWidth, (maxWidth - cameraWidth) * 0.62f) + cameraWidth)
                     .fillMaxHeight()
                     .onSizeChanged { widthPx = it.width }
                     .graphicsLayer {
@@ -235,8 +255,8 @@ private fun SideSheet(
                 shape = SideSheetShape,
                 hazeState = LocalBackdropHazeState.current,
             ) {
-                Column(Modifier.fillMaxSize().imePadding().padding(top = 18.dp)) {
-                    if (title != null) SheetTitle(title, titleStart)
+                Column(Modifier.fillMaxSize().padding(top = if (typing) 6.dp else 18.dp, end = cameraWidth)) {
+                    if (title != null) SheetTitle(title, titleStart, small = typing)
                     CompositionLocalProvider(LocalSheetClose provides { scope.launch { close() } }) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = content)
                     }

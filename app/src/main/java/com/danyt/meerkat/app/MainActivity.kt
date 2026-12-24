@@ -1,22 +1,20 @@
 package com.danyt.meerkat.app
 
 import android.content.Intent
-import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.GlassBackdrop
-import com.danyt.meerkat.core.design.NAVIGATION_SHADE
+import com.danyt.meerkat.core.design.MatchSystemBars
+import com.danyt.meerkat.core.design.MeasuredWindow
 import com.danyt.meerkat.core.settings.ThemeMode
 
 /** The app's only activity. Applies the saved theme and hosts the navigation graph. */
@@ -30,9 +28,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // The activity has a function for this too. That one also sets the bars back whenever the device is turned, and
+        // by the system's theme instead of the app's.
+        WindowCompat.enableEdgeToEdge(window)
         super.onCreate(savedInstanceState)
-        // Not again when the device was turned.
+        // Not again when Android starts the activity anew, as it does when the system's language changes.
         if (savedInstanceState == null) requestedSession = intent.getStringExtra(EXTRA_SSH_SESSION)
         val container = (application as MeerkatApp).container
 
@@ -46,18 +46,6 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.Dark -> true
             }
 
-            // Keep status and navigation bar icons readable against the app theme, not the system theme.
-            DisposableEffect(dark) {
-                val style = if (dark) {
-                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
-                } else {
-                    // The second color is only used by Android 7, behind its navigation buttons.
-                    SystemBarStyle.light(AndroidColor.TRANSPARENT, NAVIGATION_SHADE)
-                }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                onDispose {}
-            }
-
             AppTheme(
                 darkTheme = dark,
                 accent = Color(current.accentColor),
@@ -66,12 +54,15 @@ class MainActivity : ComponentActivity() {
                 blurEnabled = current.blurEnabled,
                 fadeColorChanges = true,
             ) {
-                GlassBackdrop {
-                    AppNavHost(
-                        container = container,
-                        requestedSession = requestedSession,
-                        onSessionShown = { requestedSession = null },
-                    )
+                MatchSystemBars()
+                MeasuredWindow {
+                    GlassBackdrop {
+                        AppNavHost(
+                            container = container,
+                            requestedSession = requestedSession,
+                            onSessionShown = { requestedSession = null },
+                        )
+                    }
                 }
             }
         }

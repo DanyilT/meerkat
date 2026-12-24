@@ -59,7 +59,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -159,12 +158,12 @@ fun AppPane(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    val window = LocalWindowInfo.current
+    val window = LocalWindowSize.current
     val keyboard = WindowInsets.ime
     val tight by remember(density, window, keyboard) {
         derivedStateOf {
             val covered = keyboard.getBottom(density)
-            covered > 0 && window.containerSize.height - covered < with(density) { TightHeight.roundToPx() }
+            covered > 0 && window.height - covered < with(density) { TightHeight.roundToPx() }
         }
     }
     HideStatusBar(active = tight)

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -124,6 +125,14 @@ internal fun TileGrid(
         val density = LocalDensity.current
         val grid = remember(constraints.maxWidth, density) {
             with(density) { TileGridMath.fit(constraints.maxWidth, MinTileWidth.roundToPx(), TileGap.roundToPx()) }
+        }
+        // Turning the device changes the grid, and that ends the handling of a touch without a word to it. So does
+        // leaving the edit mode with another finger. The tile must not stay lifted then: it goes back to its place.
+        DisposableEffect(grid, editing) {
+            onDispose {
+                pressedRoute = null
+                if (settling?.isActive != true) draggedRoute = null
+            }
         }
         val cells = remember(grid, order) { grid.place(order.map { it.size }) }
         fun slot(index: Int) = cells.getOrNull(index)?.let { IntOffset(grid.x(it), grid.y(it)) } ?: IntOffset.Zero

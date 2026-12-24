@@ -38,7 +38,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -213,7 +212,7 @@ fun HoldMenu(
     if (!cover) {
         // As tall as the screen allows: an option that has to be scrolled to cannot be reached by sliding.
         val insets = WindowInsets.safeDrawing.asPaddingValues()
-        val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+        val screen = with(LocalDensity.current) { LocalWindowSize.current.height.toDp() }
         val room = screen - insets.calculateTopPadding() - insets.calculateBottomPadding() - ScreenEdge * 2
         Menu(expanded = state.isOpen, onDismiss = state::close, maxHeight = room) { items(Modifier) }
         return
