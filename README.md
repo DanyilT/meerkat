@@ -31,6 +31,7 @@ network tools. No root, no account, no ads, and no tracking.
   - Network checks: ping, traceroute, DNS lookup, whois, and Wake-on-LAN.
   - Telnet: a full terminal, with colors, scrolling, and the keys phone keyboards lack.
   - Netcat: raw TCP and UDP, as text or hex. Connect to a port, or wait for others on one.
+- **Links between them.** An open port opens in SSH, Telnet, Netcat, or the browser, whichever fits. A host found on the way goes to a port scan, ping, traceroute, DNS lookup, or Whois. The fields are filled in, and nothing starts by itself.
 - **Reports.** Save any result, encrypted, inside the app. Export it as text, CSV, or JSON, or import a JSON report back.
 - A dashboard you can arrange, light and dark themes, and an accent color of your choice.
 

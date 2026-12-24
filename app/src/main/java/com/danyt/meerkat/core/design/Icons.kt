@@ -38,7 +38,7 @@ object AppIcons {
             Edit, Grid,
             Lan, Ports, Terminal, Traffic, Tools, Reports, Settings, Hotspot, Export, Trash, Wifi, Ethernet,
             Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
-            Plug, Send, Key, Eye, EyeOff,
+            Plug, Send, Key, Eye, EyeOff, Copy,
         ).map { it.name to it }
     }
 
@@ -46,6 +46,15 @@ object AppIcons {
     val ChevronLeft by lazy { icon("ChevronLeft", 2.2f) { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) } }
     val ChevronUp by lazy { icon("ChevronUp", 2.2f) { moveTo(6f, 15f); lineTo(12f, 9f); lineTo(18f, 15f) } }
     val ChevronDown by lazy { icon("ChevronDown", 2.2f) { moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f) } }
+    /** Two sheets, one behind the other. */
+    val Copy by lazy {
+        icon("Copy") {
+            roundRect(8.5f, 8.5f, 12f, 12f, 2.5f)
+            moveTo(15.5f, 5f); arcTo(1.5f, 1.5f, 0f, false, false, 14f, 3.5f)
+            lineTo(5.5f, 3.5f); arcTo(2f, 2f, 0f, false, false, 3.5f, 5.5f); lineTo(3.5f, 14f)
+            arcTo(1.5f, 1.5f, 0f, false, false, 5f, 15.5f)
+        }
+    }
     val Check by lazy { icon("Check", 2.2f) { moveTo(5f, 12.5f); lineTo(9.5f, 17f); lineTo(19f, 7f) } }
     val Close by lazy {
         icon("Close", 2.2f) { moveTo(6f, 6f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(6f, 18f) }

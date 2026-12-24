@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
+import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.feature.nearby.NearbyTab
 import com.danyt.meerkat.feature.tools.ToolsTab
 
@@ -26,6 +27,42 @@ object Routes {
     /** A tool inside [TOOLS], by its key. */
     fun tool(key: String) = "$TOOLS/$key"
 
+    /** The pattern of [route] with optional [fields], which a link can fill in. */
+    fun fillable(route: String, vararg fields: String) = fields.joinToString("&", prefix = "$route?") { "$it={$it}" }
+
+    /**
+     * The screen that [link] leads to, with its fields filled in. Null for a link that leaves the app.
+     *
+     * @param encode makes a value safe for a route: a "%", as in "fe80::1%wlan0", means something else there.
+     */
+    fun link(link: ToolLink, encode: (String) -> String = Uri::encode): String? {
+        fun filled(route: String, vararg fields: Pair<String, Any?>): String {
+            val values = fields.mapNotNull { (name, value) -> value?.let { "$name=${encode(it.toString())}" } }
+            return if (values.isEmpty()) route else values.joinToString("&", prefix = "$route?")
+        }
+        return when (link) {
+            is ToolLink.Ports -> filled(PORTS, ARG_HOST to link.host)
+            is ToolLink.Ping -> filled(tool(ToolsTab.Ping.key), ARG_HOST to link.host)
+            is ToolLink.Traceroute -> filled(tool(ToolsTab.Traceroute.key), ARG_HOST to link.host)
+            is ToolLink.Dns -> filled(
+                tool(ToolsTab.Dns.key),
+                ARG_HOST to link.name.ifEmpty { null },
+                ARG_SERVER to link.server,
+            )
+            is ToolLink.Whois -> filled(tool(ToolsTab.Whois.key), ARG_HOST to link.query)
+            is ToolLink.Ssh -> filled(SSH_HOST, ARG_HOST to link.host, ARG_PORT to link.port)
+            is ToolLink.Telnet ->
+                filled(tool(ToolsTab.Telnet.key), ARG_HOST to link.host, ARG_PORT to link.port)
+            is ToolLink.Netcat -> filled(
+                tool(ToolsTab.Netcat.key),
+                ARG_HOST to link.host,
+                ARG_PORT to link.port,
+                ARG_PROTOCOL to link.protocol.name,
+            )
+            is ToolLink.Web -> null
+        }
+    }
+
     /** The LAN scanner with a target filled in. */
     fun lan(target: String) = "$LAN?$ARG_TARGET=${Uri.encode(target)}"
     const val DEVICE = "lan/device/{address}"
@@ -34,16 +71,15 @@ object Routes {
     const val SSH_KEYS = "ssh/keys"
     const val SSH_SESSION = "ssh/session/{id}"
     const val ARG_PORT = "port"
+    const val ARG_PROTOCOL = "protocol"
+    const val ARG_SERVER = "server"
 
     fun sshSession(id: String) = "ssh/session/$id"
 
     /** The form for a stored server. */
     fun sshHost(id: String) = "$SSH_HOST?$ARG_ID=$id"
 
-    /** The form for a new server, with its address filled in when there is one. */
-    fun newSshHost(host: String? = null, port: Int? = null): String =
-        SSH_HOST + if (host == null) "" else "?$ARG_HOST=${Uri.encode(host)}&$ARG_PORT=${port ?: ""}"
-
+    /** The form for a server: a new one, unless there are arguments. */
     const val SSH_HOST = "ssh/host"
     const val REPORTS = "reports"
     const val REPORT = "reports/{id}"
@@ -51,13 +87,12 @@ object Routes {
 
     fun report(id: String) = "reports/$id"
 
-    /** Name of the address argument of [DEVICE], and of the optional host argument of the port scanner. */
+    /** The address of [DEVICE], and the host that tools can be opened with. */
     const val ARG_ADDRESS = "address"
     const val ARG_HOST = "host"
 
     fun device(address: String) = "lan/device/$address"
 
-    fun ports(host: String) = "$PORTS?$ARG_HOST=$host"
     const val CREDITS = "settings/credits"
     const val NOTICES = "settings/credits/notices"
     const val LICENSE = "settings/license"

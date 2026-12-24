@@ -3,12 +3,13 @@ package com.danyt.meerkat.feature.ports
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.IpRange
+import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.PortScanSession
 import com.danyt.meerkat.core.net.PortScanState
 import com.danyt.meerkat.core.net.Protocol
+import com.danyt.meerkat.core.net.ScanStatus
 import com.danyt.meerkat.core.net.WellKnownPorts
 import com.danyt.meerkat.core.net.cidrRange
 import com.danyt.meerkat.core.net.commonPorts
@@ -53,13 +54,13 @@ data class PortsUiState(
     val hostIsOwn: Boolean = false,
 )
 
-/** @param initialHost the address to start with, when the screen was opened from a device. */
+/** @param initialHost the address to start with, as by a link from another tool. */
 class PortsViewModel(
     private val session: PortScanSession,
     private val localNetwork: LocalNetwork,
     private val settingsRepository: SettingsRepository,
     private val reportStore: ReportStore,
-    initialHost: String?,
+    private val initialHost: String?,
 ) : ViewModel() {
 
     /** Null until the saved settings have been read. */
@@ -68,13 +69,26 @@ class PortsViewModel(
 
     private val form = MutableStateFlow(
         session.state.value.let { last ->
-            // Opened from a device: start with that device. Opened on its own: show the last scan again.
+            // Opened by a link: start with its host. Opened on its own: show the last scan again.
             if (initialHost != null) PortsUiState(host = initialHost)
             else PortsUiState(host = last.host?.toString().orEmpty(), protocol = last.protocol)
         },
     )
 
+    // The scan on this screen. The app runs one at a time, and links can lead to another port scanner on top of this
+    // one. What is scanned there does not take away the result here.
+    private val shown = MutableStateFlow(session.state.value.takeIf(::belongsHere) ?: PortScanState())
+
+    /** Whether [scan] is of use where nothing was scanned yet. An old result of another host than the link's is not. */
+    private fun belongsHere(scan: PortScanState): Boolean =
+        initialHost == null || scan.status == ScanStatus.Running || scan.host?.toString() == initialHost
+
     init {
+        viewModelScope.launch {
+            session.state.collect { now ->
+                shown.update { if (it.startedAt != null || belongsHere(now)) it.followedBy(now) else it }
+            }
+        }
         viewModelScope.launch { reportStore.load() }
         refreshOwnAddress()
     }
@@ -89,10 +103,10 @@ class PortsViewModel(
     private var macTipClosed = false
 
     val uiState: StateFlow<PortsUiState> =
-        combine(form, session.state, reportStore.hashes) { form, scan, hashes ->
+        combine(form, shown, reportStore.hashes) { form, scan, hashes ->
             form.copy(scan = scan, reportHashes = hashes)
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value.copy(scan = session.state.value))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value.copy(scan = shown.value))
 
     /** Fills in this phone's address as it is right now, not as it was when the screen opened. */
     fun useOwnAddress() = form.update { it.copy(host = ownAddress(), hostError = false, hostIsOwn = true) }
@@ -157,6 +171,7 @@ class PortsViewModel(
         val host = Ipv4.parse(state.host.trim()) ?: return
         val ports = portsFor(state)?.takeIf { it.isNotEmpty() } ?: return
         session.start(host, ports, state.protocol, state.preset.name)
+        shown.value = session.state.value
     }
 
     fun cancelScan() = session.cancel()

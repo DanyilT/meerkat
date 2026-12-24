@@ -34,11 +34,15 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.TextField
-import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.HostRow
+import com.danyt.meerkat.core.links.OpenInButton
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.hostLinks
+import com.danyt.meerkat.core.links.recordLinks
 import com.danyt.meerkat.core.net.DnsAnswer
 import com.danyt.meerkat.core.net.DnsLookup
 import com.danyt.meerkat.core.net.DnsRecord
@@ -81,14 +85,37 @@ data class DnsUiState(
     val answer: DnsAnswer? = null,
     val problem: DnsProblem? = null,
     val answeredAt: Long? = null,
-)
+) {
+    companion object {
+        /**
+         * The form for a question about [name], where that is given, to the server at [server], or else to the
+         * network's own. An address is asked for its name.
+         */
+        fun of(name: String?, server: String?): DnsUiState {
+            val choice = when (server) {
+                null -> DnsServerChoice.Network
+                else -> DnsServerChoice.entries.firstOrNull { it.address == server } ?: DnsServerChoice.Custom
+            }
+            return DnsUiState(
+                name = name.orEmpty(),
+                type = if (name != null && parseNumericAddress(name) != null) DnsType.PTR else DnsType.A,
+                server = choice,
+                customServer = server.takeIf { choice == DnsServerChoice.Custom }.orEmpty(),
+            )
+        }
+    }
+}
 
+/** @param name and [server] filled in from the start, as by a link from another tool. */
 class DnsViewModel(
     private val lookup: DnsLookup,
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
+    name: String? = null,
+    server: String? = null,
 ) : ReportingViewModel(reportStore) {
-    private val _state = MutableStateFlow(DnsUiState(networkServer = networkServer()?.hostAddress))
+    private val _state =
+        MutableStateFlow(DnsUiState.of(name, server).copy(networkServer = networkServer()?.hostAddress))
     val state: StateFlow<DnsUiState> = _state.asStateFlow()
     private var job: Job? = null
 
@@ -125,6 +152,8 @@ class DnsViewModel(
                 _state.update { it.copy(problem = DnsProblem.NeedsLocalAccess) }
                 return@launch
             }
+            // The network's own server can be another one than when the screen was opened.
+            val asked = server.hostAddress.takeIf { form.server == DnsServerChoice.Network }
             _state.update {
                 it.copy(
                     running = true,
@@ -132,6 +161,7 @@ class DnsViewModel(
                     answer = null,
                     question = form.name.trim(),
                     questionType = form.type,
+                    networkServer = asked ?: it.networkServer,
                 )
             }
             val answer = try {
@@ -152,10 +182,15 @@ class DnsViewModel(
 
 /** DNS lookup: asks a DNS server for a name's records and shows exactly what it answered. */
 @Composable
-fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpenReport: (String) -> Unit) {
+fun DnsScreen(
+    viewModel: DnsViewModel,
+    intros: Intros,
+    onBack: () -> Unit,
+    onOpenReport: (String) -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val copy = rememberCopyText()
     val askLocalAccess = rememberLocalAccess { viewModel.look(localAccess = true) }
     LaunchedEffect(state.problem) {
         if (state.problem == DnsProblem.NeedsLocalAccess) {
@@ -244,6 +279,9 @@ fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpe
             }
         }
         state.answer?.let { answer ->
+            // The next question goes to the server that gave this answer.
+            val asked = answer.server.hostAddress.takeIf { it != state.networkServer }
+            val follow = { link: ToolLink -> onOpenLink(if (link is ToolLink.Dns) link.copy(server = asked) else link) }
             item(key = "answer") {
                 GroupedSection(
                     header = stringResource(
@@ -252,18 +290,25 @@ fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpe
                         answer.server.hostAddress.orEmpty(),
                         answer.millis,
                     ),
+                    headerAction = {
+                        val question = state.question.orEmpty()
+                        // A name that does not exist leads nowhere. An address without a name still does.
+                        val leads = answer.code == 0 || parseNumericAddress(question) != null
+                        val links = if (leads) hostLinks(question).filterNot { it is ToolLink.Dns } else emptyList()
+                        OpenInButton(links, onOpenLink)
+                    },
                     footer = answer.code.takeIf { it != 0 }
                         ?.let { stringResource(R.string.tool_dns_code, dnsCodeName(it)) }
                         ?: stringResource(R.string.tool_dns_tcp).takeIf { answer.overTcp },
                 ) {
                     if (answer.answers.isEmpty()) GroupedRow(stringResource(answer.emptyMessage))
-                    answer.answers.forEach { record -> RecordRow(record, copy) }
+                    answer.answers.forEach { record -> RecordRow(record, follow) }
                 }
             }
             if (answer.answers.isEmpty() && answer.authority.isNotEmpty()) {
                 item(key = "authority") {
                     GroupedSection(header = stringResource(R.string.tool_dns_authority)) {
-                        answer.authority.forEach { record -> RecordRow(record, copy) }
+                        answer.authority.forEach { record -> RecordRow(record, follow) }
                     }
                 }
             }
@@ -296,12 +341,18 @@ fun DnsScreen(viewModel: DnsViewModel, intros: Intros, onBack: () -> Unit, onOpe
 }
 
 @Composable
-private fun RecordRow(record: DnsRecord, copy: (String) -> Unit) {
-    val type = DnsType.of(record.type)?.name ?: record.type.toString()
-    GroupedRow(
+private fun RecordRow(record: DnsRecord, onOpenLink: (ToolLink) -> Unit) {
+    val type = DnsType.of(record.type)
+    HostRow(
         title = record.value,
-        subtitle = stringResource(R.string.tool_dns_record_info, type, record.name, record.ttl),
-        onLongClick = { copy(record.value) },
+        links = recordLinks(type, record.value),
+        onOpen = onOpenLink,
+        subtitle = stringResource(
+            R.string.tool_dns_record_info,
+            type?.name ?: record.type.toString(),
+            record.name,
+            record.ttl,
+        ),
     )
 }
 

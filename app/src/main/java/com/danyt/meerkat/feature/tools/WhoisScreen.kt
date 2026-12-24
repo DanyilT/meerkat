@@ -41,6 +41,9 @@ import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.OpenInButton
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.hostLinks
 import com.danyt.meerkat.core.net.Whois
 import com.danyt.meerkat.core.net.WhoisField
 import com.danyt.meerkat.core.net.WhoisResult
@@ -64,8 +67,13 @@ data class WhoisUiState(
     val answeredAt: Long? = null,
 )
 
-class WhoisViewModel(private val whois: Whois, reportStore: ReportStore) : ReportingViewModel(reportStore) {
-    private val _state = MutableStateFlow(WhoisUiState())
+/** @param input filled in from the start, as by a link from another tool. */
+class WhoisViewModel(
+    private val whois: Whois,
+    reportStore: ReportStore,
+    input: String? = null,
+) : ReportingViewModel(reportStore) {
+    private val _state = MutableStateFlow(WhoisUiState(input = input.orEmpty()))
     val state: StateFlow<WhoisUiState> = _state.asStateFlow()
 
     fun setInput(text: String) = _state.update { it.copy(input = text, failed = false) }
@@ -95,7 +103,13 @@ class WhoisViewModel(private val whois: Whois, reportStore: ReportStore) : Repor
 
 /** Whois: who registered a domain or an address block, from the public registration databases. */
 @Composable
-fun WhoisScreen(viewModel: WhoisViewModel, intros: Intros, onBack: () -> Unit, onOpenReport: (String) -> Unit) {
+fun WhoisScreen(
+    viewModel: WhoisViewModel,
+    intros: Intros,
+    onBack: () -> Unit,
+    onOpenReport: (String) -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val intro = rememberIntro(intros, IntroKeys.WHOIS)
     var showReport by rememberSaveable { mutableStateOf(false) }
@@ -144,6 +158,9 @@ fun WhoisScreen(viewModel: WhoisViewModel, intros: Intros, onBack: () -> Unit, o
             item(key = "summary") {
                 GroupedSection(
                     header = result.query,
+                    headerAction = {
+                        OpenInButton(hostLinks(result.query).filterNot { it is ToolLink.Whois }, onOpenLink)
+                    },
                     footer = stringResource(R.string.tool_whois_servers, result.servers.joinToString(" › ")),
                 ) {
                     if (result.fields.isEmpty()) GroupedRow(stringResource(R.string.tool_whois_no_summary))

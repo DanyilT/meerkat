@@ -45,6 +45,9 @@ import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.OpenInButton
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.hostLinks
 import com.danyt.meerkat.core.net.NoRouteException
 import com.danyt.meerkat.core.net.PingFailure
 import com.danyt.meerkat.core.net.PingMode
@@ -103,8 +106,13 @@ data class PingUiState(
 /** How many replies a run keeps for the list, chart, and report; the statistics count every reply. */
 const val MAX_PING_REPLIES = 1_000
 
-class PingViewModel(private val pinger: Pinger, reportStore: ReportStore) : ReportingViewModel(reportStore) {
-    private val _state = MutableStateFlow(PingUiState())
+/** @param host filled in from the start, as by a link from another tool. */
+class PingViewModel(
+    private val pinger: Pinger,
+    reportStore: ReportStore,
+    host: String? = null,
+) : ReportingViewModel(reportStore) {
+    private val _state = MutableStateFlow(PingUiState(host = host.orEmpty()))
     val state: StateFlow<PingUiState> = _state.asStateFlow()
     private var job: Job? = null
 
@@ -186,7 +194,13 @@ class PingViewModel(private val pinger: Pinger, reportStore: ReportStore) : Repo
 
 /** Ping: checks that a host answers and how fast, with statistics and a chart of round-trip times. */
 @Composable
-fun PingScreen(viewModel: PingViewModel, intros: Intros, onBack: () -> Unit, onOpenReport: (String) -> Unit) {
+fun PingScreen(
+    viewModel: PingViewModel,
+    intros: Intros,
+    onBack: () -> Unit,
+    onOpenReport: (String) -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -270,9 +284,11 @@ fun PingScreen(viewModel: PingViewModel, intros: Intros, onBack: () -> Unit, onO
                 val stats = state.stats
                 val none = stringResource(R.string.tool_none)
                 val timeOrNone = { millis: Double? -> millis?.let(resources::millis) ?: none }
+                val links = hostLinks(state.target.orEmpty(), state.address).filterNot { it is ToolLink.Ping }
                 GroupedSection(
                     header = listOfNotNull(state.target, state.address?.takeIf { it != state.target })
                         .joinToString(" · "),
+                    headerAction = { OpenInButton(links, onOpenLink) },
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatRow(

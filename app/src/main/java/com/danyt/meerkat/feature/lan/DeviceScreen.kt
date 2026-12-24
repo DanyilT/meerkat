@@ -26,6 +26,12 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.links.HostRow
+import com.danyt.meerkat.core.links.PortRow
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.actionText
+import com.danyt.meerkat.core.links.hostLinks
+import com.danyt.meerkat.core.links.portLink
 import com.danyt.meerkat.core.net.Device
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.PortResult
@@ -34,17 +40,16 @@ import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.serviceName
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
+import com.danyt.meerkat.core.ssh.SSH_PORT
 
 /** One device from the scan: what is known about it, and what can be done with it. */
 @Composable
 fun DeviceScreen(
     viewModel: DeviceViewModel,
     onBack: () -> Unit,
-    onPortScan: (address: String) -> Unit,
-    onOpenSsh: () -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
 ) {
     val device by viewModel.device.collectAsStateWithLifecycle()
-    val openSsh = onOpenSsh.takeIf { !viewModel.isOwnDevice }
     val makers by viewModel.makers.collectAsStateWithLifecycle()
     val maker = device?.mac?.let { makers?.of(it) }
     val woken by viewModel.woken.collectAsStateWithLifecycle()
@@ -65,26 +70,33 @@ fun DeviceScreen(
             }
         }
     }
-    DeviceContent(viewModel.address, device, onBack, { onPortScan(viewModel.address) }, openSsh, maker, wake, woken)
+    DeviceContent(viewModel.address, device, viewModel.isOwnDevice, onBack, onOpenLink, maker, wake, woken)
 }
 
 @Composable
 private fun DeviceContent(
     address: String,
     device: Device?,
+    isOwnDevice: Boolean,
     onBack: () -> Unit,
-    onPortScan: () -> Unit,
-    onOpenSsh: (() -> Unit)?,
+    onOpenLink: (ToolLink) -> Unit,
     maker: String? = null,
     onWake: (() -> Unit)? = null,
     woken: Boolean? = null,
 ) {
     val copy = rememberCopyText()
+    val portLinks = device?.let { found ->
+        found.ports.associateWith { portLink(found.address, it.port, it.protocol) }
+    }.orEmpty()
     AppScaffold(
         title = address,
         onTitleClick = onBack,
         actions = {
-            if (onOpenSsh != null) IconButton(AppIcons.Terminal, stringResource(R.string.device_open_ssh), onOpenSsh)
+            if (!isOwnDevice) {
+                // Where the scan found it, or else where it usually is: the scan does not look at every port.
+                val ssh = portLinks.values.firstOrNull { it is ToolLink.Ssh } ?: ToolLink.Ssh(address, SSH_PORT)
+                IconButton(AppIcons.Terminal, ssh.actionText(), { onOpenLink(ssh) })
+            }
         },
     ) {
         if (device == null) {
@@ -95,7 +107,9 @@ private fun DeviceContent(
             item {
                 GroupedSection(header = stringResource(R.string.device_details)) {
                     val ip = device.address.toString()
-                    GroupedRow(stringResource(R.string.device_address), value = ip, onLongClick = { copy(ip) })
+                    // A port scan has its own button below.
+                    val links = hostLinks(ip).filterNot { it is ToolLink.Ports }
+                    HostRow(stringResource(R.string.device_address), links, onOpenLink, value = ip, copyText = ip)
                     device.hostname?.let {
                         GroupedRow(stringResource(R.string.device_name), value = it, onLongClick = { copy(it) })
                     }
@@ -117,9 +131,11 @@ private fun DeviceContent(
                         GroupedRow(stringResource(R.string.device_no_open_ports))
                     }
                     device.ports.forEach { port ->
-                        GroupedRow(
+                        PortRow(
                             title = portLabel(port.port, port.protocol),
-                            value = serviceName(port.port, port.protocol),
+                            service = serviceName(port.port, port.protocol),
+                            link = portLinks[port],
+                            onOpen = onOpenLink,
                         )
                     }
                 }
@@ -130,7 +146,13 @@ private fun DeviceContent(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                PrimaryButton(stringResource(R.string.device_port_scan), onPortScan, Modifier.fillMaxWidth())
+                Ipv4.parse(address)?.let { host ->
+                    PrimaryButton(
+                        text = stringResource(R.string.device_port_scan),
+                        onClick = { onOpenLink(ToolLink.Ports(host)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 if (onWake != null) {
                     SecondaryButton(stringResource(R.string.device_wake), onWake, Modifier.fillMaxWidth())
                     woken?.let { sent ->
@@ -162,5 +184,5 @@ private fun DeviceScreenPreview() {
         latencyMillis = 3,
         ports = listOf(PortResult(22, Protocol.Tcp, PortState.Open), PortResult(5353, Protocol.Udp, PortState.Open)),
     )
-    AppTheme { DeviceContent("192.168.1.20", device, {}, {}, {}) }
+    AppTheme { DeviceContent("192.168.1.20", device, isOwnDevice = false, onBack = {}, onOpenLink = {}) }
 }

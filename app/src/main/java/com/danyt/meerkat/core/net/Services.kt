@@ -40,6 +40,26 @@ fun serviceName(port: Int, protocol: Protocol): String? = when (protocol) {
     Protocol.Udp -> UdpServices[port]
 }
 
+/** Ports where a web page can be expected, plain and encrypted. */
+private val HttpPorts =
+    setOf(80, 81, 631, 3000, 5000, 5800, 8000, 8008, 8080, 8081, 8123, 8200, 8888, 9000, 9090, 32400)
+private val HttpsPorts = setOf(443, 4443, 5001, 8443, 10000)
+
+/** Ports where encryption starts at once, with something else than a web page behind it. */
+private val TlsPorts = setOf(465, 636, 853, 990, 992, 993, 995, 2376, 5061, 5986, 8883)
+
+/** The web page to expect on TCP [port] of [address], or null when it is no usual port for one. A guess, too. */
+fun webPageAt(address: String, port: Int): String? = when (port) {
+    80 -> "http://$address/"
+    443 -> "https://$address/"
+    in HttpPorts -> "http://$address:$port/"
+    in HttpsPorts -> "https://$address:$port/"
+    else -> null
+}
+
+/** Whether what usually listens on TCP [port] expects encryption from the first byte on. */
+fun usesTls(port: Int): Boolean = port in TlsPorts || port in HttpsPorts
+
 /** The ports worth checking first: every port we can name for [protocol], lowest first. */
 fun commonPorts(protocol: Protocol): List<Int> = when (protocol) {
     Protocol.Tcp -> TcpServices.keys.sorted()

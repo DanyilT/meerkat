@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ComingSoonScreen
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.feature.home.FeaturesScreen
 import com.danyt.meerkat.feature.home.FeaturesViewModel
 import com.danyt.meerkat.feature.home.HomeItem
@@ -136,18 +139,36 @@ fun AppNavHost(
 ) {
     val animate = AppTheme.animationsEnabled
     val open: (String) -> Unit = { route -> navController.navigate(route) { launchSingleTop = true } }
-    // Opening a tool from the dashboard or the list takes away its "New" badge, whichever tab it opens on.
+    // Opening a tool takes away its "New" badge, whichever tab it opens on: a tab or a hub's tool loses its own badge,
+    // and that of the tool it belongs to.
     val scope = rememberCoroutineScope()
+    val markOpened: (String) -> Unit = { route ->
+        val tool = route.substringBefore('?')
+        scope.launch {
+            setOf(route, tool, tool.substringBefore('/')).forEach { container.settingsRepository.markToolOpened(it) }
+        }
+    }
     // A tool with tabs opened without a tab opens on the one chosen in Settings.
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
     val openTool: (String) -> Unit = { route ->
-        // A tab or a hub's tool loses its own badge, and its tool's.
-        scope.launch {
-            container.settingsRepository.markToolOpened(route)
-            container.settingsRepository.markToolOpened(route.substringBefore('?').substringBefore('/'))
-        }
+        markOpened(route)
         val tab = settings?.startTabOf(route)?.takeIf { '?' !in route }
         open(if (tab != null) Routes.tab(route, tab) else route)
+    }
+    val uriHandler = LocalUriHandler.current
+    // A link always opens a new screen, also when it leads to the tool it is in: back returns to the result.
+    fun linksFrom(entry: NavBackStackEntry): (ToolLink) -> Unit = { link ->
+        val route = Routes.link(link)
+        when {
+            // A second tap, while the first one is opening the next screen.
+            navController.currentBackStackEntry?.id != entry.id -> Unit
+            route != null -> {
+                markOpened(route)
+                navController.navigate(route)
+            }
+            // Without a browser on the device nothing happens.
+            link is ToolLink.Web -> runCatching { uriHandler.openUri(link.url) }
+        }
     }
     val gesture = remember { BackGesture() }
     val back: () -> Unit = {
@@ -233,7 +254,7 @@ fun AppNavHost(
         }
 
         // The target is optional: the dashboard opens the scanner as it was, the hotspot tool fills one in.
-        screen("${Routes.LAN}?${Routes.ARG_TARGET}={${Routes.ARG_TARGET}}") { entry ->
+        screen(Routes.fillable(Routes.LAN, Routes.ARG_TARGET)) { entry ->
             val target = entry.arguments?.getString(Routes.ARG_TARGET)
             val viewModel: LanViewModel = viewModel(
                 factory = viewModelFactory {
@@ -275,12 +296,11 @@ fun AppNavHost(
             DeviceScreen(
                 viewModel = viewModel,
                 onBack = back,
-                onPortScan = { open(Routes.ports(it)) },
-                onOpenSsh = { open(Routes.newSshHost(address)) },
+                onOpenLink = linksFrom(entry),
             )
         }
-        // The host is optional: the dashboard opens the scanner empty, a device opens it with its address.
-        screen("${Routes.PORTS}?${Routes.ARG_HOST}={${Routes.ARG_HOST}}") { entry ->
+        // The host is optional: the dashboard opens the scanner as it was, a link opens it with a host.
+        screen(Routes.fillable(Routes.PORTS, Routes.ARG_HOST)) { entry ->
             val host = entry.arguments?.getString(Routes.ARG_HOST)
             val viewModel: PortsViewModel = viewModel(
                 factory = viewModelFactory {
@@ -301,6 +321,7 @@ fun AppNavHost(
                 onBack = back,
                 onOpenScope = { open(Routes.SCOPE) },
                 onOpenReport = { open(Routes.report(it)) },
+                onOpenLink = linksFrom(entry),
             )
         }
 
@@ -318,7 +339,7 @@ fun AppNavHost(
             )
         }
         // The tab is optional: the tile opens Wi-Fi, a long press on it can open another tab.
-        screen("${Routes.NEARBY}?${Routes.ARG_TAB}={${Routes.ARG_TAB}}") { entry ->
+        screen(Routes.fillable(Routes.NEARBY, Routes.ARG_TAB)) { entry ->
             val context = LocalContext.current
             val viewModel: NearbyViewModel = viewModel(
                 factory = viewModelFactory {
@@ -383,21 +404,27 @@ fun AppNavHost(
                 onBack = back,
             )
         }
-        screen(Routes.tool(ToolsTab.Ping.key)) {
+        // From here on, what is optional in a route is what a link from another tool fills in.
+        screen(Routes.fillable(Routes.tool(ToolsTab.Ping.key), Routes.ARG_HOST)) { entry ->
+            val host = entry.arguments?.getString(Routes.ARG_HOST)
             val viewModel: PingViewModel = viewModel(
-                factory = viewModelFactory { initializer { PingViewModel(container.pinger, container.reportStore) } },
+                factory = viewModelFactory {
+                    initializer { PingViewModel(container.pinger, container.reportStore, host) }
+                },
             )
             PingScreen(
                 viewModel = viewModel,
                 intros = container.intros,
                 onBack = back,
                 onOpenReport = { open(Routes.report(it)) },
+                onOpenLink = linksFrom(entry),
             )
         }
-        screen(Routes.tool(ToolsTab.Traceroute.key)) {
+        screen(Routes.fillable(Routes.tool(ToolsTab.Traceroute.key), Routes.ARG_HOST)) { entry ->
+            val host = entry.arguments?.getString(Routes.ARG_HOST)
             val viewModel: TracerouteViewModel = viewModel(
                 factory = viewModelFactory {
-                    initializer { TracerouteViewModel(container.pinger, container.tracer, container.reportStore) }
+                    initializer { TracerouteViewModel(container.pinger, container.tracer, container.reportStore, host) }
                 },
             )
             TracerouteScreen(
@@ -405,12 +432,17 @@ fun AppNavHost(
                 intros = container.intros,
                 onBack = back,
                 onOpenReport = { open(Routes.report(it)) },
+                onOpenLink = linksFrom(entry),
             )
         }
-        screen(Routes.tool(ToolsTab.Dns.key)) {
+        screen(Routes.fillable(Routes.tool(ToolsTab.Dns.key), Routes.ARG_HOST, Routes.ARG_SERVER)) { entry ->
+            val name = entry.arguments?.getString(Routes.ARG_HOST)
+            val server = entry.arguments?.getString(Routes.ARG_SERVER)
             val viewModel: DnsViewModel = viewModel(
                 factory = viewModelFactory {
-                    initializer { DnsViewModel(container.dnsLookup, container.localNetwork, container.reportStore) }
+                    initializer {
+                        DnsViewModel(container.dnsLookup, container.localNetwork, container.reportStore, name, server)
+                    }
                 },
             )
             DnsScreen(
@@ -418,17 +450,22 @@ fun AppNavHost(
                 intros = container.intros,
                 onBack = back,
                 onOpenReport = { open(Routes.report(it)) },
+                onOpenLink = linksFrom(entry),
             )
         }
-        screen(Routes.tool(ToolsTab.Whois.key)) {
+        screen(Routes.fillable(Routes.tool(ToolsTab.Whois.key), Routes.ARG_HOST)) { entry ->
+            val input = entry.arguments?.getString(Routes.ARG_HOST)
             val viewModel: WhoisViewModel = viewModel(
-                factory = viewModelFactory { initializer { WhoisViewModel(container.whois, container.reportStore) } },
+                factory = viewModelFactory {
+                    initializer { WhoisViewModel(container.whois, container.reportStore, input) }
+                },
             )
             WhoisScreen(
                 viewModel = viewModel,
                 intros = container.intros,
                 onBack = back,
                 onOpenReport = { open(Routes.report(it)) },
+                onOpenLink = linksFrom(entry),
             )
         }
         screen(Routes.tool(ToolsTab.WakeOnLan.key)) {
@@ -441,11 +478,18 @@ fun AppNavHost(
             )
             WakeScreen(viewModel = viewModel, intros = container.intros, onBack = back)
         }
-        screen(Routes.tool(ToolsTab.Telnet.key)) {
+        screen(Routes.fillable(Routes.tool(ToolsTab.Telnet.key), Routes.ARG_HOST, Routes.ARG_PORT)) { entry ->
+            val arguments = entry.arguments
             val viewModel: TelnetViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer {
-                        TelnetViewModel(container.localNetwork, container.settingsRepository, container.reportStore)
+                        TelnetViewModel(
+                            localNetwork = container.localNetwork,
+                            settingsRepository = container.settingsRepository,
+                            reportStore = container.reportStore,
+                            host = arguments?.getString(Routes.ARG_HOST),
+                            port = arguments?.getString(Routes.ARG_PORT)?.toIntOrNull(),
+                        )
                     }
                 },
             )
@@ -456,10 +500,27 @@ fun AppNavHost(
                 onOpenReport = { open(Routes.report(it)) },
             )
         }
-        screen(Routes.tool(ToolsTab.Netcat.key)) {
+        screen(
+            Routes.fillable(
+                Routes.tool(ToolsTab.Netcat.key),
+                Routes.ARG_HOST,
+                Routes.ARG_PORT,
+                Routes.ARG_PROTOCOL,
+            ),
+        ) { entry ->
+            val arguments = entry.arguments
+            val protocol = arguments?.getString(Routes.ARG_PROTOCOL)
             val viewModel: NetcatViewModel = viewModel(
                 factory = viewModelFactory {
-                    initializer { NetcatViewModel(container.localNetwork, container.reportStore) }
+                    initializer {
+                        NetcatViewModel(
+                            localNetwork = container.localNetwork,
+                            reportStore = container.reportStore,
+                            host = arguments?.getString(Routes.ARG_HOST),
+                            port = arguments?.getString(Routes.ARG_PORT)?.toIntOrNull(),
+                            protocol = Protocol.entries.firstOrNull { it.name == protocol } ?: Protocol.Tcp,
+                        )
+                    }
                 },
             )
             NetcatScreen(
@@ -520,16 +581,13 @@ fun AppNavHost(
                 intros = container.intros,
                 onBack = back,
                 onOpenSession = { open(Routes.sshSession(it)) },
-                onNewHost = { open(Routes.newSshHost()) },
+                onNewHost = { open(Routes.SSH_HOST) },
                 onEditHost = { open(Routes.sshHost(it)) },
                 onOpenKeys = { open(Routes.SSH_KEYS) },
             )
         }
         // A stored server by its id, or a new one with the address filled in.
-        screen(
-            "${Routes.SSH_HOST}?${Routes.ARG_ID}={${Routes.ARG_ID}}" +
-                "&${Routes.ARG_HOST}={${Routes.ARG_HOST}}&${Routes.ARG_PORT}={${Routes.ARG_PORT}}",
-        ) { entry ->
+        screen(Routes.fillable(Routes.SSH_HOST, Routes.ARG_ID, Routes.ARG_HOST, Routes.ARG_PORT)) { entry ->
             val arguments = entry.arguments
             val viewModel: SshHostViewModel = viewModel(
                 factory = viewModelFactory {

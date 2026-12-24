@@ -66,12 +66,17 @@ data class TelnetUiState(
     internal fun notConnected() = copy(phase = if (terminal == null) TelnetPhase.Form else TelnetPhase.Ended)
 }
 
+/** @param host and [port] filled in from the start, as by a link from another tool. */
 class TelnetViewModel(
     private val localNetwork: LocalNetwork,
     private val settingsRepository: SettingsRepository,
     reportStore: ReportStore,
+    host: String? = null,
+    port: Int? = null,
 ) : ReportingViewModel(reportStore) {
-    private val _state = MutableStateFlow(TelnetUiState())
+    private val _state = MutableStateFlow(
+        TelnetUiState(host = host.orEmpty(), port = (port ?: TelnetSession.DEFAULT_PORT).toString()),
+    )
     val state: StateFlow<TelnetUiState> = _state.asStateFlow()
     private var job: Job? = null
     private var session: TelnetSession? = null

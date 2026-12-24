@@ -201,6 +201,9 @@ internal fun fitColumns(natural: List<Float>, available: Float): List<Float> {
  * @param rawOutput whether the rows are lines another device printed. They are set close together in a fixed-width
  *   font, so they read as they did there.
  * @param onRowLongClick called with a row's index on a long press, for example to copy the row.
+ * @param onLinkClick makes the last column say where a row leads, in the accent color, and is called with the index of
+ *   a row that is tapped. A row where that column is empty leads nowhere.
+ * @param rowKey what identifies a row, where rows can come in between: a finger on one then stays on that one.
  */
 fun LazyListScope.dataTableItems(
     key: String,
@@ -210,6 +213,8 @@ fun LazyListScope.dataTableItems(
     modifier: Modifier = Modifier,
     rawOutput: Boolean = false,
     onRowLongClick: ((Int) -> Unit)? = null,
+    onLinkClick: ((Int) -> Unit)? = null,
+    rowKey: (Int) -> Any = { it },
 ) {
     item(key = "$key-header") {
         TableSlice(modifier, first = true, last = rows.isEmpty()) {
@@ -226,13 +231,18 @@ fun LazyListScope.dataTableItems(
             }
         }
     }
-    items(count = rows.size, key = { "$key-$it" }, contentType = { key }) { index ->
+    items(count = rows.size, key = { "$key-${rowKey(it)}" }, contentType = { key }) { index ->
         TableSlice(modifier, first = false, last = index == rows.lastIndex) {
             if (!rawOutput || index == 0) Hairline()
-            val press = if (onRowLongClick != null) {
-                Modifier.combinedClickable(onLongClick = { onRowLongClick(index) }, onClick = {})
-            } else {
-                Modifier
+            val link = onLinkClick?.takeIf { rows[index].getOrNull(columns.lastIndex)?.isNotEmpty() == true }
+            val press = when {
+                onRowLongClick != null -> Modifier.combinedClickable(
+                    role = if (link != null) Role.Button else null,
+                    onLongClick = { onRowLongClick(index) },
+                    onClick = { link?.invoke(index) },
+                )
+                link != null -> Modifier.clickable(role = Role.Button) { link(index) }
+                else -> Modifier
             }
             val edges = when {
                 !rawOutput -> Modifier.padding(vertical = 10.dp)
@@ -241,13 +251,19 @@ fun LazyListScope.dataTableItems(
                     bottom = if (index == rows.lastIndex) 10.dp else 0.dp,
                 )
             }
-            TableRow(minHeight = if (rawOutput) 16 else 24, modifier = press.then(edges)) {
+            val height = when {
+                rawOutput -> 16
+                onLinkClick != null -> 28
+                else -> 24
+            }
+            TableRow(height, press.then(edges)) {
                 columns.indices.forEach { column ->
+                    val leads = onLinkClick != null && column == columns.lastIndex
                     Text(
                         text = rows[index].getOrElse(column) { "" },
                         style = if (rawOutput) AppTheme.typography.caption else AppTheme.typography.subhead,
                         fontFamily = if (rawOutput) FontFamily.Monospace else null,
-                        color = AppTheme.colors.label,
+                        color = if (leads) AppTheme.colors.accent else AppTheme.colors.label,
                         modifier = Modifier.weight(widths[column]),
                     )
                 }

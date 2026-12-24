@@ -101,11 +101,17 @@ data class NetcatUiState(
     }
 }
 
+/** @param host with its [port] and [protocol], filled in from the start, as by a link from another tool. */
 class NetcatViewModel(
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
+    host: String? = null,
+    port: Int? = null,
+    protocol: Protocol = Protocol.Tcp,
 ) : ReportingViewModel(reportStore) {
-    private val _state = MutableStateFlow(NetcatUiState())
+    private val _state = MutableStateFlow(
+        NetcatUiState(host = host.orEmpty(), port = port?.toString().orEmpty(), protocol = protocol),
+    )
     val state: StateFlow<NetcatUiState> = _state.asStateFlow()
     private var job: Job? = null
     private var session: NetcatSession? = null

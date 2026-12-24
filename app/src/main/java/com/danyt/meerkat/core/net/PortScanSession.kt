@@ -33,6 +33,16 @@ data class PortScanState(
 ) {
     /** How many ports are finished. */
     val scanned: Int get() = open.size + closed + silent
+
+    /**
+     * What a screen that shows this scan shows next, when the session has [now]. A scan that was started from another
+     * screen does not replace this one, but it has ended it, if it was still running.
+     */
+    fun followedBy(now: PortScanState): PortScanState = when {
+        startedAt == null || now.startedAt == startedAt -> now
+        status == ScanStatus.Running -> copy(status = ScanStatus.Cancelled)
+        else -> this
+    }
 }
 
 /**

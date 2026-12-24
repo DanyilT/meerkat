@@ -31,11 +31,14 @@ import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.TextField
-import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.HostRow
+import com.danyt.meerkat.core.links.OpenInButton
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.hostLinks
 import com.danyt.meerkat.core.net.Pinger
 import com.danyt.meerkat.core.net.TraceHop
 import com.danyt.meerkat.core.net.Tracer
@@ -76,12 +79,14 @@ data class TraceUiState(
     val startedAt: Long? = null,
 )
 
+/** @param host filled in from the start, as by a link from another tool. */
 class TracerouteViewModel(
     private val pinger: Pinger,
     private val tracer: Tracer,
     reportStore: ReportStore,
+    host: String? = null,
 ) : ReportingViewModel(reportStore) {
-    private val _state = MutableStateFlow(TraceUiState())
+    private val _state = MutableStateFlow(TraceUiState(host = host.orEmpty()))
     val state: StateFlow<TraceUiState> = _state.asStateFlow()
     private var job: Job? = null
 
@@ -102,6 +107,7 @@ class TracerouteViewModel(
                     problem = null,
                     hops = emptyList(),
                     target = form.host.trim(),
+                    address = null,
                     startedAt = System.currentTimeMillis(),
                 )
             }
@@ -149,6 +155,10 @@ class TracerouteViewModel(
     }
 }
 
+/** Where to go on with a router or the host itself. Another trace to them would only show the same way again. */
+private fun traceLinks(host: String, address: String? = null) =
+    hostLinks(host, address).filterNot { it is ToolLink.Traceroute }
+
 /** Traceroute: the routers between this device and a host, hop by hop, with their response times. */
 @Composable
 fun TracerouteScreen(
@@ -156,11 +166,11 @@ fun TracerouteScreen(
     intros: Intros,
     onBack: () -> Unit,
     onOpenReport: (String) -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
-    val copy = rememberCopyText()
     val askLocalAccess = rememberLocalAccess { viewModel.start(localAccess = true) }
     LaunchedEffect(state.problem) {
         if (state.problem == PingProblem.NeedsLocalAccess) {
@@ -230,6 +240,7 @@ fun TracerouteScreen(
                 GroupedSection(
                     header = listOfNotNull(state.target, state.address?.takeIf { it != state.target })
                         .joinToString(" · "),
+                    headerAction = { OpenInButton(traceLinks(state.target.orEmpty(), state.address), onOpenLink) },
                     footer = footer,
                 ) {
                     state.hops.forEach { hop ->
@@ -237,15 +248,17 @@ fun TracerouteScreen(
                         val times = hop.millis.joinToString("  ") { millis ->
                             millis?.let(resources::millis) ?: resources.getString(R.string.tool_no_answer)
                         }
-                        GroupedRow(
-                            title = stringResource(
-                                R.string.tool_traceroute_hop,
-                                hop.ttl,
-                                address ?: stringResource(R.string.tool_traceroute_silent),
-                            ),
-                            subtitle = listOfNotNull(address?.let { state.names[it] }, times).joinToString("\n"),
-                            onLongClick = address?.let { { copy(it) } },
+                        val title = stringResource(
+                            R.string.tool_traceroute_hop,
+                            hop.ttl,
+                            address ?: stringResource(R.string.tool_traceroute_silent),
                         )
+                        val about = listOfNotNull(address?.let { state.names[it] }, times).joinToString("\n")
+                        if (address == null) {
+                            GroupedRow(title, subtitle = about)
+                        } else {
+                            HostRow(title, traceLinks(address), onOpenLink, subtitle = about, copyText = address)
+                        }
                     }
                 }
             }

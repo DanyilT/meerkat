@@ -24,6 +24,15 @@
     <string name="action_done">Done</string>
     <string name="action_continue">Continue</string>
     <string name="action_not_now">Not Now</string>
+
+    <!-- Links from a result to another tool. -->
+    <string name="link_open_in">Open In</string>
+    <string name="link_open">Open %1$s</string>
+    <string name="link_browser">Browser</string>
+    <string name="link_open_browser">Open in Browser</string>
+    <string name="link_show">show tools for this</string>
+    <string name="link_copy">copy</string>
+
     <string name="password_show">Show the text</string>
     <string name="password_hide">Hide the text</string>
     <string name="terminal_label">Terminal</string>
@@ -672,7 +681,6 @@
     <string name="device_open_ports_footer">Only the ports the network scan tried. Service names are guessed from the port number. Run a port scan to check more.</string>
     <string name="device_no_open_ports">None found</string>
     <string name="device_port_scan">Port Scan</string>
-    <string name="device_open_ssh">Open SSH</string>
     <string name="device_gone">This device is not in the current scan results.</string>
 
     <!-- Port scanner -->
@@ -849,12 +857,12 @@
     <string name="intro_home_back">To go back, tap the page title or use the system back gesture. Tap this title, or anywhere outside, to close windows like this one.</string>
     <string name="intro_home_more">More choices, including any accent color, are in Settings.</string>
     <string name="intro_lan_what">Finds the devices on a network. Type an address, a range, or a network such as 192.168.1.0/24, or use the buttons in the field to fill in your Wi-Fi network or hotspot.</string>
-    <string name="intro_lan_features">Tap a device to see its details and scan its ports. Your own device is listed first, marked “me”. The “?” next to the mode tells you exactly what a scan sends.</string>
+    <string name="intro_lan_features">Tap a device to see its details, scan its ports, or open one in the tool that fits. Your own device is listed first, marked “me”. The “?” next to the mode tells you exactly what a scan sends.</string>
     <string name="intro_ports_what" formatted="false">Checks which ports are open on one device, over TCP or UDP. The %1$s button in the field fills in this device’s own address, to see what it exposes.</string>
     <string name="intro_ports_common">About 100 ports with a well-known use.</string>
     <string name="intro_ports_well_known">Every port from 1 to 1024.</string>
     <string name="intro_ports_custom">Your own list, such as 22, 80, 8000-8010.</string>
-    <string name="intro_ports_features">Results show each open port with the service that usually runs there. That name is a guess from the port number.</string>
+    <string name="intro_ports_features">Results show each open port with the service that usually runs there. That name is a guess from the port number. Tap a port to open it in the tool that fits, with the fields filled in.</string>
     <string name="intro_reports_what">Keeps the scan results you saved from the other tools.</string>
     <string name="intro_reports_features">Open a report to give it your own title and notes, export it, or delete it. The plus button imports a report that was exported as JSON. Hold a value to copy it.</string>
     <string name="intro_reports_encrypted">Saved reports are encrypted with a key that never leaves this device, and they are not backed up. Exported files are not encrypted.</string>

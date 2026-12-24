@@ -107,4 +107,4 @@ private val LocalEndings =
     listOf("local", "lan", "home", "home.arpa", "internal", "intranet", "private", "corp", "localdomain")
 
 /** Whether this stands for all devices around: a multicast address, or 255.255.255.255. */
-private fun InetAddress.isEveryone() = isMulticastAddress || (address.size == 4 && address.all { it == 0xFF.toByte() })
+internal fun InetAddress.isEveryone() = isMulticastAddress || (address.size == 4 && address.all { it == 0xFF.toByte() })

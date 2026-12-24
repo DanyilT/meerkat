@@ -1,8 +1,12 @@
 package com.danyt.meerkat.feature.ports
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -10,8 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -29,8 +35,6 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
-import com.danyt.meerkat.core.design.DataColumn
-import com.danyt.meerkat.core.design.DataTable
 import com.danyt.meerkat.core.design.FieldButton
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
@@ -42,11 +46,18 @@ import com.danyt.meerkat.core.design.ProgressBar
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.dataTableItems
+import com.danyt.meerkat.core.design.rememberColumnWidths
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.PortsHelpDialog
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.OpenInButton
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.hostLinks
+import com.danyt.meerkat.core.links.portLink
+import com.danyt.meerkat.core.links.title
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.PortResult
 import com.danyt.meerkat.core.net.PortScanState
@@ -68,6 +79,7 @@ fun PortsScreen(
     onBack: () -> Unit,
     onOpenScope: () -> Unit,
     onOpenReport: (id: String) -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // The device may be on another network when the screen comes back, so the fill-in button is checked again.
@@ -114,6 +126,7 @@ fun PortsScreen(
             onOpenScope = onOpenScope,
             onInfo = intro.open.takeIf { intro.enabled },
             onPortsHelp = { showPortsHelp = true },
+            onOpenLink = onOpenLink,
         ),
     )
 
@@ -194,12 +207,28 @@ private class PortsActions(
     val onOpenScope: () -> Unit = {},
     val onInfo: (() -> Unit)? = null,
     val onPortsHelp: () -> Unit = {},
+    val onOpenLink: (ToolLink) -> Unit = {},
 )
 
 @Composable
 private fun PortsContent(state: PortsUiState, actions: PortsActions) {
     val scan = state.scan
     val running = scan.status == ScanStatus.Running
+    // Of the host that was scanned, which may differ from what is in the form now.
+    val links = remember(scan.open, scan.host) {
+        scan.open.map { result -> scan.host?.let { portLink(it, result.port, result.protocol) } }
+    }
+    val resources = LocalResources.current
+    val rows = remember(scan.open, links, resources) {
+        scan.open.mapIndexed { index, result -> portRow(result, links[index], resources) }
+    }
+    val columns = listOf(
+        stringResource(R.string.ports_column_port),
+        stringResource(R.string.ports_column_service),
+        stringResource(R.string.ports_column_time),
+        stringResource(R.string.link_open_in),
+    )
+    val widths = rememberColumnWidths(columns, rows)
     AppScaffold(
         title = stringResource(R.string.feature_ports_title),
         onTitleClick = actions.onBack,
@@ -216,34 +245,34 @@ private fun PortsContent(state: PortsUiState, actions: PortsActions) {
     ) {
         item(key = "setup") { PortsSetup(state, running, actions) }
         if (scan.status != ScanStatus.Idle) {
-            item(key = "status") { PortsProgress(scan, running) }
-            if (scan.open.isNotEmpty()) {
-                item(key = "results") {
-                    val unknown = stringResource(R.string.ports_service_unknown)
-                    DataTable(
-                        columns = listOf(
-                            DataColumn(stringResource(R.string.ports_column_port)),
-                            DataColumn(stringResource(R.string.ports_column_service), weight = 2f),
-                            DataColumn(stringResource(R.string.ports_column_time), alignEnd = true),
-                        ),
-                        rows = scan.open.map { result ->
-                            listOf(
-                                result.port.toString(),
-                                serviceName(result.port, result.protocol) ?: unknown,
-                                when (val millis = result.latencyMillis) {
-                                    null -> ""
-                                    0L -> stringResource(R.string.lan_latency_under_one)
-                                    else -> stringResource(R.string.lan_latency, millis)
-                                },
-                            )
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 22.dp),
-                    )
-                }
+            item(key = "status") { PortsProgress(scan, running, actions.onOpenLink) }
+            if (rows.isNotEmpty()) {
+                dataTableItems(
+                    key = "results",
+                    columns = columns,
+                    rows = rows,
+                    widths = widths,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    onLinkClick = { index -> links[index]?.let(actions.onOpenLink) },
+                    rowKey = { index -> scan.open[index].port },
+                )
+                item(key = "results-end") { Spacer(Modifier.height(22.dp)) }
             }
         }
     }
 }
+
+/** An open port as a row of the table: its number, service, and time, and the tool that fits. */
+private fun portRow(result: PortResult, link: ToolLink?, resources: Resources): List<String> = listOf(
+    result.port.toString(),
+    serviceName(result.port, result.protocol) ?: resources.getString(R.string.ports_service_unknown),
+    when (val millis = result.latencyMillis) {
+        null -> ""
+        0L -> resources.getString(R.string.lan_latency_under_one)
+        else -> resources.getString(R.string.lan_latency, millis)
+    },
+    link?.let { resources.getString(it.title) }.orEmpty(),
+)
 
 @Composable
 private fun PortsSetup(state: PortsUiState, running: Boolean, actions: PortsActions) {
@@ -327,7 +356,7 @@ private fun PortsSetup(state: PortsUiState, running: Boolean, actions: PortsActi
  * may differ from what is in the form now, and how the scan went.
  */
 @Composable
-private fun PortsProgress(scan: PortScanState, running: Boolean) {
+private fun PortsProgress(scan: PortScanState, running: Boolean, onOpenLink: (ToolLink) -> Unit) {
     val colors = AppTheme.colors
     val preset = PortPreset.entries.firstOrNull { it.name == scan.preset }?.let { stringResource(it.label) }
     val protocol = stringResource(if (scan.protocol == Protocol.Udp) R.string.ports_udp else R.string.ports_tcp)
@@ -335,11 +364,16 @@ private fun PortsProgress(scan: PortScanState, running: Boolean) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = listOfNotNull(scan.host?.toString(), protocol, preset).joinToString(" \u00b7 "),
-            style = AppTheme.typography.headline,
-            color = colors.label,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = listOfNotNull(scan.host?.toString(), protocol, preset).joinToString(" \u00b7 "),
+                style = AppTheme.typography.headline,
+                color = colors.label,
+                modifier = Modifier.weight(1f),
+            )
+            val links = scan.host?.let { hostLinks(it.toString()) }.orEmpty()
+            OpenInButton(links.filterNot { it is ToolLink.Ports }, onOpenLink)
+        }
         if (running) ProgressBar(if (scan.total == 0) 0f else scan.scanned.toFloat() / scan.total)
         val status = when (scan.status) {
             ScanStatus.Cancelled -> R.plurals.ports_status_cancelled

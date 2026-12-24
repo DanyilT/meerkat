@@ -136,6 +136,7 @@ fun GroupedSection(
  * @param titleColor overrides the title color, for example the accent for an action or red for a destructive one.
  * @param onClick makes the whole row tappable when not null.
  * @param onLongClick called on a long press, for example to copy the value.
+ * @param clickLabel what a tap does and [longClickLabel] what a long press does, for screen readers: "copy".
  * @param titleAccessory optional small content right after the title, such as a help button.
  * @param trailing optional slot placed after [value] and before the chevron.
  */
@@ -154,6 +155,8 @@ fun GroupedRow(
     titleNote: String? = null,
     onLongClick: (() -> Unit)? = null,
     titleAccessory: (@Composable () -> Unit)? = null,
+    clickLabel: String? = null,
+    longClickLabel: String? = null,
 ) {
     val colors = AppTheme.colors
     val noteStyle = AppTheme.typography.subhead.toSpanStyle().copy(color = colors.secondaryLabel)
@@ -161,10 +164,13 @@ fun GroupedRow(
         onLongClick != null -> Modifier.combinedClickable(
             enabled = enabled,
             role = if (onClick != null) Role.Button else null,
+            onClickLabel = clickLabel.takeIf { onClick != null },
+            onLongClickLabel = longClickLabel,
             onLongClick = onLongClick,
             onClick = onClick ?: {},
         )
-        onClick != null -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        onClick != null ->
+            Modifier.clickable(enabled = enabled, onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
         else -> Modifier
     }
     Row(

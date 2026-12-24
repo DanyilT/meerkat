@@ -35,6 +35,21 @@ class PortScanSessionTest {
     }
 
     @Test
+    fun `a scan started from another screen does not take away the one that is shown`() {
+        val open = listOf(PortResult(22, Protocol.Tcp, PortState.Open))
+        val running = PortScanState(ip("10.0.0.5"), status = ScanStatus.Running, total = 9, startedAt = 1)
+        val finished = running.copy(status = ScanStatus.Finished, open = open, closed = 8)
+        val other = PortScanState(ip("10.0.0.9"), status = ScanStatus.Running, total = 9, startedAt = 2)
+        // The same scan goes on, and before the first one there is nothing to keep.
+        assertEquals(finished, running.followedBy(finished))
+        assertEquals(running, PortScanState().followedBy(running))
+        assertEquals(finished, finished.followedBy(other))
+        // There is one at a time, so the other one has ended this one.
+        assertEquals(running.copy(status = ScanStatus.Cancelled), running.followedBy(other))
+        assertEquals(finished, finished.followedBy(other.copy(status = ScanStatus.Finished)))
+    }
+
+    @Test
     fun `counts every port and lists the open ones in order`() = runBlocking {
         val job = Job()
         val session = PortScanSession(PortScanner(prober), CoroutineScope(Dispatchers.Default + job))
