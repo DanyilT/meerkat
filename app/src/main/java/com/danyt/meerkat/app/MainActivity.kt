@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.GlassBackdrop
+import com.danyt.meerkat.core.design.NAVIGATION_SHADE
 import com.danyt.meerkat.core.settings.ThemeMode
 
 /** The app's only activity. Applies the saved theme and hosts the navigation graph. */
@@ -50,7 +51,8 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) {
                     SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                 } else {
-                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    // The second color is only used by Android 7, behind its navigation buttons.
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, NAVIGATION_SHADE)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}

@@ -1,13 +1,17 @@
 package com.danyt.meerkat.core.design
 
+import android.os.Build
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -35,6 +39,24 @@ fun HideStatusBar(active: Boolean) {
         bars?.hide(WindowInsetsCompat.Type.statusBars())
         onDispose { bars?.show(WindowInsetsCompat.Type.statusBars()) }
     }
+}
+
+/**
+ * What is behind the navigation buttons of Android 7 in the light theme, as an ARGB integer. That version only has
+ * white buttons, which cannot be seen on a light background. This is dark enough, and still lets the content through.
+ */
+const val NAVIGATION_SHADE: Int = 0x801B1B1B.toInt()
+
+/**
+ * Puts the [NAVIGATION_SHADE] into the window of the sheet it is used in, where it is needed. Dialogs do not need it:
+ * their windows end above the buttons, and dim what is there.
+ */
+@Composable
+internal fun ShadeNavigationButtons() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || AppTheme.colors.isDark) return
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    @Suppress("DEPRECATION") // Only from Android 15 on, where nobody needs it.
+    SideEffect { window.navigationBarColor = NAVIGATION_SHADE }
 }
 
 @Composable

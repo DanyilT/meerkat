@@ -247,7 +247,7 @@ class NetcatViewModel(
         val state = _state.value
         val bytes = state.draftBytes ?: return
         val session = session ?: return
-        if (state.sending) return
+        if (state.sending || !state.status.canSend) return
         _state.update { it.copy(sending = true) }
         viewModelScope.launch {
             val sent = session.send(bytes)

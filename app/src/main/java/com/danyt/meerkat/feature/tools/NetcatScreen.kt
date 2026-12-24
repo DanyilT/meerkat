@@ -273,7 +273,6 @@ private fun SessionPanel(state: NetcatUiState, viewModel: NetcatViewModel) {
 @Composable
 private fun SendPanel(state: NetcatUiState, viewModel: NetcatViewModel) {
     val ready = state.draftBytes != null && state.status.canSend && !state.sending
-    val send = { if (ready) viewModel.send() }
     Column(ToolInset.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TextField(
             value = state.draft,
@@ -286,13 +285,14 @@ private fun SendPanel(state: NetcatUiState, viewModel: NetcatViewModel) {
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Send,
             ),
-            keyboardActions = KeyboardActions(onSend = { send() }),
-            transformInput = if (state.draftHex) ::formatHexInput else null,
+            keyboardActions = KeyboardActions(onSend = { viewModel.send() }),
+            // Always there: with and without one are two different fields, and switching would close the keyboard.
+            transformInput = if (state.draftHex) ::formatHexInput else { _, text -> text },
             trailing = {
                 IconButton(
                     icon = AppIcons.Send,
                     contentDescription = stringResource(R.string.tool_netcat_send),
-                    onClick = send,
+                    onClick = viewModel::send,
                     enabled = ready,
                 )
             },

@@ -120,6 +120,7 @@ fun BottomSheet(
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
+        ShadeNavigationButtons()
         GlassSurface(
             modifier = Modifier.fillMaxWidth().heightIn(max = tallest),
             shape = SheetShape,
