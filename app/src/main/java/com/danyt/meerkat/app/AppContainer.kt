@@ -60,19 +60,21 @@ class AppContainer(context: Context) {
     val localHotspot: LocalHotspot by lazy { LocalHotspot(appContext) }
 
     val lanScanSession: LanScanSession by lazy {
-        LanScanSession(LanScanner(SocketProber(), NetworkNameResolver()), appScope)
+        LanScanSession(LanScanner(SocketProber(localNetwork), NetworkNameResolver(localNetwork)), appScope)
     }
 
-    val portScanSession: PortScanSession by lazy { PortScanSession(PortScanner(SocketProber()), appScope) }
+    val portScanSession: PortScanSession by lazy {
+        PortScanSession(PortScanner(SocketProber(localNetwork)), appScope)
+    }
 
     // Tools.
-    val pinger: Pinger by lazy { Pinger() }
-    val tracer: Tracer by lazy { Tracer() }
-    val dnsLookup: DnsLookup by lazy { DnsLookup() }
+    val pinger: Pinger by lazy { Pinger(localNetwork) }
+    val tracer: Tracer by lazy { Tracer(localNetwork) }
+    val dnsLookup: DnsLookup by lazy { DnsLookup(localNetwork) }
     val whois: Whois by lazy { Whois() }
-    val wakeOnLan: WakeOnLan by lazy { WakeOnLan() }
+    val wakeOnLan: WakeOnLan by lazy { WakeOnLan(localNetwork) }
     val internetSpeedTest: InternetSpeedTest by lazy { InternetSpeedTest() }
-    val lanSpeedClient: LanSpeedClient by lazy { LanSpeedClient() }
+    val lanSpeedClient: LanSpeedClient by lazy { LanSpeedClient(network = localNetwork) }
     val lanSpeedServer: LanSpeedServer by lazy {
         LanSpeedServer(accepts = { peer, at -> localNetwork.near().admit(peer, at) })
     }

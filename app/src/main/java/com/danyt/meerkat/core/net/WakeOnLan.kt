@@ -10,8 +10,10 @@ import kotlinx.coroutines.withContext
 /**
  * Wake-on-LAN: a "magic packet" that switches on a sleeping or powered-off computer whose network card listens
  * for it. The computer must have Wake-on-LAN turned on, and is usually wired.
+ *
+ * @param network picks the network the packet leaves through.
  */
-class WakeOnLan {
+class WakeOnLan(private val network: NetworkChoice = NetworkChoice.SystemDefault) {
 
     /**
      * Sends the magic packet for [mac] to [broadcast] (the network's broadcast address, so the sleeping computer
@@ -21,6 +23,7 @@ class WakeOnLan {
         val packet = magicPacket(mac)
         DatagramSocket().use { socket ->
             socket.broadcast = true
+            network.useNetworkOf(broadcast, socket)
             repeat(SENDS) { index ->
                 socket.send(DatagramPacket(packet, packet.size, broadcast, port))
                 if (index < SENDS - 1) delay(SEND_GAP_MILLIS)

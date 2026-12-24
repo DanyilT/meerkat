@@ -1,10 +1,6 @@
 package com.danyt.meerkat.core.net
 
-import android.os.Build
 import android.system.ErrnoException
-import android.system.Os
-import android.system.OsConstants
-import android.system.StructTimeval
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -51,42 +47,32 @@ interface Prober {
 
     /** UDP: sends one datagram, shaped for the usual service on that port, and waits for an answer or a refusal. */
     fun udp(address: Ipv4, port: Int, timeoutMillis: Int): PortResult
+
+    /** A prober for one scan, which may take a look at things once instead of for every probe. */
+    fun forScan(): Prober = this
 }
 
-/** The real [Prober], using ordinary sockets. */
-class SocketProber : Prober {
+/**
+ * The real [Prober], using ordinary sockets.
+ *
+ * @param network picks the network each probe leaves through.
+ */
+class SocketProber(private val network: NetworkChoice = NetworkChoice.SystemDefault) : Prober {
+    override fun forScan() = SocketProber(network.asOfNow())
 
     override fun ping(address: Ipv4, timeoutMillis: Int): Long? {
-        // Setting the receive timeout on a raw file descriptor needs Android 10. Older versions use the
-        // platform check instead.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return pingFallback(address, timeoutMillis)
         // Android lets apps open ICMP datagram sockets: real echo requests without raw-socket rights.
         val socket = try {
-            Os.socket(OsConstants.AF_INET, OsConstants.SOCK_DGRAM, OsConstants.IPPROTO_ICMP)
+            IcmpSocket.open(address.toInetAddress(), network)
         } catch (_: ErrnoException) {
             return pingFallback(address, timeoutMillis)
-        }
-        try {
-            val timeout = StructTimeval.fromMillis(timeoutMillis.toLong())
-            Os.setsockoptTimeval(socket, OsConstants.SOL_SOCKET, OsConstants.SO_RCVTIMEO, timeout)
-            // Connecting makes the kernel hand us only replies from this address.
-            Os.connect(socket, address.toInetAddress(), 0)
-            val request = icmpEchoRequest(sequence = 1)
-            val start = System.nanoTime()
-            Os.write(socket, request, 0, request.size)
-            val reply = ByteArray(64)
-            val read = Os.read(socket, reply, 0, reply.size)
-            return if (read >= ICMP_HEADER_SIZE && reply[0].toInt() == ICMP_ECHO_REPLY) millisSince(start) else null
-        } catch (_: ErrnoException) {
-            return null // Timed out, or the network reported the host unreachable.
         } catch (_: IOException) {
-            return null
+            return null // No route to it, or not allowed.
+        }
+        return try {
+            socket.echo(sequence = 1, timeoutMillis).millis?.toLong()
         } finally {
-            try {
-                Os.close(socket)
-            } catch (_: ErrnoException) {
-                // Nothing useful to do if closing fails.
-            }
+            socket.close()
         }
     }
 
@@ -101,9 +87,14 @@ class SocketProber : Prober {
     }
 
     override fun tcp(address: Ipv4, port: Int, timeoutMillis: Int): PortResult {
-        val start = System.nanoTime()
+        var start = System.nanoTime()
         val state = try {
-            Socket().use { it.connect(InetSocketAddress(address.toInetAddress(), port), timeoutMillis) }
+            Socket().use {
+                val target = address.toInetAddress()
+                network.useNetworkOf(target, it)
+                start = System.nanoTime()
+                it.connect(InetSocketAddress(target, port), timeoutMillis)
+            }
             PortState.Open
         } catch (_: SocketTimeoutException) {
             PortState.Filtered
@@ -115,12 +106,15 @@ class SocketProber : Prober {
     }
 
     override fun udp(address: Ipv4, port: Int, timeoutMillis: Int): PortResult {
-        val start = System.nanoTime()
+        var start = System.nanoTime()
         val state = try {
             DatagramSocket().use { socket ->
                 socket.soTimeout = timeoutMillis
+                val target = address.toInetAddress()
+                network.useNetworkOf(target, socket)
+                start = System.nanoTime()
                 // A connected socket is told when the host refuses the port.
-                socket.connect(address.toInetAddress(), port)
+                socket.connect(target, port)
                 val payload = udpPayload(port)
                 socket.send(DatagramPacket(payload, payload.size))
                 socket.receive(DatagramPacket(ByteArray(UDP_REPLY_SIZE), UDP_REPLY_SIZE))
@@ -139,7 +133,6 @@ class SocketProber : Prober {
 }
 
 private const val ICMP_ECHO_REQUEST = 8
-private const val ICMP_ECHO_REPLY = 0
 private const val ICMP_HEADER_SIZE = 8
 private const val ICMP_PAYLOAD_SIZE = 8
 private const val UDP_REPLY_SIZE = 1024

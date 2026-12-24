@@ -52,8 +52,12 @@ data class DnsAnswer(
     val overTcp: Boolean = false,
 )
 
-/** Asks a DNS server directly over UDP (and TCP for long answers), so the user sees exactly what it says. */
-class DnsLookup {
+/**
+ * Asks a DNS server directly over UDP (and TCP for long answers), so the user sees exactly what it says.
+ *
+ * @param network picks the network the question leaves through.
+ */
+class DnsLookup(private val network: NetworkChoice = NetworkChoice.SystemDefault) {
     private val random = SecureRandom()
 
     /**
@@ -68,19 +72,28 @@ class DnsLookup {
                 it[0] = (id shr 8).toByte()
                 it[1] = id.toByte()
             }
+            // Before the clock starts, as asking the system takes a moment.
+            val network = network.asOfNow()
             val started = System.nanoTime()
-            val udp = askUdp(query, id, server, timeoutMillis)
+            val udp = askUdp(query, id, server, network, timeoutMillis)
             // Bit 9 of the flags (TC): the answer was cut short, so ask again over TCP.
             val truncated = udp.size >= 4 && udp[2].toInt() and 0x02 != 0
-            val packet = if (truncated) askTcp(query, server, timeoutMillis) else udp
+            val packet = if (truncated) askTcp(query, server, network, timeoutMillis) else udp
             val millis = (System.nanoTime() - started) / NANOS_PER_MILLI
             parseDnsAnswer(packet)?.copy(millis = millis, server = server, overTcp = truncated)
                 ?: throw IOException("Unreadable answer")
         }
 
-    private fun askUdp(query: ByteArray, id: Int, server: InetAddress, timeoutMillis: Int): ByteArray {
+    private fun askUdp(
+        query: ByteArray,
+        id: Int,
+        server: InetAddress,
+        network: NetworkChoice,
+        timeoutMillis: Int,
+    ): ByteArray {
         DatagramSocket().use { socket ->
             socket.soTimeout = timeoutMillis
+            network.useNetworkOf(server, socket)
             repeat(TRIES) {
                 socket.send(DatagramPacket(query, query.size, server, PORT))
                 val buffer = ByteArray(UDP_BUFFER)
@@ -101,8 +114,9 @@ class DnsLookup {
         throw SocketTimeoutException("No answer from $server")
     }
 
-    private fun askTcp(query: ByteArray, server: InetAddress, timeoutMillis: Int): ByteArray =
+    private fun askTcp(query: ByteArray, server: InetAddress, network: NetworkChoice, timeoutMillis: Int): ByteArray =
         Socket().use { socket ->
+            network.useNetworkOf(server, socket)
             socket.connect(InetSocketAddress(server, PORT), timeoutMillis)
             socket.soTimeout = timeoutMillis
             val out = socket.getOutputStream()

@@ -1,5 +1,6 @@
 package com.danyt.meerkat.core.speed
 
+import com.danyt.meerkat.core.net.NetworkChoice
 import com.danyt.meerkat.core.net.closingOnCancel
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import java.io.IOException
@@ -159,10 +160,15 @@ class LanSpeedServer(
     }
 }
 
-/** The testing side of a LAN speed test: measures latency, download, and upload against a [LanSpeedServer]. */
+/**
+ * The testing side of a LAN speed test: measures latency, download, and upload against a [LanSpeedServer].
+ *
+ * @param network picks the network the connections leave through.
+ */
 class LanSpeedClient(
     private val port: Int = LAN_SPEED_PORT,
     private val durationMillis: Long = DURATION_MILLIS,
+    private val network: NetworkChoice = NetworkChoice.SystemDefault,
 ) {
 
     /**
@@ -251,6 +257,7 @@ class LanSpeedClient(
     private fun connect(server: InetAddress, command: String, current: AtomicReference<Socket?>): Socket {
         val socket = Socket()
         current.set(socket)
+        network.useNetworkOf(server, socket)
         socket.connect(InetSocketAddress(server, port), CONNECT_TIMEOUT_MILLIS)
         socket.soTimeout = IO_TIMEOUT_MILLIS
         socket.getOutputStream().apply {

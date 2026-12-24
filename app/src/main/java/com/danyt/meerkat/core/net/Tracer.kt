@@ -43,8 +43,11 @@ data class TraceHop(
  * Needs no root: on Android 13 and newer the routers' answers are read from an ICMP datagram socket's error
  * queue. Older versions, and devices where that fails, use the system's ping program instead, which gives the
  * routers but less precise times.
+ *
+ * @param network picks the network the probes leave through. The system's ping program cannot be told, so there the
+ *   way to a device on a Wi-Fi without internet is not found.
  */
-class Tracer {
+class Tracer(private val network: NetworkChoice = NetworkChoice.SystemDefault) {
 
     /** Traces the way to [target], one hop at a time, until it answers or [maxHops] is reached. */
     fun trace(
@@ -53,7 +56,11 @@ class Tracer {
         probes: Int = DEFAULT_PROBES,
         timeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS,
     ): Flow<TraceHop> = flow {
-        val socket = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ErrorQueueProbe.open(target) else null
+        val socket = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ErrorQueueProbe.open(target, network)
+        } else {
+            null
+        }
         try {
             for (ttl in 1..maxHops) {
                 val answers = (1..probes).map { probe ->
@@ -177,7 +184,7 @@ private class ErrorQueueProbe(private val fd: FileDescriptor, private val target
 
     companion object {
         /** Opens the socket, or returns null where ICMP sockets or router errors are not allowed. */
-        fun open(target: InetAddress): ErrorQueueProbe? {
+        fun open(target: InetAddress, network: NetworkChoice): ErrorQueueProbe? {
             val v6 = target is Inet6Address
             val fd = try {
                 if (v6) {
@@ -194,6 +201,7 @@ private class ErrorQueueProbe(private val fd: FileDescriptor, private val target
                 } else {
                     Os.setsockoptInt(fd, OsConstants.IPPROTO_IP, IP_RECVERR, 1)
                 }
+                network.useNetworkOf(target, fd)
                 Os.connect(fd, target, 0)
                 ErrorQueueProbe(fd, target)
             } catch (_: ErrnoException) {

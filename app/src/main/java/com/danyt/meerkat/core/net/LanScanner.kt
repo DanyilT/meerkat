@@ -99,6 +99,8 @@ class LanScanner(
      * stops the scan. Probes already on the wire finish on their own within [ScanConfig.timeoutMillis].
      */
     fun scan(target: IpRange, config: ScanConfig): Flow<ScanEvent> = channelFlow {
+        val prober = prober.forScan()
+        val resolver = resolver.forScan()
         val total = target.size.toInt()
         val probeThreads = dispatcher.limitedParallelism(config.concurrency)
         // All probes for one host run together, so limit hosts to keep the probe count near the setting.
@@ -109,7 +111,7 @@ class LanScanner(
         send(ScanEvent.Progress(0, total))
         target.addresses().forEach { address ->
             launch(probeThreads) {
-                val device = hostSlots.withPermit { probeHost(address, config) }
+                val device = hostSlots.withPermit { probeHost(prober, address, config) }
                 if (device != null) send(ScanEvent.Found(device))
                 send(ScanEvent.Progress(scanned.incrementAndGet(), total))
                 if (device != null && config.resolveNames) {
@@ -122,7 +124,7 @@ class LanScanner(
         }
     }
 
-    private suspend fun probeHost(address: Ipv4, config: ScanConfig): Device? = coroutineScope {
+    private suspend fun probeHost(prober: Prober, address: Ipv4, config: ScanConfig): Device? = coroutineScope {
         val timeout = config.timeoutMillis
         val ping = async { if (config.ping) prober.ping(address, timeout) else null }
         val probes = config.tcpPorts.map { async { prober.tcp(address, it, timeout) } } +
@@ -153,6 +155,7 @@ class PortScanner(private val prober: Prober, private val dispatcher: CoroutineD
         timeoutMillis: Int = 500,
         concurrency: Int = 64,
     ): Flow<PortResult> = channelFlow {
+        val prober = prober.forScan()
         val probeThreads = dispatcher.limitedParallelism(concurrency)
         val slots = Semaphore(concurrency)
         ports.forEach { port ->

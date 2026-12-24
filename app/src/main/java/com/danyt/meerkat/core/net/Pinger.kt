@@ -114,14 +114,16 @@ class NoRouteException(cause: Throwable) : IOException("No route to host", cause
 /**
  * Pings a host repeatedly. ICMP pings use the ICMP datagram sockets Android gives every app (no root needed),
  * for IPv4 and IPv6. TCP pings time a connection to a port instead.
+ *
+ * @param network picks the network the pings leave through.
  */
-class Pinger {
+class Pinger(private val network: NetworkChoice = NetworkChoice.SystemDefault) {
 
     /**
      * Looks up [host] (a name or an address) with the system resolver, IPv4 addresses first. Throws
      * [java.net.UnknownHostException] when the name does not exist.
      */
-    suspend fun resolve(host: String): List<InetAddress> = resolveHost(host)
+    suspend fun resolve(host: String): List<InetAddress> = resolveHost(host, network)
 
     /**
      * Pings [address] every [intervalMillis], [count] times, or until collection stops when [count] is null.
@@ -135,7 +137,7 @@ class Pinger {
         intervalMillis: Long = DEFAULT_INTERVAL_MILLIS,
         timeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS,
     ): Flow<PingReply> = flow {
-        val icmp = if (mode == PingMode.Icmp) IcmpSocket.open(address) else null
+        val icmp = if (mode == PingMode.Icmp) IcmpSocket.open(address, network) else null
         try {
             var sequence = 1
             while (count == null || sequence <= count) {
@@ -157,9 +159,12 @@ class Pinger {
     }.flowOn(Dispatchers.IO)
 
     private fun tcpPing(address: InetAddress, port: Int, sequence: Int, timeoutMillis: Int): PingReply {
+        val socket = Socket()
+        // Takes a moment that is not part of the way there.
+        network.useNetworkOf(address, socket)
         val started = System.nanoTime()
         return try {
-            Socket().use { it.connect(InetSocketAddress(address, port), timeoutMillis) }
+            socket.connect(InetSocketAddress(address, port), timeoutMillis)
             PingReply(sequence, millisSince(started))
         } catch (_: SocketTimeoutException) {
             PingReply(sequence, null, failure = PingFailure.Timeout)
@@ -170,6 +175,8 @@ class Pinger {
             } else {
                 PingReply(sequence, null, failure = PingFailure.Unreachable)
             }
+        } finally {
+            socket.closeQuietly()
         }
     }
 
@@ -220,10 +227,11 @@ internal class IcmpSocket private constructor(private val fd: FileDescriptor, pr
 
     companion object {
         /**
-         * Opens a socket to [address]. Throws [ErrnoException] on the rare device that forbids ICMP sockets, and
-         * [NoRouteException] when this network has no route to the address.
+         * Opens a socket to [address], through the network that [network] picks. Throws [ErrnoException] on the rare
+         * device that forbids ICMP sockets, [NoRouteException] when the network has no route to the address, and
+         * another [IOException] when this address may not be pinged.
          */
-        fun open(address: InetAddress): IcmpSocket {
+        fun open(address: InetAddress, network: NetworkChoice): IcmpSocket {
             val v6 = address is Inet6Address
             val fd = if (v6) {
                 Os.socket(OsConstants.AF_INET6, OsConstants.SOCK_DGRAM, OsConstants.IPPROTO_ICMPV6)
@@ -231,12 +239,13 @@ internal class IcmpSocket private constructor(private val fd: FileDescriptor, pr
                 Os.socket(OsConstants.AF_INET, OsConstants.SOCK_DGRAM, OsConstants.IPPROTO_ICMP)
             }
             try {
+                network.useNetworkOf(address, fd)
                 // Connecting makes the kernel hand us only replies from this address.
                 Os.connect(fd, address, 0)
             } catch (error: ErrnoException) {
                 closeQuietly(fd)
                 val noRoute = error.errno == OsConstants.ENETUNREACH || error.errno == OsConstants.EHOSTUNREACH
-                throw if (noRoute) NoRouteException(error) else error
+                throw if (noRoute) NoRouteException(error) else IOException("Not allowed", error)
             } catch (error: IOException) {
                 closeQuietly(fd)
                 throw error

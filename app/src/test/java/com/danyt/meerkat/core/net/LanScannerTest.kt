@@ -1,6 +1,10 @@
 package com.danyt.meerkat.core.net
 
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
+import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -120,6 +124,73 @@ class LanScannerTest {
             listOf(PortState.Filtered, PortState.Open, PortState.Closed, PortState.Filtered),
             results.map { it.state },
         )
+    }
+
+    @Test
+    fun `a scan looks at the networks once, and sends every probe the same way`() {
+        val real = FakeProber(pingable = mapOf(ip("10.0.0.1") to 1L))
+        val resolved = ConcurrentLinkedQueue<Ipv4>()
+        val scans = ConcurrentLinkedQueue<String>()
+        val prober = object : Prober by FakeProber() {
+            override fun forScan() = real.also { scans += "prober" }
+        }
+        val resolver = object : NameResolver by noNames {
+            override fun forScan(): NameResolver {
+                scans += "resolver"
+                return NameResolver { address, _, _ -> HostIdentity().also { resolved += address } }
+            }
+        }
+
+        scan(prober, ScanConfig(resolveNames = true), resolver)
+        assertEquals(listOf("prober", "resolver"), scans.toList())
+        assertEquals(6 * (1 + QuickTcpPorts.size), real.calls.size)
+        assertEquals(listOf(ip("10.0.0.1")), resolved.toList())
+
+        runBlocking { PortScanner(prober).scan(ip("10.0.0.9"), listOf(1, 2, 3)).toList() }
+        assertEquals(3, scans.size)
+        assertEquals(3, real.calls.count { it.startsWith("tcp 10.0.0.9:") })
+    }
+
+    @Test
+    fun `every probe and question goes past the choice of network`() {
+        val asked = ConcurrentLinkedQueue<String>()
+        val network = object : NetworkChoice {
+            override fun useNetworkOf(address: InetAddress, socket: Socket) {
+                asked += "tcp ${address.hostAddress}"
+            }
+
+            override fun useNetworkOf(address: InetAddress, socket: DatagramSocket) {
+                asked += "udp ${address.hostAddress}"
+            }
+
+            override fun dnsServerFor(address: InetAddress): InetAddress = InetAddress.getByName("127.0.0.7")
+        }
+        val prober = SocketProber(network)
+        prober.tcp(ip("127.0.0.1"), port = 9, timeoutMillis = 100)
+        prober.udp(ip("127.0.0.1"), port = 9, timeoutMillis = 100)
+        assertEquals(listOf("tcp 127.0.0.1", "udp 127.0.0.1"), asked.toList())
+        asked.clear()
+        // The DNS server is the one of the network the host is on, or the one the user chose.
+        val names = NetworkNameResolver(network)
+        names.resolve(ip("127.0.0.1"), timeoutMillis = 50, dnsServer = null)
+        names.resolve(ip("127.0.0.1"), timeoutMillis = 50, dnsServer = ip("127.0.0.8"))
+        assertEquals(1, asked.count { it == "udp 127.0.0.7" })
+        assertEquals(1, asked.count { it == "udp 127.0.0.8" })
+        assertEquals(4, asked.count { it == "udp 127.0.0.1" })
+    }
+
+    @Test
+    fun `a name the system does not know is asked for on the networks around`() = runBlocking {
+        // Too long for DNS, so nothing is sent.
+        val unknown = "x".repeat(300)
+        val router = InetAddress.getByName("192.168.88.1")
+        val knowing = object : NetworkChoice {
+            override fun lookUpAround(name: String) = if (name == unknown) listOf(router) else emptyList()
+        }
+        assertEquals(listOf(router), resolveHost(" $unknown ", knowing))
+        assertTrue(runCatching { resolveHost(unknown) }.exceptionOrNull() is UnknownHostException)
+        assertTrue(runCatching { resolveHost("y".repeat(300), knowing) }.exceptionOrNull() is UnknownHostException)
+        assertEquals(listOf(router), resolveHost("192.168.88.1", knowing))
     }
 
     @Test

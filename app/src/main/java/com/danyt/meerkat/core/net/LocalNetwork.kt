@@ -1,20 +1,22 @@
 package com.danyt.meerkat.core.net
 
-import androidx.core.content.ContextCompat
-import android.content.IntentFilter
-import android.net.wifi.WifiManager
 import android.content.Context
+import android.content.IntentFilter
 import android.net.ConnectivityManager
-import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import androidx.core.content.ContextCompat
+import java.io.FileDescriptor
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.Socket
 import java.net.SocketException
+import java.net.UnknownHostException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -157,28 +159,51 @@ class LocalNetwork(context: Context) : NetworkChoice {
 
     /** The networks around this device, in detail. Call it off the main thread, like [snapshot]. */
     fun near(): NearNetworks {
-        val manager = connectivity ?: return NearNetworks()
-        val found = mutableListOf<Pair<InetAddress, Int>>()
-        var mobileData = false
+        val networks = networks()
+        val prefixes = networks.filter { it.kind == NetworkKind.Near }.flatMap { it.prefixes } + sharedPrefixes()
+        val usable = prefixes.filterNot { it.address.isLoopbackAddress }.distinct()
+        return NearNetworks(usable.map { it.address }, usable, networks.any { it.kind == NetworkKind.Mobile })
+    }
+
+    /** Every network the device is on right now. */
+    private fun networks(): List<NetworkFacts<Network>> {
+        val manager = connectivity ?: return emptyList()
+        val inUse = manager.activeNetwork
         @Suppress("DEPRECATION") // The replacement needs a callback; this is a one-off read.
-        for (network in manager.allNetworks) {
-            val capabilities = manager.getNetworkCapabilities(network) ?: continue
-            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) mobileData = true
-            if (!capabilities.isNear()) continue
-            manager.getLinkProperties(network)?.linkAddresses?.mapTo(found) { it.address to it.prefixLength }
+        return manager.allNetworks.mapNotNull { network ->
+            val capabilities = manager.getNetworkCapabilities(network) ?: return@mapNotNull null
+            val link = manager.getLinkProperties(network)
+            NetworkFacts(
+                network = network,
+                kind = capabilities.kind(),
+                inUse = network == inUse,
+                prefixes = link?.linkAddresses.orEmpty().map { AddressPrefix(it.address, it.prefixLength) },
+                dnsServers = link?.dnsServers.orEmpty(),
+                domains = link?.domains.orEmpty().lowercase().split(',', ' ').filter { it.isNotEmpty() },
+            )
         }
-        try {
-            val shared = sharedInterfaces()
-            val nics = shared?.mapNotNull(NetworkInterface::getByName)
-                ?: listOfNotNull(guessHotspot(currentSubnet(shared = null)))
-            for (nic in nics.filter { it.isUp }) {
-                nic.interfaceAddresses.mapTo(found) { it.address to it.networkPrefixLength.toInt() }
-            }
-        } catch (_: SocketException) {
-            // The hotspot went off this moment. The other networks still count.
+    }
+
+    private fun NetworkCapabilities.kind() = when {
+        // First, as a VPN also names what it runs over.
+        hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> NetworkKind.Vpn
+        hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkKind.Near
+        hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkKind.Near
+        hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkKind.Mobile
+        else -> NetworkKind.Other
+    }
+
+    /** The networks this device shares: its hotspot, or USB and Bluetooth tethering. */
+    private fun sharedPrefixes(): List<AddressPrefix> = try {
+        val shared = sharedInterfaces()
+        val nics = shared?.mapNotNull(NetworkInterface::getByName)
+            ?: listOfNotNull(guessHotspot(currentSubnet(shared = null)))
+        nics.filter { it.isUp }.flatMap { nic ->
+            nic.interfaceAddresses.map { AddressPrefix(it.address, it.networkPrefixLength.toInt()) }
         }
-        val usable = found.filterNot { (address, _) -> address.isLoopbackAddress }.distinct()
-        return NearNetworks(usable.map { it.first }, usable.map { AddressPrefix(it.first, it.second) }, mobileData)
+    } catch (_: SocketException) {
+        // It went off this moment.
+        emptyList()
     }
 
     /**
@@ -196,52 +221,68 @@ class LocalNetwork(context: Context) : NetworkChoice {
     suspend fun lookUp(host: String, localAccess: Boolean): List<InetAddress>? = withContext(Dispatchers.IO) {
         // Names ending in ".local" are asked for on the local network itself, so already that needs the permission.
         if (!localAccess && host.trim().trimEnd('.').endsWith(".local", ignoreCase = true)) return@withContext null
-        val addresses = resolveHost(host)
+        val addresses = resolveHost(host, this@LocalNetwork)
         addresses.takeIf { localAccess || addresses.none(::isLocal) }
     }
 
-    /**
-     * Sends what [socket] is used for through the Wi-Fi or Ethernet network that [address] is on.
-     *
-     * Android does that by itself, except when that network has no internet, as with a new router or a device's own
-     * access point: then mobile data stays in charge, and a connection to 192.168.88.1 would leave through it and get
-     * no answer. Call it before connecting.
-     */
-    override fun useNetworkOf(address: InetAddress, socket: Socket) {
-        otherNetworkOf(address)?.let { network -> ignoringRefusal { network.bindSocket(socket) } }
+    // One connection at a time asks anew: the networks change while the app runs.
+    override fun useNetworkOf(address: InetAddress, socket: Socket) = asOfNow().useNetworkOf(address, socket)
+
+    override fun useNetworkOf(address: InetAddress, socket: DatagramSocket) = asOfNow().useNetworkOf(address, socket)
+
+    override fun useNetworkOf(address: InetAddress, socket: FileDescriptor) = asOfNow().useNetworkOf(address, socket)
+
+    override fun dnsServerFor(address: InetAddress) = asOfNow().dnsServerFor(address)
+
+    override fun lookUpAround(name: String) = asOfNow().lookUpAround(name)
+
+    override fun asOfNow(): NetworkChoice {
+        val networks = networks()
+        // The usual case: the network around is the one in use, and Android needs no help.
+        if (networks.none { it.kind == NetworkKind.Near && !it.inUse }) return NetworkChoice.SystemDefault
+        return KnownNetworks(networks, sharedPrefixes())
     }
 
-    /** The same for UDP. */
-    override fun useNetworkOf(address: InetAddress, socket: DatagramSocket) {
-        otherNetworkOf(address)?.let { network -> ignoringRefusal { network.bindSocket(socket) } }
-    }
+    /** The networks at one moment, and the way to use another one than Android would. */
+    private class KnownNetworks(
+        private val networks: List<NetworkFacts<Network>>,
+        private val shared: List<AddressPrefix>,
+    ) : NetworkChoice {
+        override fun useNetworkOf(address: InetAddress, socket: Socket) = through(address) { it.bindSocket(socket) }
 
-    /** The network [address] is directly on, unless Android uses that one anyway. */
-    private fun otherNetworkOf(address: InetAddress): Network? {
-        val manager = connectivity ?: return null
-        fun Network.holdsAddress() = manager.getLinkProperties(this)?.linkAddresses.orEmpty()
-            .any { address in AddressPrefix(it.address, it.prefixLength) }
-        val active = manager.activeNetwork
-        if (active?.holdsAddress() == true) return null
-        @Suppress("DEPRECATION") // The replacement needs a callback; this is a one-off read.
-        return manager.allNetworks.firstOrNull { network ->
-            network != active && manager.getNetworkCapabilities(network)?.isNear() == true && network.holdsAddress()
+        override fun useNetworkOf(address: InetAddress, socket: DatagramSocket) =
+            through(address) { it.bindSocket(socket) }
+
+        override fun useNetworkOf(address: InetAddress, socket: FileDescriptor) =
+            through(address) { it.bindSocket(socket) }
+
+        override fun dnsServerFor(address: InetAddress) = pickDnsServer(address, networks, shared)
+
+        override fun lookUpAround(name: String): List<InetAddress> {
+            // What a VPN's DNS server does not know is not asked for outside of it.
+            if (networks.any { it.inUse && it.kind == NetworkKind.Vpn }) return emptyList()
+            for (around in networks.filter { it.kind == NetworkKind.Near && !it.inUse }) {
+                if (!isLocalName(name, around.domains)) continue
+                try {
+                    return around.network.getAllByName(name).toList()
+                } catch (_: UnknownHostException) {
+                    // Perhaps the next one knows it.
+                }
+            }
+            return emptyList()
+        }
+
+        private inline fun through(address: InetAddress, bind: (Network) -> Unit) {
+            val network = pickNetwork(address, networks, shared)?.network ?: return
+            try {
+                bind(network)
+            } catch (_: IOException) {
+                // The network is gone, or a VPN forbids going around it. The connection is tried the normal way.
+            } catch (_: UncheckedIOException) {
+                // The socket was closed at this moment, by a cancel. Using it fails next, in the usual way.
+            }
         }
     }
-
-    /** A VPN can forbid going around it. The connection is then tried the normal way. */
-    private inline fun ignoringRefusal(bind: () -> Unit) {
-        try {
-            bind()
-        } catch (_: IOException) {
-            // Not possible.
-        } catch (_: SecurityException) {
-            // Not allowed.
-        }
-    }
-
-    private fun NetworkCapabilities.isNear() = !hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
-        (hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
 
     /** Whether the network in use is mobile data, where a speed test costs the user's data allowance. */
     fun isOnMobileData(): Boolean {

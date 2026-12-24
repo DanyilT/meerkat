@@ -30,20 +30,54 @@ import kotlinx.coroutines.ensureActive
 private val lookups = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /**
- * Looks up [host] (a name or an address) with the system resolver, IPv4 addresses first. Throws
- * [UnknownHostException] when the name does not exist. Cancelling returns at once; the lookup ends unseen.
+ * Looks up [host] (a name or an address) with the system resolver, IPv4 addresses first. A name it does not know may
+ * be one of a device around, which [network] can find out. Throws [UnknownHostException] when the name does not exist.
+ * Cancelling returns at once; the lookup ends unseen.
  */
-suspend fun resolveHost(host: String): List<InetAddress> = lookups.async {
-    InetAddress.getAllByName(host.trim()).sortedBy { if (it is Inet4Address) 0 else 1 }
+suspend fun resolveHost(
+    host: String,
+    network: NetworkChoice = NetworkChoice.SystemDefault,
+): List<InetAddress> = lookups.async {
+    val name = host.trim()
+    val found = try {
+        InetAddress.getAllByName(name).toList()
+    } catch (error: UnknownHostException) {
+        network.lookUpAround(name).ifEmpty { throw error }
+    }
+    found.sortedBy { if (it is Inet4Address) 0 else 1 }
 }.await()
 
-/** Decides which network a new connection leaves through. [LocalNetwork] knows better than the system at times. */
+/**
+ * Decides which network a new connection leaves through. [LocalNetwork] knows better than the system at times; see
+ * [pickNetwork].
+ */
 interface NetworkChoice {
-    /** Called before [socket] connects to [address]. */
+    /** Called before [socket] connects or sends to [address]. */
     fun useNetworkOf(address: InetAddress, socket: Socket) = Unit
 
-    /** The same for UDP. */
+    /** The same for UDP. Waits while another thread is receiving with [socket]. */
     fun useNetworkOf(address: InetAddress, socket: DatagramSocket) = Unit
+
+    /** The same for a socket Java has no class for, such as one for pings. */
+    fun useNetworkOf(address: InetAddress, socket: FileDescriptor) = Unit
+
+    /**
+     * The DNS server to ask about [address], when the device is on a network with it but the system would ask on
+     * another one. Null when the system asks the right one.
+     */
+    fun dnsServerFor(address: InetAddress): InetAddress? = null
+
+    /**
+     * The addresses of [name] on the networks around that the system did not ask, or none. Only for names that are
+     * local by their form; see [isLocalName]. Blocking.
+     */
+    fun lookUpAround(name: String): List<InetAddress> = emptyList()
+
+    /**
+     * This choice with the networks as they are now. Asking the system takes a moment, so a scan with its thousands
+     * of connections takes this once at its start.
+     */
+    fun asOfNow(): NetworkChoice = this
 
     /** Leaves the choice to the system. */
     object SystemDefault : NetworkChoice

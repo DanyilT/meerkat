@@ -14,7 +14,6 @@ import java.net.InetSocketAddress
 import java.net.PortUnreachableException
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.SocketAddress
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -326,6 +325,7 @@ class NetcatSession(
     private suspend fun listenUdp(port: Int, admit: (InetAddress, InetAddress?) -> Boolean) =
         withUdp(DatagramSocket(null)) { socket ->
             val turnedAway = TurnedAway()
+            val networks = RecentNetworks(network)
             socket.bind(InetSocketAddress(port))
             log.note(NetcatEvent.Listening)
             _status.value = NetcatStatus(NetcatStatus.Phase.Waiting)
@@ -333,7 +333,7 @@ class NetcatSession(
                 val from = packet.address
                 if (admit(from, null)) {
                     val peer = label(from, packet.port)
-                    meet(peer, packet.socketAddress, socket)
+                    meet(peer, from, packet.port, socket, networks)
                     log.received(packet.data, packet.length, peer, stream = false)
                 } else if (turnedAway.isNew(NetcatEvent.NotLocal, from)) {
                     log.note(NetcatEvent.NotLocal, from.label())
@@ -374,18 +374,27 @@ class NetcatSession(
         }
     }
 
-    /** Adds [peer] to those who can be answered. The first one is, until the user picks another. */
-    private fun meet(peer: String, address: SocketAddress, socket: DatagramSocket) = synchronized(callers) {
-        if (peer in callers) return@synchronized
-        // Someone sending from ever new ports must not push out the one being answered.
-        if (callers.size >= MAX_CALLERS) callers.keys.firstOrNull { it != link?.peer }?.let(callers::remove)
-        val caller = Link(
-            peer = peer,
-            send = { bytes -> sendPacket(socket, DatagramPacket(bytes, bytes.size, address), peer) },
-        )
-        callers[peer] = caller
-        val answered = link ?: caller.also { link = it }
-        _status.value = NetcatStatus(NetcatStatus.Phase.Open, answered.peer, callers.keys.toList())
+    /**
+     * Adds [peer] to those who can be answered. The first one is, until the user picks another.
+     *
+     * Only the thread that receives may call this. While it waits for a packet the socket is locked, so nobody else
+     * could send answers through another network than the one in use. There is one socket for everybody, so with
+     * devices on two such networks at once, all answers go through that of the last newcomer.
+     */
+    private fun meet(peer: String, from: InetAddress, port: Int, socket: DatagramSocket, networks: RecentNetworks) {
+        if (synchronized(callers) { peer in callers }) return
+        networks.get().useNetworkOf(from, socket)
+        synchronized(callers) {
+            // Someone sending from ever new ports must not push out the one being answered.
+            if (callers.size >= MAX_CALLERS) callers.keys.firstOrNull { it != link?.peer }?.let(callers::remove)
+            val caller = Link(
+                peer = peer,
+                send = { bytes -> sendPacket(socket, DatagramPacket(bytes, bytes.size, from, port), peer) },
+            )
+            callers[peer] = caller
+            val answered = link ?: caller.also { link = it }
+            _status.value = NetcatStatus(NetcatStatus.Phase.Open, answered.peer, callers.keys.toList())
+        }
     }
 
     private fun sendPacket(socket: DatagramSocket, packet: DatagramPacket, peer: String) {
@@ -395,6 +404,21 @@ class NetcatSession(
             // News about the packet before this one, which the system reports on the next call. Try again.
             log.note(NetcatEvent.NobodyThere, peer)
             socket.sendWhole(packet)
+        }
+    }
+
+    /** The networks as they were a few seconds ago at most: there can be a new sender with every packet. */
+    private class RecentNetworks(private val network: NetworkChoice) {
+        private var known = network.asOfNow()
+        private var readAt = System.nanoTime()
+
+        fun get(): NetworkChoice {
+            val now = System.nanoTime()
+            if (now - readAt > NETWORKS_VALID_NANOS) {
+                known = network.asOfNow()
+                readAt = now
+            }
+            return known
         }
     }
 
@@ -413,6 +437,7 @@ class NetcatSession(
         private const val MAX_PACKET_BYTES = 65_535
         private const val MAX_TURNED_AWAY = 50
         private const val MAX_CALLERS = 20
+        private const val NETWORKS_VALID_NANOS = 5_000_000_000L
 
         private fun Socket.peer() = label(inetAddress, port)
 
