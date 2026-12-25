@@ -214,7 +214,7 @@ fun DeviceInfoScreen(
     }
 
     val intro = rememberIntro(intros, IntroKeys.DEVICE)
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     val resources = LocalResources.current
     // Every detail, worked out only while the report sheet is open.
     // Built from the values read when the screen opened, not the live ones, so the same device gives the same
@@ -349,7 +349,7 @@ fun DeviceInfoScreen(
     }
 
     ToolReport(
-        // After Android closes the app in the background the sheet's state comes back, but not the result.
+        // It opens once everything has been read.
         visible = showReport && info?.complete == true,
         viewModel = viewModel,
         report = { deviceReport(resources, reportTitle, info?.readAt ?: 0, reportRows) },

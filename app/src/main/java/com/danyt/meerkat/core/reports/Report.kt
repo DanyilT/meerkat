@@ -72,7 +72,10 @@ const val MAX_REPORT_BYTES = 2 * 1024 * 1024
 private const val MAX_ROWS = 20_000
 private const val MAX_COLUMNS = 32
 private const val MAX_DETAILS = 64
-private const val MAX_TEXT = 2_000
+
+/** The longest text a report file takes, as for the notes. */
+const val MAX_REPORT_TEXT = 2_000
+private const val MAX_TEXT = MAX_REPORT_TEXT
 
 /** How much of [MAX_REPORT_BYTES] the rows may take. The rest is for the title, the details, and the notes. */
 private const val MAX_ROWS_BYTES = MAX_REPORT_BYTES - 256 * 1024

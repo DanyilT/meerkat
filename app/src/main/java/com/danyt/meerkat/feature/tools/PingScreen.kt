@@ -13,7 +13,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -215,7 +215,7 @@ fun PingScreen(
         }
     }
     val intro = rememberIntro(intros, IntroKeys.PING)
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     AppScaffold(
         title = stringResource(R.string.tool_ping_title),
         onTitleClick = onBack,
@@ -338,8 +338,7 @@ fun PingScreen(
     }
 
     ToolReport(
-        // After Android closes the app in the background the sheet's state comes back, but not the result.
-        visible = showReport && state.hasReport(),
+        visible = showReport,
         viewModel = viewModel,
         report = { pingReport(resources, state) },
         onDismiss = { showReport = false },

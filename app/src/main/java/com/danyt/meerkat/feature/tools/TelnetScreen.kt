@@ -80,7 +80,7 @@ fun TelnetScreen(viewModel: TelnetViewModel, intros: Intros, onBack: () -> Unit,
     }
     val connect = { viewModel.connect(hasLocalNetworkAccess(context)) }
     val intro = rememberIntro(intros, IntroKeys.TELNET)
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     val terminal = state.terminal
     val view = state.view
     if (terminal != null && view != null) {
@@ -90,8 +90,7 @@ fun TelnetScreen(viewModel: TelnetViewModel, intros: Intros, onBack: () -> Unit,
     }
 
     ToolReport(
-        // After Android closes the app in the background the sheet's state comes back, but not the text.
-        visible = showReport && state.hasReport(),
+        visible = showReport,
         viewModel = viewModel,
         report = { telnetReport(resources, state) },
         onDismiss = { showReport = false },

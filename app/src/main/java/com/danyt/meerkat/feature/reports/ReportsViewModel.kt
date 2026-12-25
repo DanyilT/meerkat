@@ -118,13 +118,15 @@ class ReportViewModel(private val store: ReportStore, private val id: String) : 
         viewModelScope.launch { store.markExported(hash) }
     }
 
-    /** Stores the user's own title and notes for this report. An empty [name] goes back to the scanned target. */
+    /**
+     * Stores the user's own title and notes for this report. An empty [name] goes back to the scanned target. How long
+     * they may be is up to the form, where the user sees it.
+     */
     fun rename(name: String, description: String) {
         val report = uiState.value.report ?: return
         viewModelScope.launch {
             try {
-                val notes = description.trim().take(MAX_NOTES)
-                store.update(report.copy(name = name.trim().take(MAX_NAME), description = notes))
+                store.update(report.copy(name = name.trim(), description = description.trim()))
             } catch (_: IOException) {
                 // The report on screen stays as it was, which shows that the change was not kept.
             }
@@ -138,10 +140,5 @@ class ReportViewModel(private val store: ReportStore, private val id: String) : 
             deleted.value = true
             onDeleted()
         }
-    }
-
-    private companion object {
-        const val MAX_NAME = 80
-        const val MAX_NOTES = 1000
     }
 }

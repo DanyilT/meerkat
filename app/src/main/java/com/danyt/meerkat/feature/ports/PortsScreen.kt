@@ -91,7 +91,7 @@ fun PortsScreen(
     val focusManager = LocalFocusManager.current
     var accessDenied by rememberSaveable { mutableStateOf(false) }
     var confirmScope by rememberSaveable { mutableStateOf(false) }
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     var showPortsHelp by rememberSaveable { mutableStateOf(false) }
     val intro = rememberIntro(intros, IntroKeys.PORTS)
     val resources = LocalResources.current

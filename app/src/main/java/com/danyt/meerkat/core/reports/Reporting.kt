@@ -40,7 +40,7 @@ abstract class ReportingViewModel(private val reportStore: ReportStore) : ViewMo
     }
 }
 
-/** The report sheet of a tool: save in the app, or export as text, CSV, or JSON. */
+/** The report sheet of a tool: save in the app, or export as text, CSV, or JSON. See [ToolReportSheet]. */
 @Composable
 fun ToolReport(
     visible: Boolean,

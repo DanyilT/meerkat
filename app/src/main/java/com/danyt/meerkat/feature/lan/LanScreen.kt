@@ -1,31 +1,21 @@
 package com.danyt.meerkat.feature.lan
 
-import kotlinx.coroutines.delay
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.compose.runtime.LaunchedEffect
-import com.danyt.meerkat.core.design.FieldButton
-import com.danyt.meerkat.core.net.ScanConfig
-import com.danyt.meerkat.core.help.rememberIntro
-import com.danyt.meerkat.core.help.Intros
-import com.danyt.meerkat.core.help.IntroKeys
-import com.danyt.meerkat.core.help.IntroDialog
-import com.danyt.meerkat.core.design.HelpButton
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -36,16 +26,21 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.EmptyState
+import com.danyt.meerkat.core.design.FieldButton
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.Hairline
+import com.danyt.meerkat.core.design.HelpButton
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
@@ -53,6 +48,10 @@ import com.danyt.meerkat.core.design.ProgressBar
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.help.IntroDialog
+import com.danyt.meerkat.core.help.IntroKeys
+import com.danyt.meerkat.core.help.Intros
+import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.net.Device
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.LanScanState
@@ -60,13 +59,15 @@ import com.danyt.meerkat.core.net.MAX_TARGET_SIZE
 import com.danyt.meerkat.core.net.PortResult
 import com.danyt.meerkat.core.net.PortState
 import com.danyt.meerkat.core.net.Protocol
+import com.danyt.meerkat.core.net.ScanConfig
 import com.danyt.meerkat.core.net.ScanStatus
 import com.danyt.meerkat.core.net.TargetError
 import com.danyt.meerkat.core.net.formatAddressInput
 import com.danyt.meerkat.core.permission.openAppSettings
+import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 import com.danyt.meerkat.core.privacy.MacPrivacyDialog
 import com.danyt.meerkat.core.reports.ToolReportSheet
-import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
+import kotlinx.coroutines.delay
 
 /** The LAN scanner: choose a target and a profile, run the scan, and watch devices appear. */
 @Composable
@@ -84,7 +85,7 @@ fun LanScreen(
     var showOptions by rememberSaveable { mutableStateOf(false) }
     var accessDenied by rememberSaveable { mutableStateOf(false) }
     var confirmScope by rememberSaveable { mutableStateOf(false) }
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     var showModeHelp by rememberSaveable { mutableStateOf(false) }
     val intro = rememberIntro(intros, IntroKeys.LAN)
     val resources = LocalResources.current

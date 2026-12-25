@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -77,7 +78,7 @@ fun NearbyScreen(
     val fold = { key: String -> Fold(key in folded) { viewModel.setFolded(key, it) } }
     // The explanation to show after a permission was refused, as a string resource.
     var denied by rememberSaveable { mutableStateOf<Int?>(null) }
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var filteringBluetooth by rememberSaveable { mutableStateOf(false) }
     // The item whose details are open: an access point's or device's address, or a cell's position in the list.

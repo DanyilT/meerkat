@@ -40,6 +40,7 @@ import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.design.dataTableItems
 import com.danyt.meerkat.core.design.rememberColumnWidths
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.reports.MAX_REPORT_TEXT
 import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportKind
 import com.danyt.meerkat.core.reports.ReportSheet
@@ -56,13 +57,25 @@ fun ReportScreen(viewModel: ReportViewModel, onBack: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     val report = state.report
+    // The title of an imported report can be longer already.
+    val nameLimit = maxOf(MAX_NAME, report?.name.orEmpty().length)
 
     // Back while editing leaves edit mode and drops the changes.
     BackHandler(enabled = editing) { editing = false }
 
     ReportContent(
         state = state,
-        edit = if (editing) ReportEdit(name, notes, onName = { name = it }, onNotes = { notes = it }) else null,
+        edit = if (editing) {
+            ReportEdit(
+                name = name,
+                notes = notes,
+                nameLimit = nameLimit,
+                onName = { name = it },
+                onNotes = { notes = it },
+            )
+        } else {
+            null
+        },
         actions = ReportActions(
             onBack = onBack,
             onEdit = {
@@ -103,13 +116,18 @@ fun ReportScreen(viewModel: ReportViewModel, onBack: () -> Unit) {
     }
 }
 
-/** The title and notes while they are being edited. */
+private const val MAX_NAME = 80
+
+/** The title and notes while they are being edited. The title may have up to [nameLimit] characters. */
 private class ReportEdit(
     val name: String,
     val notes: String,
+    val nameLimit: Int,
     val onName: (String) -> Unit,
     val onNotes: (String) -> Unit,
-)
+) {
+    val fits: Boolean get() = name.trim().length <= nameLimit && notes.trim().length <= MAX_REPORT_TEXT
+}
 
 private class ReportActions(
     val onBack: () -> Unit = {},
@@ -135,7 +153,9 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
     AppScaffold(
         title = title,
         onTitleClick = actions.onBack,
-        actions = { ReportBarButtons(editing = edit != null, enabled = report != null, actions) },
+        actions = {
+            ReportBarButtons(editing = edit != null, enabled = report != null, canSave = edit?.fits == true, actions)
+        },
     ) {
         if (report == null) {
             if (state.loaded) {
@@ -167,6 +187,7 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
                             onValueChange = edit.onName,
                             label = stringResource(R.string.report_edit_title),
                             placeholder = report.title,
+                            error = tooLong(edit.name, edit.nameLimit),
                             clearable = true,
                         )
                         TextField(
@@ -174,6 +195,7 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
                             onValueChange = edit.onNotes,
                             label = stringResource(R.string.report_edit_notes),
                             placeholder = stringResource(R.string.report_edit_notes_placeholder),
+                            error = tooLong(edit.notes, MAX_REPORT_TEXT),
                             singleLine = false,
                         )
                     }
@@ -225,7 +247,7 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
 
 /** The top-right buttons. The normal set and the edit-mode set cross-fade when edit mode starts or ends. */
 @Composable
-private fun ReportBarButtons(editing: Boolean, enabled: Boolean, actions: ReportActions) {
+private fun ReportBarButtons(editing: Boolean, enabled: Boolean, canSave: Boolean, actions: ReportActions) {
     val animate = AppTheme.animationsEnabled
     AnimatedContent(
         targetState = editing,
@@ -242,7 +264,12 @@ private fun ReportBarButtons(editing: Boolean, enabled: Boolean, actions: Report
         Row {
             if (inEditMode) {
                 IconButton(AppIcons.Close, stringResource(R.string.report_edit_cancel), actions.onCancelEdit)
-                IconButton(AppIcons.Check, stringResource(R.string.report_edit_done), actions.onSaveEdit)
+                IconButton(
+                    icon = AppIcons.Check,
+                    contentDescription = stringResource(R.string.report_edit_done),
+                    onClick = actions.onSaveEdit,
+                    enabled = canSave,
+                )
             } else {
                 IconButton(AppIcons.Edit, stringResource(R.string.report_edit), actions.onEdit, enabled = enabled)
                 IconButton(AppIcons.Export, stringResource(R.string.report_export), actions.onExport, enabled = enabled)
@@ -251,6 +278,11 @@ private fun ReportBarButtons(editing: Boolean, enabled: Boolean, actions: Report
         }
     }
 }
+
+/** What to say about [text] in its field when it has more than [limit] characters, or null when it fits. */
+@Composable
+private fun tooLong(text: String, limit: Int): String? =
+    if (text.trim().length > limit) stringResource(R.string.report_edit_too_long, text.trim().length, limit) else null
 
 private const val FINGERPRINT_SHOWN = 16
 
@@ -276,7 +308,7 @@ private fun ReportScreenPreview() {
 @Composable
 private fun ReportScreenEditingPreview() {
     AppTheme {
-        val edit = ReportEdit(PreviewReport.name, PreviewReport.description, onName = {}, onNotes = {})
+        val edit = ReportEdit(PreviewReport.name, PreviewReport.description, MAX_NAME, onName = {}, onNotes = {})
         ReportContent(ReportUiState(PreviewReport, loaded = true), edit, ReportActions())
     }
 }

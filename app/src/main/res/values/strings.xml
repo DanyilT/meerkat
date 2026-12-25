@@ -761,11 +761,14 @@
     <string name="report_duplicate_import_message">A report with the same content as “%1$s” is already saved. Import it as another copy?</string>
     <string name="report_duplicate_import_confirm">Import Copy</string>
     <string name="report_export_failed">The file could not be written.</string>
+    <string name="report_export_failed_title">Report Not Exported</string>
+    <string name="report_export_failed_message">The file could not be written, and may be empty. This happens when Android closes the app while you choose where to save. Export the report again.</string>
     <string name="report_saved_title">Report Saved</string>
     <string name="report_saved_message">You can find it under Reports.</string>
     <string name="report_open">Open Report</string>
     <string name="report_edit">Edit</string>
     <string name="report_edit_title">Title</string>
+    <string name="report_edit_too_long">Too long: %1$,d of %2$,d characters.</string>
     <string name="report_edit_notes">Notes</string>
     <string name="report_edit_notes_placeholder">What this scan was for</string>
     <string name="report_edit_cancel">Discard changes</string>
@@ -842,7 +845,7 @@
     <string name="reports_import_unreadable">The file could not be read, or it is larger than 2 MB.</string>
     <string name="reports_import_not_report">This is not a report exported as JSON from Meerkat.</string>
     <string name="reports_empty_title">No Reports</string>
-    <string name="reports_empty_message">Save a report from a scanner with the report button, or import one that was exported as JSON.</string>
+    <string name="reports_empty_message">Save a report from a tool with the report button, or import one that was exported as JSON.</string>
     <string name="reports_footer">Reports are stored encrypted on this device and are not backed up.</string>
 
     <!-- Help and introductions -->

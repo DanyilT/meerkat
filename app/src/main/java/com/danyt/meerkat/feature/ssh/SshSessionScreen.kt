@@ -73,14 +73,14 @@ fun SshSessionScreen(
     }
     val state by session.collectAsStateWithLifecycle()
     val resources = LocalResources.current
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     // What is on a server's console is nobody else's business.
     HideFromScreenshots(active = true)
     SessionTerminal(state, viewModel, onBack, onEditHost, onReport = { showReport = true })
     state.question?.let { SshQuestionSheet(it, state.host) }
     NotificationExplanation(state, viewModel, onNotificationAllowed)
     ToolReport(
-        visible = showReport && state.hasReport(),
+        visible = showReport,
         viewModel = viewModel,
         report = { sshReport(resources, state) },
         onDismiss = { showReport = false },

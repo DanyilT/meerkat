@@ -18,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +89,7 @@ fun NetcatScreen(viewModel: NetcatViewModel, intros: Intros, onBack: () -> Unit,
     KeepScreenOn(state.running)
     LeaveEffect(viewModel::leaveScreen)
     val intro = rememberIntro(intros, IntroKeys.NETCAT)
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     val copy = rememberCopyText()
     val clock = remember { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
     AppScaffold(
@@ -122,8 +121,7 @@ fun NetcatScreen(viewModel: NetcatViewModel, intros: Intros, onBack: () -> Unit,
     }
 
     ToolReport(
-        // After Android closes the app in the background the sheet's state comes back, but not the log.
-        visible = showReport && state.hasReport(),
+        visible = showReport,
         viewModel = viewModel,
         report = { netcatReport(resources, state) },
         onDismiss = { showReport = false },

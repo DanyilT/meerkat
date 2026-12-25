@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -112,7 +113,7 @@ fun WhoisScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val intro = rememberIntro(intros, IntroKeys.WHOIS)
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     val resources = LocalResources.current
     val copy = rememberCopyText()
     var rawShown by rememberSaveable { mutableStateOf(false) }
@@ -197,8 +198,7 @@ fun WhoisScreen(
     }
 
     ToolReport(
-        // After Android closes the app in the background the sheet's state comes back, but not the result.
-        visible = showReport && state.hasReport(),
+        visible = showReport,
         viewModel = viewModel,
         report = { whoisReport(resources, state) },
         onDismiss = { showReport = false },

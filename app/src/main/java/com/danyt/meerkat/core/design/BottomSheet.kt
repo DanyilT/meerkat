@@ -206,14 +206,12 @@ private fun SideSheet(
         hidden = target
     }
 
-    suspend fun close() {
-        slideTo(1f)
-        currentOnDismiss()
-    }
+    // Also when the animation is cut short, as by turning the device: it is closed then all the same.
+    val close: () -> Unit = { scope.launch { slideTo(1f) }.invokeOnCompletion { currentOnDismiss() } }
     LaunchedEffect(Unit) { slideTo(0f) }
 
     Dialog(
-        onDismissRequest = { scope.launch { close() } },
+        onDismissRequest = close,
         // The panel keeps clear of the system bars, the camera, and the keyboard by itself. Otherwise Android would
         // push the whole window up for the keyboard, on top of that.
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -227,7 +225,7 @@ private fun SideSheet(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = noRipple, indication = null) { scope.launch { close() } }
+                .clickable(interactionSource = noRipple, indication = null, onClick = close)
                 .windowInsetsPadding(WindowInsets.safeDrawing.exclude(camera)),
             contentAlignment = Alignment.CenterEnd,
         ) {
@@ -257,7 +255,7 @@ private fun SideSheet(
             ) {
                 Column(Modifier.fillMaxSize().padding(top = if (typing) 6.dp else 18.dp, end = cameraWidth)) {
                     if (title != null) SheetTitle(title, titleStart, small = typing)
-                    CompositionLocalProvider(LocalSheetClose provides { scope.launch { close() } }) {
+                    CompositionLocalProvider(LocalSheetClose provides close) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = content)
                     }
                 }
