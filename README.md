@@ -4,6 +4,7 @@ Pictures of the app, with a folder for each version. [The app itself](https://gi
 
 | Folder | What is in it |
 |---|---|
+| [`v0.1.1`](v0.1.1) | What is new or changed since 0.1.0, and the main screens on six devices |
 | [`v0.1.0`](v0.1.0) | Every screen |
 
 In the folder of a version:
@@ -21,9 +22,31 @@ To clone the repository without these pictures:
 git clone --single-branch https://github.com/DanyilT/meerkat.git
 ```
 
+## v0.1.1
+
+Each picture leads to the large one.
+
+[![The app on four phones, a foldable, and a tablet, at the same scale](v0.1.1/overview/small/devices.webp)](v0.1.1/overview/devices.webp)
+
+| Dashboard, reports, settings | LAN and port scanner, hotspot | Nearby |
+|---|---|---|
+| [![Dashboard, reports, and settings](v0.1.1/overview/small/dashboard.webp)](v0.1.1/overview/dashboard.webp) | [![LAN scanner, port scanner, and hotspot](v0.1.1/overview/small/scanners.webp)](v0.1.1/overview/scanners.webp) | [![Wi-Fi, Bluetooth, mobile cells, and NFC](v0.1.1/overview/small/nearby.webp)](v0.1.1/overview/nearby.webp) |
+
+| Tools | SSH, Telnet, Netcat | Single elements, light and dark |
+|---|---|---|
+| [![Tools](v0.1.1/overview/small/tools.webp)](v0.1.1/overview/tools.webp) | [![SSH, Telnet, and Netcat](v0.1.1/overview/small/terminals.webp)](v0.1.1/overview/terminals.webp) | [![Charts, tiles, and other parts, light and dark side by side](v0.1.1/overview/small/elements.webp)](v0.1.1/overview/elements.webp) |
+
+| New or changed, light | New or changed, dark | From 0.1.0 to 0.1.1 |
+|---|---|---|
+| [![New and changed screens in the light theme](v0.1.1/overview/small/new-and-changed-light.webp)](v0.1.1/overview/new-and-changed-light.webp) | [![New and changed screens in the dark theme](v0.1.1/overview/small/new-and-changed-dark.webp)](v0.1.1/overview/new-and-changed-dark.webp) | [![Screens before and after](v0.1.1/overview/small/before-and-after.webp)](v0.1.1/overview/before-and-after.webp) |
+
+| Six devices, light | Six devices, dark | Sideways |
+|---|---|---|
+| [![Phones, a foldable, and a tablet in the light theme](v0.1.1/overview/small/phones-light.webp)](v0.1.1/overview/phones-light.webp) | [![Phones, a foldable, and a tablet in the dark theme](v0.1.1/overview/small/phones-dark.webp)](v0.1.1/overview/phones-dark.webp) | [![Screens held sideways](v0.1.1/overview/small/sideways.webp)](v0.1.1/overview/sideways.webp) |
+
 ## v0.1.0
 
-Tap a picture for the large one.
+Each picture leads to the large one.
 
 | Light | Dark | Sideways |
 |---|---|---|
