@@ -1,13 +1,16 @@
 # Meerkat Toolbox
 
 [![GitHub release](https://img.shields.io/github/v/release/danyilt/meerkat?include_prereleases)](https://github.com/DanyilT/meerkat/releases)
+[![Android](https://img.shields.io/badge/Android-%233DDC84.svg?logo=android&logoColor=white)](https://play.google.com/store/apps/details?id=com.danyt.meerkat)
 
 An open-source Android toolkit for looking at networks and radios: find devices on your network, check
 ports, see the Wi-Fi networks, Bluetooth devices, mobile cells, and NFC tags around you, and run everyday
 network tools. No root, no account, no ads, and no tracking.
 
+[![Five screens: a dashboard with tiles in three sizes, a LAN scan, the Wi-Fi networks around, a program over SSH, and a traceroute](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/hero.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/hero.webp)
+
 > [!TIP]  
-> Status: beta. Android 7.0 or newer.
+> Status: **beta**. Android 7.0 or newer.
 
 ## What it does
 
@@ -36,6 +39,23 @@ network tools. No root, no account, no ads, and no tracking.
 - A dashboard you can arrange, light and dark themes, and an accent color of your choice.
 
 Some things need a rooted phone, so they are not here: SYN scans, reading the ARP table (MAC addresses of every device), controlling hotspot clients, and Wi-Fi monitor mode.
+
+## Screenshots
+
+Each picture leads to a large one that you can zoom into. The names, addresses, and values in them are invented.
+
+| Dashboard, reports, settings | LAN and port scanner, hotspot | Nearby |
+|---|---|---|
+| [![Dashboard, reports, and settings](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/dashboard.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/dashboard.webp) | [![LAN scanner, port scanner, and hotspot](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/scanners.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/scanners.webp) | [![Wi-Fi networks, Bluetooth devices, mobile cells, and NFC tags](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/nearby.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/nearby.webp) |
+
+| Tools | SSH, Telnet, Netcat | Light and dark |
+|---|---|---|
+| [![Device info, speed test, ping, traceroute, DNS lookup, whois, and Wake-on-LAN](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/tools.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/tools.webp) | [![SSH, Telnet, and Netcat](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/terminals.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/terminals.webp) | [![Charts, tiles, and other parts of the app, light and dark side by side](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/elements.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/elements.webp) |
+
+[![The app on four phones, a foldable, and a tablet](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/devices.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/devices.webp)
+
+> [!NOTE]  
+> Every screen, also of earlier versions, is on the [`screenshots`](https://github.com/DanyilT/meerkat/tree/screenshots) branch. To clone the repository without them, use `git clone --single-branch`.
 
 ## Privacy
 
