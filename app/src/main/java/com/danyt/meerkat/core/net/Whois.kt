@@ -3,9 +3,9 @@ package com.danyt.meerkat.core.net
 import com.danyt.meerkat.core.text.isHiddenControl
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.net.IDN
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.UnknownHostException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -96,7 +96,10 @@ class Whois {
  * What to send for [input]: the host of a link, an address as it is, or a domain in its ASCII form (so names in
  * other scripts work). Null when there is nothing usable.
  */
-fun whoisQuery(input: String): String? {
+fun whoisQuery(input: String): String? = whoisQuery(input, ::asciiName)
+
+/** The same with [ascii] to turn a name into its ASCII form; see [asciiName]. */
+internal fun whoisQuery(input: String, ascii: (String) -> String): String? {
     val host = input.trim()
         .substringAfter("://")
         .substringBefore('/')
@@ -110,8 +113,8 @@ fun whoisQuery(input: String): String? {
     if (':' in host && host.count { it == ':' } > 1) return host
     val withoutPort = host.substringBefore(':')
     return try {
-        IDN.toASCII(withoutPort, IDN.ALLOW_UNASSIGNED).ifEmpty { null }
-    } catch (_: IllegalArgumentException) {
+        ascii(withoutPort).ifEmpty { null }
+    } catch (_: UnknownHostException) {
         null
     }
 }

@@ -194,7 +194,14 @@ fun NearbyScreen(
         }
     }
 
-    // Details of the tapped item. They stay open while the list updates, and close if the item goes away.
+    // Details of the tapped item. They stay open while the list updates, and close for good if the item goes away.
+    val listed = when (tab) {
+        NearbyTab.Wifi -> wifi.networks.any { it.bssid == selected }
+        NearbyTab.Bluetooth -> bluetooth.devices.any { it.address == selected }
+        NearbyTab.Cell -> (cell.reading as? CellReading.Cells)?.cells.orEmpty().any { it.selectionKey() == selected }
+        NearbyTab.Nfc -> false
+    }
+    LaunchedEffect(selected, listed) { if (!listed) selected = null }
     selected?.let { key ->
         val close = { selected = null }
         when (tab) {
@@ -211,12 +218,13 @@ fun NearbyScreen(
                 )
             }
             NearbyTab.Bluetooth ->
-                bluetooth.shown.firstOrNull { it.address == key }?.let { device ->
+                // Of all devices: the distance map can show some that the list hides.
+                bluetooth.devices.firstOrNull { it.address == key }?.let { device ->
                     // Only a device's own (public) address names its maker; made-up ones belong to no one.
                     val public = when (device.addressType) {
                         BluetoothAddressType.Public -> true
                         BluetoothAddressType.Random -> false
-                        null -> device.kind != BluetoothKind.LowEnergy
+                        null -> device.kind != BluetoothKind.LowEnergy && !device.kindGuessed
                     }
                     BluetoothDetails(device, close, maker = makers?.of(device.address)?.takeIf { public })
                 }

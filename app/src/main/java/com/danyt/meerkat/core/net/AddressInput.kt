@@ -18,18 +18,37 @@ package com.danyt.meerkat.core.net
  * Nothing is added while deleting or editing in the middle, or once a `-` is present, because the end of a
  * range may be a short number such as "50".
  *
+ * Of a pasted text with more in it, such as a link or an address with a port, only the address is taken.
+ *
  * @param old the text before the change.
  * @param new the text the keyboard asks for.
  * @return the text to show.
  */
 fun formatAddressInput(old: String, new: String, allowRange: Boolean): String {
     val allowed = if (allowRange) "0123456789./-" else "0123456789."
-    val text = new.filter { it in allowed }
+    val pasted = !isOneKey(old, new) && new.any { it !in allowed }
+    val address = if (pasted) addressIn(new, allowRange) else null
+    val text = (address ?: new).filter { it in allowed }
     val result = autoSeparate(old, text, allowRange)
     // Refuse what cannot become an address. If the field somehow already held such text, let the edit through
     // so the user is never stuck.
     return if (isPartialAddress(result, allowRange) || !isPartialAddress(old, allowRange)) result else old
 }
+
+/** Whether [new] is [old] with one character put in somewhere. */
+private fun isOneKey(old: String, new: String): Boolean =
+    new.length == old.length + 1 && old.commonPrefixWith(new).length + old.commonSuffixWith(new).length >= old.length
+
+/** The first complete address in [text], with the range behind it where that is [allowed][allowRange]. */
+private fun addressIn(text: String, allowRange: Boolean): String? {
+    // Behind the address of a link comes a page, such as "/24".
+    val pattern = if (allowRange && "://" !in text) AddressOrRange else Address
+    return pattern.find(text)?.value
+}
+
+private const val ADDRESS = """(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)"""
+private val Address = Regex(ADDRESS)
+private val AddressOrRange = Regex("""$ADDRESS(?:\s*/\s*\d{1,2}(?!\d)|\s*-\s*(?:$ADDRESS|\d{1,3}(?![\d.])))?""")
 
 private fun autoSeparate(old: String, text: String, allowRange: Boolean): String {
     val typedAtEnd = text.length == old.length + 1 && text.startsWith(old)

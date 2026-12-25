@@ -500,6 +500,7 @@
     <string name="tool_dns_server_custom">Custom</string>
     <string name="tool_dns_server_named">%1$s (%2$s)</string>
     <string name="tool_dns_no_server">The network gave no DNS server. Pick another one.</string>
+    <string name="tool_dns_bad_name">This cannot be a name. Check it for typing mistakes.</string>
     <string name="tool_dns_bad_server">Enter the server as an address, such as 1.1.1.1.</string>
     <string name="tool_dns_no_answer">The server did not answer. Check the connection, or try another server.</string>
     <string name="tool_wol_about">Switches on a computer that waits for Wake-on-LAN. It must be turned on in the computer\'s BIOS or UEFI and network settings, usually works only over a cable, and the computer must be on the same network as this device.</string>
@@ -886,7 +887,7 @@
     <string name="help_scan_tcp_heading">TCP connect</string>
     <string name="help_scan_tcp">Opens a full TCP connection to each port (SYN, SYN-ACK, ACK) and closes it at once. No data is sent. A completed connection means the port is open. A reset (RST) means the port is closed, which still proves the device is there. No reply means filtered or absent.</string>
     <string name="help_scan_udp_heading">UDP</string>
-    <string name="help_scan_udp">Sends one datagram to each port, shaped as a real request for the usual service: a DNS query to 53, an NTP request to 123, a NetBIOS status query to 137, an SSDP search to 1900, an mDNS query to 5353, and an empty datagram elsewhere. An answer means open. An ICMP “port unreachable” means closed. Silence proves nothing.</string>
+    <string name="help_scan_udp">Sends one datagram to each port, shaped as a real request for the usual service: a DNS query to 53, an NTP request to 123, a NetBIOS status query to 137, an SSDP search to 1900, an mDNS query to 5353, and a single zero byte elsewhere. An answer means open. An ICMP “port unreachable” means closed. Silence proves nothing.</string>
     <string name="help_scan_ports">Ports: %1$s</string>
     <string name="help_scan_timing_heading">Timing</string>
     <plurals name="help_scan_timing">

@@ -39,10 +39,9 @@ import com.danyt.meerkat.core.links.HostRow
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.hostLinks
-import com.danyt.meerkat.core.net.Pinger
+import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.TraceHop
 import com.danyt.meerkat.core.net.Tracer
-import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
@@ -81,8 +80,8 @@ data class TraceUiState(
 
 /** @param host filled in from the start, as by a link from another tool. */
 class TracerouteViewModel(
-    private val pinger: Pinger,
     private val tracer: Tracer,
+    private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
     host: String? = null,
 ) : ReportingViewModel(reportStore) {
@@ -112,7 +111,7 @@ class TracerouteViewModel(
                 )
             }
             val address = try {
-                pinger.resolve(form.host).first()
+                localNetwork.lookUpFirst(form.host, localAccess)
             } catch (_: UnknownHostException) {
                 _state.update { it.copy(running = false, problem = PingProblem.UnknownHost) }
                 return@launch
@@ -120,7 +119,7 @@ class TracerouteViewModel(
                 _state.update { it.copy(running = false, problem = PingProblem.Failed) }
                 return@launch
             }
-            if (address.isOnLocalNetwork() && !localAccess) {
+            if (address == null) {
                 _state.update { it.copy(running = false, problem = PingProblem.NeedsLocalAccess) }
                 return@launch
             }

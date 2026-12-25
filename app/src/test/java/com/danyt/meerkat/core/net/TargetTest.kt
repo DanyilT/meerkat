@@ -182,6 +182,47 @@ class TargetTest {
     }
 
     @Test
+    fun `of a pasted text only the address is taken`() {
+        val texts = listOf(
+            "192.168.1.1:22",
+            "https://192.168.1.1:8443/page1",
+            "ssh://user:pw1@192.168.1.1/24",
+            "eth0: 192.168.1.1",
+            "IPv4: 192.168.1.1.",
+        )
+        for (text in texts) {
+            for (before in listOf("", "192.168.", "192.168.1.100", "192.168.111.222/24")) {
+                assertEquals(text, "192.168.1.1", formatAddressInput(before, text, allowRange = false))
+                assertEquals(text, "192.168.1.1", formatAddressInput(before, text, allowRange = true))
+            }
+        }
+    }
+
+    @Test
+    fun `a pasted range is kept where one is allowed`() {
+        for ((text, range) in listOf(
+            "192.168.1.1/24" to "192.168.1.1/24",
+            "192.168.1.0/24 via eth0" to "192.168.1.0/24",
+            "192.168.1.0 / 24" to "192.168.1.0/24",
+            "192.168.1.1 - 192.168.1.50" to "192.168.1.1-192.168.1.50",
+            "192.168.1.1 - 50" to "192.168.1.1-50",
+        )) {
+            assertEquals(range, formatAddressInput("", text, allowRange = true))
+            assertEquals(range.takeWhile { it !in "/-" }, formatAddressInput("", text, allowRange = false))
+        }
+    }
+
+    @Test
+    fun `a pasted text without an address changes nothing`() {
+        for (text in listOf("fe80::1", "fd12:3456::1", "00:1A:2B:3C:4D:5E", "192.168.10.0.0.1:80")) {
+            assertEquals(text, "10.0.0.1", formatAddressInput("10.0.0.1", text, allowRange = true))
+        }
+        // One key that is none of an address is left out.
+        val range = "10.0.0.1-10.0.0.9"
+        assertEquals(range, formatAddressInput(range, "$range ", allowRange = true))
+    }
+
+    @Test
     fun `deleting and editing in the middle add nothing`() {
         assertEquals("192.168", formatAddressInput("192.168.", "192.168", allowRange = true))
         assertEquals("192.168.11.1", formatAddressInput("192.168.1.1", "192.168.11.1", allowRange = true))

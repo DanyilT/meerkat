@@ -108,9 +108,10 @@ class PacketTest {
     }
 
     @Test
-    fun `known UDP ports get a protocol request and others an empty datagram`() {
+    fun `known UDP ports get a protocol request, and none gets an empty datagram`() {
         assertEquals(48, udpPayload(123).size)
         assertArrayEquals(netbiosStatusQuery(), udpPayload(137))
-        assertEquals(0, udpPayload(40000).size)
+        // Android would leave it out, and every port would seem not to answer.
+        assertEquals(emptyList<Int>(), (1..65_535).filter { udpPayload(it).isEmpty() })
     }
 }

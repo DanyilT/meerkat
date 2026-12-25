@@ -1,17 +1,28 @@
 package com.danyt.meerkat.core.net
 
+import java.net.IDN
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.UnknownHostException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetToolsTest {
 
     private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+
+    @Test
+    fun namesInOtherScripts() {
+        assertEquals("xn--mnchen-3ya.de", asciiName("münchen.de", IDN::toASCII))
+        assertThrows(UnknownHostException::class.java) { asciiName("ü..de") { null } }
+        // Names in ASCII stay as they are, also those that are no host names.
+        assertEquals("_sip._tcp.Example.com.", asciiName("_sip._tcp.Example.com.") { error("Not needed") })
+    }
 
     @Test
     fun pingStatistics() {
@@ -158,7 +169,8 @@ class NetToolsTest {
         assertEquals("example.com", whoisQuery("user@example.com"))
         assertEquals("8.8.8.8", whoisQuery("8.8.8.8"))
         assertEquals("2001:db8::1", whoisQuery("2001:DB8::1"))
-        assertEquals("xn--mnchen-3ya.de", whoisQuery("münchen.de"))
+        assertEquals("xn--mnchen-3ya.de", whoisQuery("https://münchen.de/", IDN::toASCII))
+        assertNull(whoisQuery("ü..de") { throw UnknownHostException(it) })
         assertNull(whoisQuery("  "))
         assertNull(whoisQuery("two words"))
     }

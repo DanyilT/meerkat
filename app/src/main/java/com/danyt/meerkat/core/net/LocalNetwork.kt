@@ -219,11 +219,19 @@ class LocalNetwork(context: Context) : NetworkChoice {
      * Throws [java.net.UnknownHostException] when the name does not exist.
      */
     suspend fun lookUp(host: String, localAccess: Boolean): List<InetAddress>? = withContext(Dispatchers.IO) {
-        // Names ending in ".local" are asked for on the local network itself, so already that needs the permission.
-        if (!localAccess && host.trim().trimEnd('.').endsWith(".local", ignoreCase = true)) return@withContext null
+        if (!localAccess && isAskedAround(host)) return@withContext null
         val addresses = resolveHost(host, this@LocalNetwork)
         addresses.takeIf { localAccess || addresses.none(::isLocal) }
     }
+
+    /** Like [lookUp], for a tool that only uses the first address. What the others are makes no difference then. */
+    suspend fun lookUpFirst(host: String, localAccess: Boolean): InetAddress? = withContext(Dispatchers.IO) {
+        if (!localAccess && isAskedAround(host)) return@withContext null
+        resolveHost(host, this@LocalNetwork).first().takeIf { localAccess || !isLocal(it) }
+    }
+
+    /** Names ending in ".local" are asked for on the local network itself, so already that needs the permission. */
+    private fun isAskedAround(host: String) = host.trim().trimEnd('.').endsWith(".local", ignoreCase = true)
 
     // One connection at a time asks anew: the networks change while the app runs.
     override fun useNetworkOf(address: InetAddress, socket: Socket) = asOfNow().useNetworkOf(address, socket)

@@ -48,7 +48,6 @@ import com.danyt.meerkat.core.net.DnsLookup
 import com.danyt.meerkat.core.net.DnsRecord
 import com.danyt.meerkat.core.net.DnsType
 import com.danyt.meerkat.core.net.LocalNetwork
-import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalAccess
@@ -57,12 +56,15 @@ import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.reports.ToolReport
 import java.io.IOException
 import java.net.InetAddress
+import java.net.UnknownHostException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Which DNS server to ask. [address] is null for the network's own and for a custom one. */
 enum class DnsServerChoice(val address: String?) {
@@ -70,7 +72,7 @@ enum class DnsServerChoice(val address: String?) {
 }
 
 /** Why a lookup gave no answer. */
-enum class DnsProblem { NoServer, BadServer, NoAnswer, NeedsLocalAccess }
+enum class DnsProblem { BadName, NoServer, BadServer, NoAnswer, NeedsLocalAccess }
 
 @Immutable
 data class DnsUiState(
@@ -135,7 +137,7 @@ class DnsViewModel(
     /** Asks the chosen server. See [PingViewModel.start] for [localAccess]. */
     fun look(localAccess: Boolean) {
         val form = _state.value
-        if (form.name.isBlank() || form.running) return
+        if (form.name.isBlank() || job?.isActive == true) return
         job = viewModelScope.launch {
             val server = when (form.server) {
                 DnsServerChoice.Network -> networkServer()
@@ -148,7 +150,7 @@ class DnsViewModel(
                 return@launch
             }
             // A DNS server on the local network, such as the router, needs the local network permission.
-            if (server.isOnLocalNetwork() && !localAccess) {
+            if (!localAccess && withContext(Dispatchers.IO) { localNetwork.isLocal(server) }) {
                 _state.update { it.copy(problem = DnsProblem.NeedsLocalAccess) }
                 return@launch
             }
@@ -164,12 +166,16 @@ class DnsViewModel(
                     networkServer = asked ?: it.networkServer,
                 )
             }
+            var problem: DnsProblem? = null
             val answer = try {
                 lookup.lookup(form.name, form.type, server)
+            } catch (_: UnknownHostException) {
+                problem = DnsProblem.BadName
+                null
             } catch (_: IOException) {
+                problem = DnsProblem.NoAnswer
                 null
             }
-            val problem = if (answer == null) DnsProblem.NoAnswer else null
             _state.update {
                 it.copy(running = false, answer = answer, problem = problem, answeredAt = System.currentTimeMillis())
             }
@@ -374,6 +380,7 @@ private val DnsAnswer.emptyMessage: Int
 
 private val DnsProblem.message: Int
     get() = when (this) {
+        DnsProblem.BadName -> R.string.tool_dns_bad_name
         DnsProblem.NoServer -> R.string.tool_dns_no_server
         DnsProblem.BadServer -> R.string.tool_dns_bad_server
         DnsProblem.NoAnswer, DnsProblem.NeedsLocalAccess -> R.string.tool_dns_no_answer

@@ -120,12 +120,6 @@ class NoRouteException(cause: Throwable) : IOException("No route to host", cause
 class Pinger(private val network: NetworkChoice = NetworkChoice.SystemDefault) {
 
     /**
-     * Looks up [host] (a name or an address) with the system resolver, IPv4 addresses first. Throws
-     * [java.net.UnknownHostException] when the name does not exist.
-     */
-    suspend fun resolve(host: String): List<InetAddress> = resolveHost(host, network)
-
-    /**
      * Pings [address] every [intervalMillis], [count] times, or until collection stops when [count] is null.
      * Each reply is emitted as it arrives.
      */

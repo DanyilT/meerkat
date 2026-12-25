@@ -409,7 +409,9 @@ fun AppNavHost(
             val host = entry.arguments?.getString(Routes.ARG_HOST)
             val viewModel: PingViewModel = viewModel(
                 factory = viewModelFactory {
-                    initializer { PingViewModel(container.pinger, container.reportStore, host) }
+                    initializer {
+                        PingViewModel(container.pinger, container.localNetwork, container.reportStore, host)
+                    }
                 },
             )
             PingScreen(
@@ -424,7 +426,9 @@ fun AppNavHost(
             val host = entry.arguments?.getString(Routes.ARG_HOST)
             val viewModel: TracerouteViewModel = viewModel(
                 factory = viewModelFactory {
-                    initializer { TracerouteViewModel(container.pinger, container.tracer, container.reportStore, host) }
+                    initializer {
+                        TracerouteViewModel(container.tracer, container.localNetwork, container.reportStore, host)
+                    }
                 },
             )
             TracerouteScreen(

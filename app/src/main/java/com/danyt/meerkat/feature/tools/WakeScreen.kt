@@ -47,6 +47,7 @@ import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.WakeOnLan
+import com.danyt.meerkat.core.net.formatAddressInput
 import com.danyt.meerkat.core.net.formatMac
 import com.danyt.meerkat.core.net.formatMacInput
 import com.danyt.meerkat.core.net.parseMac
@@ -292,7 +293,8 @@ private fun WakeForm(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextField(
                     value = broadcast,
-                    onValueChange = { broadcast = it.filter { c -> c.isDigit() || c == '.' }.take(MAX_ADDRESS) },
+                    onValueChange = { broadcast = it },
+                    transformInput = { old, new -> formatAddressInput(old, new, allowRange = false) },
                     label = stringResource(R.string.tool_wol_broadcast),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
                     modifier = Modifier.weight(2f),
@@ -324,4 +326,3 @@ private fun WakeForm(
 
 private const val MAX_PORT = 65_535
 private const val MAX_NAME = 40
-private const val MAX_ADDRESS = 15

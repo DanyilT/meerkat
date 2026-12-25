@@ -4,6 +4,7 @@ import android.system.ErrnoException
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.PortUnreachableException
 import java.net.Socket
@@ -94,8 +95,8 @@ class SocketProber(private val network: NetworkChoice = NetworkChoice.SystemDefa
                 network.useNetworkOf(target, it)
                 start = System.nanoTime()
                 it.connect(InetSocketAddress(target, port), timeoutMillis)
+                if (metItself(it.localAddress, it.localPort, target, port)) PortState.Closed else PortState.Open
             }
-            PortState.Open
         } catch (_: SocketTimeoutException) {
             PortState.Filtered
         } catch (e: IOException) {
@@ -115,11 +116,15 @@ class SocketProber(private val network: NetworkChoice = NetworkChoice.SystemDefa
                 start = System.nanoTime()
                 // A connected socket is told when the host refuses the port.
                 socket.connect(target, port)
-                val payload = udpPayload(port)
-                socket.send(DatagramPacket(payload, payload.size))
-                socket.receive(DatagramPacket(ByteArray(UDP_REPLY_SIZE), UDP_REPLY_SIZE))
+                if (metItself(socket.localAddress, socket.localPort, target, port)) {
+                    PortState.Closed
+                } else {
+                    val payload = udpPayload(port)
+                    socket.send(DatagramPacket(payload, payload.size))
+                    socket.receive(DatagramPacket(ByteArray(UDP_REPLY_SIZE), UDP_REPLY_SIZE))
+                    PortState.Open
+                }
             }
-            PortState.Open
         } catch (_: PortUnreachableException) {
             PortState.Closed
         } catch (_: SocketTimeoutException) {
@@ -130,6 +135,13 @@ class SocketProber(private val network: NetworkChoice = NetworkChoice.SystemDefa
         val latency = if (state == PortState.Open || state == PortState.Closed) millisSince(start) else null
         return PortResult(port, Protocol.Udp, state, latency)
     }
+
+    /**
+     * Whether a probe of this very device is talking to itself. The system gives each probe a free port to speak from,
+     * and that can be the one it asks for. That it was free says that nobody listens there.
+     */
+    private fun metItself(from: InetAddress?, fromPort: Int, target: InetAddress, port: Int) =
+        fromPort == port && from == target
 }
 
 private const val ICMP_ECHO_REQUEST = 8
@@ -162,7 +174,8 @@ internal fun icmpEchoRequest(sequence: Int): ByteArray {
 
 /**
  * The datagram to send to a UDP [port]. Most services ignore data they do not understand, so well-known ports
- * get a real request for their protocol. Other ports get an empty datagram.
+ * get a real request for their protocol. Other ports get a single zero. Never an empty datagram: Android does not send
+ * those on a connected socket and does not say so, and a port that was not asked cannot answer.
  */
 internal fun udpPayload(port: Int): ByteArray = when (port) {
     53 -> dnsQuery("", DNS_TYPE_NS)
@@ -170,7 +183,7 @@ internal fun udpPayload(port: Int): ByteArray = when (port) {
     NETBIOS_PORT -> netbiosStatusQuery()
     1900 -> SSDP_SEARCH.toByteArray(Charsets.US_ASCII)
     MDNS_PORT -> dnsQuery("_services._dns-sd._udp.local", DNS_TYPE_PTR, multicastDns = true)
-    else -> ByteArray(0)
+    else -> ByteArray(1)
 }
 
 internal const val MDNS_PORT = 5353

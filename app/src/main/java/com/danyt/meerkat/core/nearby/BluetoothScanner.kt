@@ -43,6 +43,7 @@ enum class BluetoothKind { Classic, LowEnergy, Dual }
  * @property battery its battery level in percent, when it announces one in the standard battery service.
  * @property history its signal over time, as (time, dBm) pairs, about one a second, the latest last.
  * @property addressType whether [address] is the device's own or one it made up, or null when unknown.
+ * @property kindGuessed true while Android did not say how it found the device, and [kind] is only the likely one.
  */
 data class BluetoothSighting(
     val address: String,
@@ -60,27 +61,33 @@ data class BluetoothSighting(
     val battery: Int? = null,
     val history: List<Pair<Long, Int>> = listOf(seenAt to dbm),
     val addressType: BluetoothAddressType? = null,
+    val kindGuessed: Boolean = false,
 ) {
     /** Combines what classic discovery and Low Energy each learned about the same address. */
-    fun merge(newer: BluetoothSighting): BluetoothSighting = newer.copy(
-        appearance = newer.appearance ?: appearance,
-        addressType = newer.addressType ?: addressType,
-        apple = mergeApple(apple, newer.apple),
-        battery = newer.battery ?: battery,
-        // One sample a second is enough for a chart, and keeps memory small however long the scan runs.
-        history = if (newer.seenAt - (history.lastOrNull()?.first ?: 0) >= SAMPLE_MILLIS) {
-            (history + (newer.seenAt to newer.dbm)).takeLast(MAX_SAMPLES)
-        } else {
-            history
-        },
-        name = newer.name ?: name,
-        kind = if (newer.kind == kind) kind else BluetoothKind.Dual,
-        majorClass = newer.majorClass ?: majorClass,
-        connectable = newer.connectable ?: connectable,
-        txPower = newer.txPower ?: txPower,
-        manufacturers = (manufacturers + newer.manufacturers).distinct(),
-        services = (services + newer.services).distinct(),
-    )
+    fun merge(newer: BluetoothSighting): BluetoothSighting {
+        // What is known counts, and a guess only as long as there is nothing else.
+        val kinds = listOf(this, newer).filterNot { it.kindGuessed }.map { it.kind }.distinct()
+        return newer.copy(
+            appearance = newer.appearance ?: appearance,
+            addressType = newer.addressType ?: addressType,
+            apple = mergeApple(apple, newer.apple),
+            battery = newer.battery ?: battery,
+            // One sample a second is enough for a chart, and keeps memory small however long the scan runs.
+            history = if (newer.seenAt - (history.lastOrNull()?.first ?: 0) >= SAMPLE_MILLIS) {
+                (history + (newer.seenAt to newer.dbm)).takeLast(MAX_SAMPLES)
+            } else {
+                history
+            },
+            name = newer.name ?: name,
+            kind = if (kinds.size > 1) BluetoothKind.Dual else kinds.firstOrNull() ?: kind,
+            kindGuessed = kinds.isEmpty(),
+            majorClass = newer.majorClass ?: majorClass,
+            connectable = newer.connectable ?: connectable,
+            txPower = newer.txPower ?: txPower,
+            manufacturers = (manufacturers + newer.manufacturers).distinct(),
+            services = (services + newer.services).distinct(),
+        )
+    }
 }
 
 /** Apple devices send different messages in turn; what any of them said is kept. */
@@ -160,7 +167,7 @@ class BluetoothScanner(context: Context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
-                    BluetoothDevice.ACTION_FOUND -> classicSighting(intent)?.let(::add)
+                    BluetoothDevice.ACTION_FOUND -> discoverySighting(intent)?.let(::add)
                     BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> try {
                         adapter.startDiscovery()
                     } catch (_: SecurityException) {
@@ -187,7 +194,9 @@ class BluetoothScanner(context: Context) {
                     addAction(BluetoothDevice.ACTION_FOUND)
                     addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
                 },
-                ContextCompat.RECEIVER_NOT_EXPORTED,
+                // Bluetooth is a process of its own, and a receiver that is not exported would not hear it. Android
+                // keeps both messages for the system, so no other app can send them.
+                ContextCompat.RECEIVER_EXPORTED,
             )
             adapter.startDiscovery()
             scanner?.startScan(null, leSettings(), leCallback)
@@ -219,22 +228,49 @@ class BluetoothScanner(context: Context) {
         }
         .build()
 
-    private fun classicSighting(intent: Intent): BluetoothSighting? {
+    /** The device that discovery reports with [intent], or null when that is one the Low Energy scan hears anyway. */
+    private fun discoverySighting(intent: Intent): BluetoothSighting? {
         val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
             ?: return null
         val deviceClass =
             IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_CLASS, BluetoothClass::class.java)
         val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE)
+        val kind = discoveredKind(intent, device, deviceClass)
+        if (kind == BluetoothKind.LowEnergy) return null
         return BluetoothSighting(
             address = device.address,
             name = intent.getStringExtra(BluetoothDevice.EXTRA_NAME)?.let(::cleanName)?.ifEmpty { null },
             dbm = if (rssi == Short.MIN_VALUE) NO_SIGNAL else rssi.toInt(),
-            kind = BluetoothKind.Classic,
+            kind = kind ?: BluetoothKind.Classic,
+            kindGuessed = kind == null,
             // Classic devices always use their own address.
-            addressType = BluetoothAddressType.Public,
+            addressType = kind?.let { BluetoothAddressType.Public },
             majorClass = deviceClass?.majorDeviceClass,
             seenAt = System.currentTimeMillis(),
         )
+    }
+
+    /**
+     * How discovery found [device], or null when Android does not say. It looks for classic devices, and listens for
+     * Low Energy ones at the same time.
+     */
+    // Install-time BLUETOOTH on Android 11 and older, the only ones that are asked. The others leave the extra out when
+    // they do not know it.
+    @SuppressLint("MissingPermission", "InlinedApi")
+    private fun discoveredKind(intent: Intent, device: BluetoothDevice, type: BluetoothClass?): BluetoothKind? {
+        val found = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            device.type
+        } else {
+            // Told since the second release of Android 16.
+            intent.getIntExtra(BluetoothDevice.EXTRA_DISCOVERY_RESULT_TYPE, BluetoothDevice.DEVICE_TYPE_UNKNOWN)
+        }
+        return when (found) {
+            BluetoothDevice.DEVICE_TYPE_CLASSIC -> BluetoothKind.Classic
+            BluetoothDevice.DEVICE_TYPE_LE -> BluetoothKind.LowEnergy
+            BluetoothDevice.DEVICE_TYPE_DUAL -> BluetoothKind.Dual
+            // Only classic devices name services in their class. Android makes up one without for the others.
+            else -> BluetoothKind.Classic.takeIf { type != null && ClassicServices.any(type::hasService) }
+        }
     }
 
     /** Android 15 and newer say whether a Low Energy address is the device's own; older versions do not. */
@@ -273,6 +309,17 @@ class BluetoothScanner(context: Context) {
         const val NO_SIGNAL = -127
         const val APPLE_COMPANY = 0x004C
         val BATTERY_SERVICE: ParcelUuid = ParcelUuid.fromString("0000180f-0000-1000-8000-00805f9b34fb")
+        val ClassicServices = listOf(
+            BluetoothClass.Service.LIMITED_DISCOVERABILITY,
+            BluetoothClass.Service.POSITIONING,
+            BluetoothClass.Service.NETWORKING,
+            BluetoothClass.Service.RENDER,
+            BluetoothClass.Service.CAPTURE,
+            BluetoothClass.Service.OBJECT_TRANSFER,
+            BluetoothClass.Service.AUDIO,
+            BluetoothClass.Service.TELEPHONY,
+            BluetoothClass.Service.INFORMATION,
+        )
     }
 }
 

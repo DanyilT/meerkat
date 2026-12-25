@@ -68,7 +68,8 @@ class LanScanSession(
             val found = TreeMap<Ipv4, Device>()
             scanner.scan(range, config).collect { event ->
                 when (event) {
-                    is ScanEvent.Progress -> update(id) { it.copy(scanned = event.scanned) }
+                    // The last ones finish at the same moment, and their news can arrive in any order.
+                    is ScanEvent.Progress -> update(id) { it.copy(scanned = maxOf(it.scanned, event.scanned)) }
                     is ScanEvent.Found -> {
                         found[event.device.address] = event.device
                         val devices = found.values.toList()

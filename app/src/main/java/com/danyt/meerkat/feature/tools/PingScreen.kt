@@ -48,6 +48,7 @@ import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.hostLinks
+import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.NoRouteException
 import com.danyt.meerkat.core.net.PingFailure
 import com.danyt.meerkat.core.net.PingMode
@@ -55,7 +56,6 @@ import com.danyt.meerkat.core.net.PingReply
 import com.danyt.meerkat.core.net.PingStats
 import com.danyt.meerkat.core.net.PingTally
 import com.danyt.meerkat.core.net.Pinger
-import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
@@ -109,6 +109,7 @@ const val MAX_PING_REPLIES = 1_000
 /** @param host filled in from the start, as by a link from another tool. */
 class PingViewModel(
     private val pinger: Pinger,
+    private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
     host: String? = null,
 ) : ReportingViewModel(reportStore) {
@@ -149,7 +150,7 @@ class PingViewModel(
                 )
             }
             val address = try {
-                pinger.resolve(form.host).first()
+                localNetwork.lookUpFirst(form.host, localAccess)
             } catch (_: UnknownHostException) {
                 _state.update { it.copy(running = false, problem = PingProblem.UnknownHost) }
                 return@launch
@@ -157,7 +158,7 @@ class PingViewModel(
                 _state.update { it.copy(running = false, problem = PingProblem.Failed) }
                 return@launch
             }
-            if (address.isOnLocalNetwork() && !localAccess) {
+            if (address == null) {
                 _state.update { it.copy(running = false, problem = PingProblem.NeedsLocalAccess) }
                 return@launch
             }

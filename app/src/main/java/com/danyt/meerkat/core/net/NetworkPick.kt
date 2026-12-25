@@ -59,7 +59,7 @@ internal fun <N> pickNetwork(
     // The DNS servers of mobile networks often have private addresses.
     val onInUse = inUse != null && (inUse.holds(address) || address in inUse.dnsServers)
     // On mobile data there are no neighbours, also where it has the same range of addresses as the Wi-Fi.
-    if (onInUse && inUse?.kind != NetworkKind.Mobile) return null
+    if (onInUse && inUse.kind != NetworkKind.Mobile) return null
     val others = networks.filter { it.kind == NetworkKind.Near && !it.inUse }
     others.firstOrNull { it.holds(address) }?.let { return it }
     val aroundHere = !onInUse && when (inUse?.kind) {

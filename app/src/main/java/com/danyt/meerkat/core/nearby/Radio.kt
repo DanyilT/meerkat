@@ -57,11 +57,13 @@ enum class WifiSecurity(val generation: Int?, val enterprise: Boolean) {
  * older devices), so all of them are returned, strongest first.
  */
 fun wifiSecurity(capabilities: String): List<WifiSecurity> {
-    val blocks = Regex("""\[([^\]]*)]""").findAll(capabilities).map { it.groupValues[1].uppercase() }.toList()
+    val text = capabilities.uppercase()
+    val blocks = Regex("""\[([^\]]*)]""").findAll(text).map { it.groupValues[1] }.toList()
     val found = mutableSetOf<WifiSecurity>()
     for (block in blocks) {
         val protocol = block.substringBefore('-')
-        val keys = block.substringAfter('-', "").substringBefore('-').split('+')
+        // The keys end at the next hyphen, but some have one in their name, as "PSK-SHA256".
+        val keys = block.substringAfter('-', "").replace("-SHA", "_SHA").substringBefore('-').split('+')
         val wpa1 = protocol == "WPA"
         when (protocol) {
             "WEP" -> found += WifiSecurity.Wep
@@ -79,7 +81,23 @@ fun wifiSecurity(capabilities: String): List<WifiSecurity> {
             "OWE_TRANSITION" -> found += WifiSecurity.Owe
         }
     }
+    if (isWpa3Enterprise(text)) {
+        found += WifiSecurity.Wpa3Enterprise
+        // The key of WPA2 that is not there. With it, both are allowed.
+        if ("EAP/SHA1" !in text) found -= WifiSecurity.Wpa2Enterprise
+    }
     return if (found.isEmpty()) listOf(WifiSecurity.Open) else found.sorted()
+}
+
+/**
+ * Whether WPA3-Enterprise is offered, by the same rules Android uses (ScanResultUtil). Its key alone does not say so:
+ * WPA2 can use it too. Frame protection has to be required as well, or possible where WPA2 is still allowed beside it.
+ */
+private fun isWpa3Enterprise(text: String): Boolean {
+    val required = "[MFPR]" in text
+    val alsoWpa2 = "EAP/SHA1" in text
+    return "EAP/SHA256" in text && "RSN" in text && "[MFPC]" in text && required != alsoWpa2 &&
+        "WEP" !in text && "TKIP" !in text
 }
 
 /**

@@ -66,7 +66,8 @@ class DnsLookup(private val network: NetworkChoice = NetworkChoice.SystemDefault
      */
     suspend fun lookup(name: String, type: DnsType, server: InetAddress, timeoutMillis: Int = TIMEOUT_MILLIS) =
         withContext(Dispatchers.IO) {
-            val question = if (type == DnsType.PTR) reverseLookupName(name.trim()) ?: name.trim() else name.trim()
+            val reverse = if (type == DnsType.PTR) reverseLookupName(name.trim()) else null
+            val question = reverse ?: asciiName(name.trim())
             val id = random.nextInt(ID_RANGE)
             val query = dnsQuery(question, type.code).also {
                 it[0] = (id shr 8).toByte()

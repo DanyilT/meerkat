@@ -1,5 +1,6 @@
 package com.danyt.meerkat.core.net
 
+import android.icu.text.IDNA
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
@@ -38,7 +39,7 @@ suspend fun resolveHost(
     host: String,
     network: NetworkChoice = NetworkChoice.SystemDefault,
 ): List<InetAddress> = lookups.async {
-    val name = host.trim()
+    val name = asciiName(host.trim())
     val found = try {
         InetAddress.getAllByName(name).toList()
     } catch (error: UnknownHostException) {
@@ -46,6 +47,25 @@ suspend fun resolveHost(
     }
     found.sortedBy { if (it is Inet4Address) 0 else 1 }
 }.await()
+
+/**
+ * [name] the way DNS servers know it: "münchen.de" is "xn--mnchen-3ya.de" there. Names in plain ASCII stay as they are.
+ * Throws [UnknownHostException] when it cannot be a name.
+ *
+ * @param convert does that for a name in another script, and gives null when it is none.
+ */
+internal fun asciiName(name: String, convert: (String) -> String? = ::toAsciiName): String =
+    if (name.all { it.code < 128 }) name else convert(name) ?: throw UnknownHostException(name)
+
+/**
+ * Goes by the rules that browsers follow today. Java's own class for this, IDN, still has the first ones, which make
+ * "strasse.de" of "straße.de": the name of someone else.
+ */
+private fun toAsciiName(name: String): String? {
+    val info = IDNA.Info()
+    val rules = IDNA.getUTS46Instance(IDNA.NONTRANSITIONAL_TO_ASCII)
+    return rules.nameToASCII(name, StringBuilder(), info).toString().takeUnless { info.hasErrors() }
+}
 
 /**
  * Decides which network a new connection leaves through. [LocalNetwork] knows better than the system at times; see

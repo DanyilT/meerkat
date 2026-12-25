@@ -45,6 +45,22 @@ class RadioTest {
         assertEquals(listOf(WifiSecurity.Wpa3), wifiSecurity("[RSN-FT/SAE-CCMP][ESS]"))
         assertEquals(listOf(WifiSecurity.Owe), wifiSecurity("[RSN-OWE-CCMP][ESS]"))
         assertEquals(listOf(WifiSecurity.Wep), wifiSecurity("[WEP][ESS]"))
+        // A key with a hyphen in its name does not hide the ones behind it.
+        assertEquals(
+            listOf(WifiSecurity.Wpa3, WifiSecurity.Wpa2),
+            wifiSecurity("[RSN-PSK+PSK-SHA256+SAE-CCMP-128][ESS][MFPC]"),
+        )
+        assertEquals(listOf(WifiSecurity.Wpa2), wifiSecurity("[RSN-PSK-SHA256-CCMP-128][ESS]"))
+        // WPA3-Enterprise alone, beside WPA2, and the same key in plain WPA2.
+        assertEquals(
+            listOf(WifiSecurity.Wpa3Enterprise),
+            wifiSecurity("[RSN-EAP/SHA256-CCMP-128][ESS][MFPR][MFPC]"),
+        )
+        assertEquals(
+            listOf(WifiSecurity.Wpa3Enterprise, WifiSecurity.Wpa2Enterprise),
+            wifiSecurity("[RSN-EAP/SHA1+EAP/SHA256-CCMP-128][ESS][MFPC]"),
+        )
+        assertEquals(listOf(WifiSecurity.Wpa2Enterprise), wifiSecurity("[RSN-EAP/SHA256-CCMP-128][ESS][MFPC]"))
         assertEquals(listOf(WifiSecurity.Open), wifiSecurity("[ESS]"))
         assertEquals(listOf(WifiSecurity.Open), wifiSecurity(""))
     }
