@@ -131,7 +131,10 @@ class NetcatViewModel(
 
     fun setShowHex(hex: Boolean) = _state.update { it.copy(showHex = hex) }
     fun setDraft(draft: String) = _state.update { it.copy(draft = draft) }
-    fun setDraftHex(hex: Boolean) = _state.update { it.copy(draftHex = hex, draft = "") }
+    fun setDraftHex(hex: Boolean) = _state.update {
+        // A tap on the one that is chosen must not cost the text.
+        if (hex == it.draftHex) it else it.copy(draftHex = hex, draft = "")
+    }
     fun setEnding(ending: LineEnding) = _state.update { it.copy(ending = ending) }
 
     /**

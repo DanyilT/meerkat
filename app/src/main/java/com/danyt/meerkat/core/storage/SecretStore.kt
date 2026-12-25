@@ -1,6 +1,7 @@
 package com.danyt.meerkat.core.storage
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.security.GeneralSecurityException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -60,6 +61,16 @@ internal fun writeSafely(file: File, bytes: ByteArray) {
         throw IOException("Cannot create the folder")
     }
     val temporary = File(directory, file.name + ".tmp")
-    temporary.writeBytes(bytes)
-    if (!temporary.renameTo(file)) throw IOException("Cannot store the file")
+    var stored = false
+    try {
+        FileOutputStream(temporary).use {
+            it.write(bytes)
+            // The new name could otherwise reach the disk before the content does, and a power cut leave an empty file.
+            it.fd.sync()
+        }
+        stored = temporary.renameTo(file)
+    } finally {
+        if (!stored) temporary.delete()
+    }
+    if (!stored) throw IOException("Cannot store the file")
 }

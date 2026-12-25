@@ -35,7 +35,6 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SignalBars
-import com.danyt.meerkat.core.design.animated
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay

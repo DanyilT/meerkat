@@ -154,19 +154,10 @@ class HomeViewModel(
     /** Removes a tool or tab from the dashboard. It stays available under All Tools. */
     fun removeTile(route: String) = setTileOrder(uiState.value.tiles.map { it.route } - route)
 
-    /** Changes how much of the grid the tile [route] takes. */
-    fun setTileSize(route: String, size: TileSize) {
-        viewModelScope.launch { settingsRepository.setTileSize(route, size.takeIf { it != TileSize.Large }?.name) }
-    }
-
-    /** Puts tile sizes back as they were, given as route to size; tiles not listed become large. */
-    fun restoreTileSizes(sizes: Map<String, TileSize>) {
-        viewModelScope.launch {
-            // Tiles removed while editing come back with the layout, so their sizes are put back too.
-            (sizes.keys + uiState.value.tiles.map { it.route }).forEach { route ->
-                val size = sizes[route] ?: TileSize.Large
-                settingsRepository.setTileSize(route, size.takeIf { it != TileSize.Large }?.name)
-            }
-        }
+    /** Changes how much of the grid tiles take, by their routes. */
+    fun setTileSizes(sizes: Map<String, TileSize>) {
+        // Large is what a tile is without a stored size.
+        val stored = sizes.mapValues { (_, size) -> size.name.takeIf { size != TileSize.Large } }
+        viewModelScope.launch { settingsRepository.setTileSizes(stored) }
     }
 }

@@ -32,8 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,13 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,7 +64,6 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
-import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.InfoTextWithIcon
 import com.danyt.meerkat.core.design.Note
@@ -84,6 +77,8 @@ import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.settings.ThemeMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.rememberHazeState
 
 /** The dashboard: square tiles for the tools the user keeps here, with an edit mode to arrange them. */
 @Composable
@@ -101,7 +96,7 @@ fun HomeScreen(
     var sizesBeforeEdit by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // The tile whose size the bar at the bottom changes.
     var selectedTile by rememberSaveable { mutableStateOf<String?>(null) }
-    fun sizesNow() = state.tiles.filter { it.size != TileSize.Large }.map { "${it.size.name}=${it.route}" }
+    fun sizesNow() = (state.tiles + state.hidden + state.hiddenTabs).map { "${it.size.name}=${it.route}" }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     val intro = rememberIntro(intros, IntroKeys.HOME)
     // Wait for the saved layout, so the welcome lists the right tools from its first frame.
@@ -112,7 +107,7 @@ fun HomeScreen(
     }
     val revert = {
         viewModel.setTileOrder(layoutBeforeEdit)
-        viewModel.restoreTileSizes(
+        viewModel.setTileSizes(
             sizesBeforeEdit.associate { entry ->
                 entry.substringAfter('=') to TileSize.valueOf(entry.substringBefore('='))
             },
@@ -165,7 +160,7 @@ fun HomeScreen(
             onAdd = viewModel::addTile,
             onRemove = viewModel::removeTile,
             onSelect = { route -> selectedTile = route.takeIf { it != selectedTile } },
-            onResize = viewModel::setTileSize,
+            onResize = { route, size -> viewModel.setTileSizes(mapOf(route to size)) },
         ),
     )
 }
@@ -187,8 +182,9 @@ private class HomeActions(
 
 @Composable
 private fun HomeContent(state: HomeUiState, editing: Boolean, actions: HomeActions, selectedTile: String? = null) {
+    val tilesBehind = rememberHazeState()
     Box(Modifier.fillMaxSize()) {
-        HomeList(state, editing, actions, selectedTile)
+        HomeList(state, editing, actions, selectedTile, tilesBehind)
         // While editing, a bar at the bottom changes the size of the tile tapped last.
         AnimatedVisibility(
             visible = editing,
@@ -196,14 +192,14 @@ private fun HomeContent(state: HomeUiState, editing: Boolean, actions: HomeActio
             exit = if (AppTheme.animationsEnabled) slideOutVertically { it } + fadeOut() else ExitTransition.None,
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            SizeBar(state.tiles.firstOrNull { it.route == selectedTile }, actions.onResize)
+            SizeBar(state.tiles.firstOrNull { it.route == selectedTile }, actions.onResize, tilesBehind)
         }
     }
 }
 
 /** The size choices for the selected tile, or a hint to select one. Floats above the bottom edge. */
 @Composable
-private fun SizeBar(tile: HomeItem?, onResize: (String, TileSize) -> Unit) {
+private fun SizeBar(tile: HomeItem?, onResize: (String, TileSize) -> Unit, behind: HazeState) {
     val colors = AppTheme.colors
     val shape = RoundedCornerShape(28.dp)
     GlassSurface(
@@ -214,6 +210,7 @@ private fun SizeBar(tile: HomeItem?, onResize: (String, TileSize) -> Unit) {
             .clip(shape)
             .border(1.dp, colors.outline, shape),
         shape = shape,
+        hazeState = behind,
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -248,11 +245,18 @@ private val TileSize.label: Int
     }
 
 @Composable
-private fun HomeList(state: HomeUiState, editing: Boolean, actions: HomeActions, selectedTile: String?) {
+private fun HomeList(
+    state: HomeUiState,
+    editing: Boolean,
+    actions: HomeActions,
+    selectedTile: String?,
+    hazeState: HazeState,
+) {
     val animate = AppTheme.animationsEnabled
     AppScaffold(
         title = stringResource(if (editing) R.string.edit_dashboard else R.string.app_title),
         actions = { HomeBarButtons(editing, actions) },
+        hazeState = hazeState,
     ) {
         if (state.loaded && state.tiles.isEmpty() && !editing) {
             item {

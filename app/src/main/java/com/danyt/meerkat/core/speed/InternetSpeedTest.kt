@@ -11,11 +11,14 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Measures the internet connection against Cloudflare's public speed test servers (speed.cloudflare.com), which
@@ -37,10 +40,7 @@ class InternetSpeedTest(
         val colo = AtomicReference<String?>(null)
         send(SpeedProgress(SpeedPhase.Latency))
 
-        val rtts = mutableListOf<Double>()
-        repeat(LATENCY_SAMPLES) {
-            latencySample(colo)?.let(rtts::add)
-        }
+        val rtts = roundTrips(colo)
         // The first request also set up the encrypted connection, which is not latency.
         val latencies = rtts.drop(1).ifEmpty { rtts }
         if (latencies.isEmpty()) throw IOException("Cloudflare did not answer")
@@ -68,10 +68,31 @@ class InternetSpeedTest(
         send(progress.copy(phase = SpeedPhase.Done, upload = upload, current = null, bytes = used.get()))
     }.flowOn(Dispatchers.IO)
 
-    /** One small request; its time to the first answer is the round trip. Notes the data centre that answered. */
-    private fun latencySample(colo: AtomicReference<String?>): Double? = try {
+    /** The times of a few small requests. Gives up when the first ones all fail. Cancelling ends it at once. */
+    private suspend fun roundTrips(colo: AtomicReference<String?>): List<Double> {
+        val current = AtomicReference<HttpURLConnection?>()
+        return closingOnCancel(onCancel = { current.get()?.disconnect() }) {
+            val rtts = mutableListOf<Double>()
+            for (sample in 1..LATENCY_SAMPLES) {
+                ensureActive()
+                latencySample(colo, current)?.let(rtts::add)
+                if (sample == LATENCY_TRIES && rtts.isEmpty()) break
+            }
+            rtts
+        }
+    }
+
+    /**
+     * One small request; its time to the first answer is the round trip. Notes the data centre that answered, and its
+     * connection in [current], so it can be ended.
+     */
+    private fun latencySample(
+        colo: AtomicReference<String?>,
+        current: AtomicReference<HttpURLConnection?>,
+    ): Double? = try {
         val started = System.nanoTime()
         val connection = open("$base/__down?bytes=0")
+        current.set(connection)
         try {
             connection.responseCode
             val millis = (System.nanoTime() - started) / NANOS_PER_MILLI.toDouble()
@@ -154,7 +175,8 @@ class InternetSpeedTest(
             }
             val samples = mutableListOf(0L to 0L)
             while (workers.any { it.isActive }) {
-                delay(SAMPLE_MILLIS)
+                // Until the next sample, or the end: waiting on when all is through would count as time without data.
+                withTimeoutOrNull(SAMPLE_MILLIS) { workers.joinAll() }
                 val now = ((System.nanoTime() - started) / NANOS_PER_MILLI).coerceAtMost(durationMillis)
                 samples += now to counted.get()
                 onSpeed(megabitsPerSecond(counted.get(), now))
@@ -238,6 +260,9 @@ class InternetSpeedTest(
         private const val RAY_HEADER = "cf-ray"
         private const val MAX_COLO = 8
         private const val LATENCY_SAMPLES = 11
+
+        /** After so many without any answer there is no use in asking on. */
+        private const val LATENCY_TRIES = 2
         private const val STREAMS = 4
         private const val DURATION_MILLIS = 8_000L
         private const val SAMPLE_MILLIS = 200L

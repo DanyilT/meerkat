@@ -1,7 +1,6 @@
 package com.danyt.meerkat.core.design
 
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.Window
 import android.view.WindowManager
@@ -15,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -63,7 +63,7 @@ fun MatchSystemBars() {
     val light = !AppTheme.colors.isDark
     val background = AppTheme.colors.background.toArgb()
     SideEffect {
-        if (sheet == null) window.setBackgroundDrawable(ColorDrawable(background))
+        if (sheet == null) window.setBackgroundDrawable(background.toDrawable())
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.isAppearanceLightStatusBars = light
         bars.isAppearanceLightNavigationBars = light

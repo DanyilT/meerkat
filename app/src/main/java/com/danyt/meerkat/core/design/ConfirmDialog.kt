@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -95,19 +97,22 @@ private fun ConfirmDialogCard(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
             .padding(20.dp),
     ) {
-        Text(
-            text = title,
-            style = AppTheme.typography.title,
-            color = colors.label,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (message != null) {
+        // With large text or on a low screen this scrolls. The buttons below it always stay.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             Text(
-                text = message,
-                style = AppTheme.typography.body,
-                color = colors.secondaryLabel,
-                modifier = Modifier.padding(top = 6.dp),
+                text = title,
+                style = AppTheme.typography.title,
+                color = colors.label,
+                modifier = Modifier.semantics { heading() },
             )
+            if (message != null) {
+                Text(
+                    text = message,
+                    style = AppTheme.typography.body,
+                    color = colors.secondaryLabel,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (dismissLabel != null) {

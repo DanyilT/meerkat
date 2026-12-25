@@ -1,6 +1,5 @@
 package com.danyt.meerkat.feature.settings
 
-import com.danyt.meerkat.core.design.AccentPresets
 import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AccentPresets
 import com.danyt.meerkat.core.design.AppSwitch
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
@@ -173,7 +174,7 @@ private fun AccentColorContent(
                     .fillMaxWidth()
                     .clip(RowShape)
                     .border(1.dp, colors.outline, RowShape)
-                    .clickable(role = Role.Switch) { onMonochromeChange(!monochrome) }
+                    .toggleable(value = monochrome, role = Role.Switch, onValueChange = onMonochromeChange)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

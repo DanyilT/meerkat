@@ -1,6 +1,7 @@
 package com.danyt.meerkat.core.makers
 
 import android.util.Log
+import com.danyt.meerkat.core.storage.writeSafely
 import com.danyt.meerkat.core.text.isHiddenControl
 import java.io.File
 import java.io.IOException
@@ -100,21 +101,17 @@ class MakerList(private val dir: File, private val source: String = IEEE_REGISTR
         saved
     }
 
-    /** Writes the list next to the old one, then swaps it in, so a failed write never leaves half a list. */
-    private fun save(makers: Map<Int, String>): Boolean = try {
-        dir.mkdirs()
-        val partial = File(dir, "makers.tmp")
-        partial.bufferedWriter().use { out ->
-            makers.toSortedMap().forEach { (prefix, name) ->
-                out.write(prefix.toString(16).padStart(PREFIX_DIGITS, '0').uppercase())
-                out.write("\t")
-                out.write(name)
-                out.write("\n")
-            }
+    /** Stores the list. Returns false when that failed; the old one, if any, is still there then. */
+    private fun save(makers: Map<Int, String>): Boolean {
+        val lines = makers.toSortedMap().map { (prefix, name) ->
+            prefix.toString(16).padStart(PREFIX_DIGITS, '0').uppercase() + "\t" + name + "\n"
         }
-        partial.renameTo(file)
-    } catch (_: IOException) {
-        false
+        return try {
+            writeSafely(file, lines.joinToString("").encodeToByteArray())
+            true
+        } catch (_: IOException) {
+            false
+        }
     }
 
     /** Deletes the saved list. */

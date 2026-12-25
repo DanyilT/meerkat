@@ -28,7 +28,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -113,6 +112,8 @@ fun HotspotScreen(
     )
 
     val local = state.local
+    // The code goes with the hotspot, and does not come up again with the next one.
+    LaunchedEffect(local is HotspotState.On) { if (local !is HotspotState.On) showQr = false }
     if (showQr && local is HotspotState.On && local.ssid != null) {
         // The card takes the code's own background, so the code sits on one plain surface.
         InfoDialog(

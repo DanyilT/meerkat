@@ -10,9 +10,7 @@ import com.danyt.meerkat.core.net.formatAddressInput
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.help.PortsHelpDialog
 import com.danyt.meerkat.core.design.HelpButton
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

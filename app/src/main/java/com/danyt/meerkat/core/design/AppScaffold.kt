@@ -98,6 +98,7 @@ private val TitleAutoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontS
  * this. Screens use it to go back, alongside the system back gesture.
  * @param actions buttons on the right of the title, for example [IconButton]s.
  * @param listState scroll state, hoist it to control or observe scrolling.
+ * @param hazeState what the top row blurs: the list. Hoist it for something else that floats above the list.
  * @param content list items placed below the top row.
  */
 @Composable
@@ -107,10 +108,10 @@ fun AppScaffold(
     onTitleClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
+    hazeState: HazeState = rememberHazeState(),
     content: LazyListScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
-    val hazeState = rememberHazeState()
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val topInset = insets.calculateTopPadding()
     val collapsePx = with(LocalDensity.current) { CollapseDistance.toPx() }

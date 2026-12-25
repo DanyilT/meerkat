@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
  *
  * @param options labels, in display order. Works best with two to four short labels.
  * @param selectedIndex index of the selected option.
- * @param onSelected called with the index of the tapped option.
+ * @param onSelected called with the index of the tapped option, also when it is the selected one.
  */
 @Composable
 fun SegmentedControl(

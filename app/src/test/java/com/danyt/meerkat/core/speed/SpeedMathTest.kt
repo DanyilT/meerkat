@@ -29,6 +29,13 @@ class SpeedMathTest {
     }
 
     @Test
+    fun steadySpeedWithLittleLeftAfterTheWarmup() {
+        // A gigabit that reached the data limit at 1.7 s: the last 0.1 s alone say nothing.
+        val samples = listOf(0L to 0L, 800L to 100_000_000L, 1_600L to 200_000_000L, 1_700L to 209_700_000L)
+        assertEquals(986.8, steadySpeed(samples, warmupMillis = 1_500)!!, 0.1)
+    }
+
+    @Test
     fun medianAndJitter() {
         assertEquals(12.0, median(listOf(30.0, 12.0, 10.0))!!, 0.0)
         assertEquals(11.0, median(listOf(10.0, 12.0))!!, 0.0)

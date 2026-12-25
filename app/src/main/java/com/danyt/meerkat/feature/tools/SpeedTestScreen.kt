@@ -3,7 +3,6 @@ package com.danyt.meerkat.feature.tools
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,10 +18,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +42,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
@@ -64,7 +67,7 @@ import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.net.LocalNetwork
-import com.danyt.meerkat.core.net.isOnLocalNetwork
+import com.danyt.meerkat.core.net.formatAddressInput
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalAccess
@@ -80,7 +83,9 @@ import com.danyt.meerkat.core.speed.LanSpeedServer
 import com.danyt.meerkat.core.speed.SpeedPhase
 import com.danyt.meerkat.core.speed.SpeedProgress
 import kotlin.math.ln
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -91,6 +96,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Which connection the test measures. */
 enum class SpeedMode { Internet, Lan }
@@ -140,23 +146,23 @@ class SpeedTestViewModel(
     private var job: Job? = null
 
     fun setMode(mode: SpeedMode) {
+        // A tap on the one that is chosen must not end a test.
+        if (mode == _state.value.mode) return
         stop()
-        _state.update {
-            it.copy(mode = mode, progress = null, failed = false, mobileData = localNetwork.isOnMobileData())
-        }
+        _state.update { it.copy(mode = mode, progress = null, failed = false) }
     }
 
+    /** Looks again whether the internet is reached over mobile data, which the user is warned about. */
+    fun refreshNetwork() = _state.update { it.copy(mobileData = localNetwork.isOnMobileData()) }
+
     fun setRole(role: LanRole) {
+        if (role == _state.value.role) return
         stop()
         _state.update { it.copy(role = role, progress = null, failed = false) }
     }
 
     fun setLanAddress(text: String) = _state.update {
-        it.copy(
-            lanAddress = text.filter { c -> c.isDigit() || c == '.' }.take(MAX_ADDRESS),
-            failed = false,
-            notLocal = false,
-        )
+        it.copy(lanAddress = text, failed = false, notLocal = false)
     }
 
     /** Records the user's answer to the internet test's request; withdrawing stops a running test. */
@@ -175,11 +181,10 @@ class SpeedTestViewModel(
     fun startLan() {
         val text = _state.value.lanAddress
         val address = parseNumericAddress(text)
-        if (address == null || !address.isOnLocalNetwork()) {
-            _state.update { it.copy(notLocal = true) }
-            return
+        viewModelScope.launch {
+            val local = address != null && withContext(Dispatchers.IO) { localNetwork.isLocal(address) }
+            if (local) run(lanClient.test(address), server = text) else _state.update { it.copy(notLocal = true) }
         }
-        run(lanClient.test(address), server = text)
     }
 
     private fun run(test: Flow<SpeedProgress>, server: String?) {
@@ -188,6 +193,7 @@ class SpeedTestViewModel(
             it.copy(
                 running = true,
                 failed = false,
+                notLocal = false,
                 progress = SpeedProgress(SpeedPhase.Latency, server = server),
                 startedAt = System.currentTimeMillis(),
             )
@@ -228,7 +234,6 @@ class SpeedTestViewModel(
     }
 
     private companion object {
-        const val MAX_ADDRESS = 15
         const val MAX_TESTS = 10
     }
 }
@@ -245,6 +250,16 @@ fun SpeedTestScreen(
     val consent by viewModel.consent.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LeaveEffect(viewModel::leaveScreen)
+    // Wi-Fi can be switched from the quick settings without leaving the app, so look again every few seconds.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.refreshNetwork()
+                delay(NETWORK_REFRESH_MILLIS)
+            }
+        }
+    }
     // Waiting ends with the display, and the other device may be a walk away.
     KeepScreenOn(state.listening)
     // Local tests need Android's local network permission; the action runs once it is given.
@@ -263,7 +278,7 @@ fun SpeedTestScreen(
     }
     val intro = rememberIntro(intros, IntroKeys.SPEED)
     val resources = LocalResources.current
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     AppScaffold(
         title = stringResource(R.string.tool_speed_title),
         onTitleClick = onBack,
@@ -279,7 +294,7 @@ fun SpeedTestScreen(
         }
         when {
             state.mode == SpeedMode.Internet && consent == false -> item(key = "consent") {
-                ConsentCard(onAgree = { viewModel.setConsent(true) })
+                Column { ConsentCard(onAgree = { viewModel.setConsent(true) }) }
             }
             state.mode == SpeedMode.Internet && consent == true -> item(key = "internet") {
                 Column(ToolInset, verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -304,7 +319,7 @@ fun SpeedTestScreen(
                 }
             }
             state.mode == SpeedMode.Lan -> item(key = "lan") {
-                Column(ToolInset, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     SegmentedControl(
                         options = listOf(
                             stringResource(R.string.tool_speed_role_test),
@@ -312,40 +327,15 @@ fun SpeedTestScreen(
                         ),
                         selectedIndex = state.role.ordinal,
                         onSelected = { viewModel.setRole(LanRole.entries[it]) },
+                        modifier = ToolInset,
                     )
                     if (state.role == LanRole.Test) {
-                        val complete = state.lanAddress.count { it == '.' } == 3
-                        TextField(
-                            value = state.lanAddress,
-                            onValueChange = viewModel::setLanAddress,
-                            label = stringResource(R.string.tool_speed_other_device),
-                            placeholder = stringResource(R.string.tool_speed_other_placeholder),
-                            enabled = !state.running,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Phone,
-                                imeAction = ImeAction.Go,
-                            ),
-                            keyboardActions = KeyboardActions(onGo = { if (complete) local(viewModel::startLan) }),
-                            clearable = true,
+                        TestPanel(
+                            state = state,
+                            onAddress = viewModel::setLanAddress,
+                            onStart = { local(viewModel::startLan) },
+                            onStop = viewModel::stop,
                         )
-                        SpeedResults(state.progress, state.running)
-                        if (state.running) {
-                            PrimaryButton(
-                                text = stringResource(R.string.action_stop),
-                                onClick = viewModel::stop,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        } else {
-                            PrimaryButton(
-                                text = stringResource(R.string.tool_speed_start),
-                                onClick = { local(viewModel::startLan) },
-                                enabled = complete,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (state.failed) Note(stringResource(R.string.tool_speed_lan_failed))
-                        if (state.notLocal) Note(stringResource(R.string.tool_speed_lan_not_local))
-                        Note(stringResource(R.string.tool_speed_lan_hint))
                     } else {
                         WaitPanel(state, onStart = { local(viewModel::startWaiting) }, onStop = viewModel::stop)
                     }
@@ -355,8 +345,7 @@ fun SpeedTestScreen(
     }
 
     ToolReport(
-        // After Android closes the app in the background the sheet's state comes back, but not the result.
-        visible = showReport && state.hasReport(),
+        visible = showReport,
         viewModel = viewModel,
         report = { speedReport(resources, state) },
         onDismiss = { showReport = false },
@@ -375,29 +364,30 @@ fun SpeedTestScreen(
 @Composable
 private fun ConsentCard(onAgree: () -> Unit) {
     val colors = AppTheme.colors
-    var ticked by rememberSaveable { mutableStateOf(false) }
+    // Not saved: whoever takes the agreement back and is asked again has to tick it again.
+    var ticked by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    Column(ToolInset, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GroupedSection(header = stringResource(R.string.tool_speed_consent_header)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(
-                    R.string.tool_speed_consent_what,
-                    R.string.tool_speed_consent_ip,
-                    R.string.tool_speed_consent_results,
-                    R.string.tool_speed_consent_data,
-                ).forEach { line ->
-                    Row {
-                        Box(
-                            Modifier
-                                .padding(top = 8.dp, end = 10.dp)
-                                .size(5.dp)
-                                .background(colors.secondaryLabel, RoundedCornerShape(50)),
-                        )
-                        Text(stringResource(line), style = AppTheme.typography.subhead, color = colors.label)
-                    }
+    GroupedSection(header = stringResource(R.string.tool_speed_consent_header)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                R.string.tool_speed_consent_what,
+                R.string.tool_speed_consent_ip,
+                R.string.tool_speed_consent_results,
+                R.string.tool_speed_consent_data,
+            ).forEach { line ->
+                Row {
+                    Box(
+                        Modifier
+                            .padding(top = 8.dp, end = 10.dp)
+                            .size(5.dp)
+                            .background(colors.secondaryLabel, RoundedCornerShape(50)),
+                    )
+                    Text(stringResource(line), style = AppTheme.typography.subhead, color = colors.label)
                 }
             }
         }
+    }
+    Column(ToolInset, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(
             text = stringResource(R.string.tool_speed_cloudflare_policy),
             // No browser (some work profiles) would throw; then the tap does nothing.
@@ -425,7 +415,7 @@ private fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Checkbox) { onChange(!checked) }
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -532,6 +522,46 @@ private fun SpeedGauge(current: Double?, phase: SpeedPhase?) {
     }
 }
 
+/** The side of a test between two devices that measures: the other device's address, and the results. */
+@Composable
+private fun TestPanel(state: SpeedUiState, onAddress: (String) -> Unit, onStart: () -> Unit, onStop: () -> Unit) {
+    Column(ToolInset, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val complete = state.lanAddress.count { it == '.' } == 3
+        TextField(
+            value = state.lanAddress,
+            onValueChange = onAddress,
+            transformInput = { old, new -> formatAddressInput(old, new, allowRange = false) },
+            label = stringResource(R.string.tool_speed_other_device),
+            placeholder = stringResource(R.string.tool_speed_other_placeholder),
+            enabled = !state.running,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Phone,
+                imeAction = ImeAction.Go,
+            ),
+            keyboardActions = KeyboardActions(onGo = { if (complete) onStart() }),
+            clearable = true,
+        )
+        SpeedResults(state.progress, state.running)
+        if (state.running) {
+            PrimaryButton(
+                text = stringResource(R.string.action_stop),
+                onClick = onStop,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            PrimaryButton(
+                text = stringResource(R.string.tool_speed_start),
+                onClick = onStart,
+                enabled = complete,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (state.failed) Note(stringResource(R.string.tool_speed_lan_failed))
+        if (state.notLocal) Note(stringResource(R.string.tool_speed_lan_not_local))
+        Note(stringResource(R.string.tool_speed_lan_hint))
+    }
+}
+
 /** Waiting for another device to test this one: the address to type over there, and the tests so far. */
 @Composable
 private fun WaitPanel(state: SpeedUiState, onStart: () -> Unit, onStop: () -> Unit) {
@@ -543,12 +573,12 @@ private fun WaitPanel(state: SpeedUiState, onStart: () -> Unit, onStop: () -> Un
                     subtitle = stringResource(R.string.tool_speed_waiting_hint, LAN_SPEED_PORT),
                 )
             }
-            PrimaryButton(stringResource(R.string.tool_speed_stop_waiting), onStop, Modifier.fillMaxWidth())
+            PrimaryButton(stringResource(R.string.tool_speed_stop_waiting), onStop, ToolInset.fillMaxWidth())
         } else {
-            Note(stringResource(R.string.tool_speed_wait_about))
-            PrimaryButton(stringResource(R.string.tool_speed_start_waiting), onStart, Modifier.fillMaxWidth())
+            Note(stringResource(R.string.tool_speed_wait_about), ToolInset)
+            PrimaryButton(stringResource(R.string.tool_speed_start_waiting), onStart, ToolInset.fillMaxWidth())
         }
-        if (state.failed) Note(stringResource(R.string.tool_speed_wait_failed))
+        if (state.failed) Note(stringResource(R.string.tool_speed_wait_failed), ToolInset)
         if (state.tests.isNotEmpty()) {
             GroupedSection(header = stringResource(R.string.tool_speed_tests_here)) {
                 val none = stringResource(R.string.tool_none)
@@ -568,6 +598,7 @@ private fun WaitPanel(state: SpeedUiState, onStart: () -> Unit, onStop: () -> Un
     }
 }
 
+private const val NETWORK_REFRESH_MILLIS = 3_000L
 private const val GAUGE_MAX = 1_000.0
 private const val BYTES_PER_MB = 1_000_000
 private const val CLOUDFLARE_PRIVACY = "https://www.cloudflare.com/privacypolicy/"

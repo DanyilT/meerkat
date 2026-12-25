@@ -5,7 +5,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.os.storage.StorageManager
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.danyt.meerkat.core.device.DeviceInfoReader
 import com.danyt.meerkat.core.help.Intros
@@ -31,6 +30,7 @@ import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.hasScreenLock
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.SettingsRepository
+import com.danyt.meerkat.core.settings.openSettings
 import com.danyt.meerkat.core.speed.InternetSpeedTest
 import com.danyt.meerkat.core.speed.LanSpeedClient
 import com.danyt.meerkat.core.speed.LanSpeedServer
@@ -57,7 +57,7 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     val settingsRepository: SettingsRepository by lazy {
-        SettingsRepository(PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("settings") })
+        SettingsRepository(openSettings { appContext.preferencesDataStoreFile("settings") })
     }
 
     /** Runs work that must outlive a single screen, such as a scan in progress. */

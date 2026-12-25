@@ -108,4 +108,7 @@ data class SavedScanOptions(
  * @property broadcast where the magic packet is sent: usually the network's broadcast address.
  * @property port the UDP port, usually 9.
  */
-data class WakeDevice(val name: String, val mac: String, val broadcast: String, val port: Int)
+data class WakeDevice(val name: String, val mac: String, val broadcast: String, val port: Int) {
+    /** What the device is called: its name, or its address when it has none. */
+    val label: String get() = name.ifBlank { mac }
+}

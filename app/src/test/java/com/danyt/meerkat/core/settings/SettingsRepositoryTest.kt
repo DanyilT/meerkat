@@ -1,7 +1,6 @@
 package com.danyt.meerkat.core.settings
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -25,7 +24,7 @@ class SettingsRepositoryTest {
     /** Runs [block] against a store backed by [file], then shuts the store down so the file can be reopened. */
     private fun withStore(file: File, block: suspend (DataStore<Preferences>) -> Unit) = runBlocking {
         val job = Job()
-        val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) { file }
+        val store = openSettings(CoroutineScope(Dispatchers.IO + job)) { file }
         try {
             block(store)
         } finally {
@@ -38,6 +37,32 @@ class SettingsRepositoryTest {
     @Test
     fun `emits defaults when nothing is stored`() = withStore(newFile()) { store ->
         assertEquals(AppSettings(), SettingsRepository(store).settings.first())
+    }
+
+    @Test
+    fun `a damaged file means the defaults, and can be written again`() {
+        val file = newFile().apply { writeBytes(byteArrayOf(12, 34, 56, 78, 90)) }
+        withStore(file) { store ->
+            val repository = SettingsRepository(store)
+            assertEquals(AppSettings(), repository.settings.first())
+            repository.setThemeMode(ThemeMode.Dark)
+        }
+        withStore(file) { assertEquals(ThemeMode.Dark, SettingsRepository(it).settings.first().themeMode) }
+    }
+
+    @Test
+    fun `a change that cannot be stored is only lost`() {
+        // A folder in the place of the file cannot be written.
+        val file = newFile().apply { mkdirs() }
+        withStore(file) { SettingsRepository(it).setThemeMode(ThemeMode.Dark) }
+    }
+
+    @Test
+    fun `tile sizes are changed together, and others stay`() = withStore(newFile()) { store ->
+        val repository = SettingsRepository(store)
+        repository.setTileSizes(mapOf("lan" to "Small", "nearby?tab=wifi" to "Wide", "ports" to null))
+        repository.setTileSizes(mapOf("lan" to null, "ssh" to "Small"))
+        assertEquals(mapOf("nearby?tab=wifi" to "Wide", "ssh" to "Small"), repository.settings.first().tileSizes)
     }
 
     @Test

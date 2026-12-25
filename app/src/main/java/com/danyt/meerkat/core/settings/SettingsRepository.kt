@@ -1,7 +1,9 @@
 package com.danyt.meerkat.core.settings
 
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -9,11 +11,26 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+
+/** Opens the settings kept in [file]. A damaged file is replaced by an empty one, so they are back at the defaults. */
+fun openSettings(
+    scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+    file: () -> File,
+): DataStore<Preferences> = PreferenceDataStoreFactory.create(
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+    scope = scope,
+    produceFile = file,
+)
 
 /**
  * Reads and writes [AppSettings] in a Preferences DataStore.
@@ -28,9 +45,21 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         .map(::toSettings)
         .distinctUntilChanged()
 
+    /**
+     * Changes the settings. Where that is not possible, as on a full disk, the change is lost, and nothing else: no
+     * setting is worth ending the app for, with all that runs in it.
+     */
+    private suspend fun write(change: (MutablePreferences) -> Unit) {
+        try {
+            dataStore.edit { change(it) }
+        } catch (_: IOException) {
+            // It stays as it was.
+        }
+    }
+
     /** Persists the light, dark, or system theme choice. */
     suspend fun setThemeMode(mode: ThemeMode) {
-        dataStore.edit { it[Keys.themeMode] = mode.name }
+        write { it[Keys.themeMode] = mode.name }
     }
 
     /**
@@ -38,7 +67,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
      * forced to opaque.
      */
     suspend fun setAccent(argb: Int, monochrome: Boolean) {
-        dataStore.edit {
+        write {
             it[Keys.accentColor] = argb or OPAQUE_ALPHA
             it[Keys.monochrome] = monochrome
         }
@@ -46,33 +75,33 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     /** Persists whether animations are shown. */
     suspend fun setAnimationsEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.animationsEnabled] = enabled }
+        write { it[Keys.animationsEnabled] = enabled }
     }
 
     /** Persists whether blur effects are drawn. */
     suspend fun setBlurEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.blurEnabled] = enabled }
+        write { it[Keys.blurEnabled] = enabled }
     }
 
     /** Persists which tools are on the dashboard and in what order, by route. An empty list means no tiles. */
     suspend fun setDashboardTiles(routes: List<String>) {
-        dataStore.edit { it[Keys.dashboardTiles] = routes.distinct().joinToString(ROUTE_SEPARATOR) }
+        write { it[Keys.dashboardTiles] = routes.distinct().joinToString(ROUTE_SEPARATOR) }
     }
 
     /** Persists the scope guard list. Blank entries and repeats are dropped; the order is kept. */
     suspend fun setAuthorizedRanges(ranges: List<String>) {
         val clean = ranges.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        dataStore.edit { it[Keys.authorizedRanges] = clean.joinToString(RANGE_SEPARATOR) }
+        write { it[Keys.authorizedRanges] = clean.joinToString(RANGE_SEPARATOR) }
     }
 
     /** Persists whether the MAC address privacy tip should stay hidden. */
     suspend fun setMacTipDismissed(dismissed: Boolean) {
-        dataStore.edit { it[Keys.macTipDismissed] = dismissed }
+        write { it[Keys.macTipDismissed] = dismissed }
     }
 
     /** Persists the network scanner's Custom profile, in a single write. */
     suspend fun setCustomScan(options: SavedScanOptions) {
-        dataStore.edit {
+        write {
             it[Keys.scanPing] = options.ping
             it[Keys.scanTcpPorts] = options.tcpPorts
             it[Keys.scanUdpPorts] = options.udpPorts
@@ -97,7 +126,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         tabs: Map<String, List<String>> = emptyMap(),
         soon: List<String> = emptyList(),
     ) {
-        dataStore.edit { preferences ->
+        write { preferences ->
             val layoutBefore = preferences[Keys.dashboardTiles]?.split(ROUTE_SEPARATOR)?.filter { it.isNotEmpty() }
             val toolsBefore = preferences[Keys.knownTools] ?: layoutBefore?.filter { it in built }?.toSet()
             reconcileNewTabs(tabs, toolsBefore, preferences[Keys.knownTabs])?.let { update ->
@@ -110,25 +139,26 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 known = preferences[Keys.knownTools],
                 fresh = preferences[Keys.newTools].orEmpty(),
                 soon = soon,
-            ) ?: return@edit
+            ) ?: return@write
             update.layout?.let { preferences[Keys.dashboardTiles] = it.joinToString(ROUTE_SEPARATOR) }
             preferences[Keys.knownTools] = update.known
             preferences[Keys.newTools] = update.fresh
         }
     }
 
-    /** Sets the size of the dashboard tile [id], by the size's name; null makes it large again. */
-    suspend fun setTileSize(id: String, size: String?) {
-        dataStore.edit { preferences ->
+    /** Sets the sizes of dashboard tiles in a single write: by tile id, the size's name, or null for large. */
+    suspend fun setTileSizes(sizes: Map<String, String?>) {
+        write { preferences ->
             // Stored as "size=id", because ids such as "nearby?tab=wifi" contain "=" themselves.
-            val others = preferences[Keys.tileSizes].orEmpty().filterNot { it.substringAfter(ENTRY_SEPARATOR) == id }
-            preferences[Keys.tileSizes] = others.toSet() + listOfNotNull(size?.let { "$it$ENTRY_SEPARATOR$id" })
+            val others = preferences[Keys.tileSizes].orEmpty().filterNot { it.substringAfter(ENTRY_SEPARATOR) in sizes }
+            val changed = sizes.mapNotNull { (id, size) -> size?.let { "$it$ENTRY_SEPARATOR$id" } }
+            preferences[Keys.tileSizes] = (others + changed).toSet()
         }
     }
 
     /** Saves the Wake-on-LAN devices, in order. */
     suspend fun setWakeDevices(devices: List<WakeDevice>) {
-        dataStore.edit { preferences ->
+        write { preferences ->
             // One device per line, its fields split by tabs, which the fields themselves never hold.
             preferences[Keys.wakeDevices] = devices.joinToString(RANGE_SEPARATOR) { device ->
                 listOf(device.name, device.mac, device.broadcast, device.port.toString())
@@ -139,22 +169,22 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     /** Remembers the size of the text in terminals, in sp. */
     suspend fun setTerminalTextSize(size: Float) {
-        dataStore.edit { it[Keys.terminalTextSize] = size }
+        write { it[Keys.terminalTextSize] = size }
     }
 
     /** Remembers that the user was told what the notification of an SSH connection is for. */
     suspend fun setSshNotificationExplained() {
-        dataStore.edit { it[Keys.sshNotificationExplained] = true }
+        write { it[Keys.sshNotificationExplained] = true }
     }
 
     /** Remembers whether the user agreed to the internet speed test contacting Cloudflare. */
     suspend fun setSpeedTestConsent(agreed: Boolean) {
-        dataStore.edit { it[Keys.speedTestConsent] = agreed }
+        write { it[Keys.speedTestConsent] = agreed }
     }
 
     /** Removes the "New" badge from a tool, once the user has opened it. */
     suspend fun markToolOpened(route: String) {
-        dataStore.edit { preferences ->
+        write { preferences ->
             val fresh = preferences[Keys.newTools].orEmpty()
             if (route in fresh) preferences[Keys.newTools] = fresh - route
         }
@@ -162,61 +192,61 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     /** Persists whether screens introduce themselves and show an info button. */
     suspend fun setIntrosEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.introsEnabled] = enabled }
+        write { it[Keys.introsEnabled] = enabled }
     }
 
     /** Remembers that the introduction with [key] was acknowledged. */
     suspend fun markIntroSeen(key: String) {
-        dataStore.edit { it[Keys.seenIntros] = it[Keys.seenIntros].orEmpty() + key }
+        write { it[Keys.seenIntros] = it[Keys.seenIntros].orEmpty() + key }
     }
 
     /** Forgets which introductions were acknowledged, so every screen introduces itself once more. */
     suspend fun resetIntros() {
-        dataStore.edit { it.remove(Keys.seenIntros) }
+        write { it.remove(Keys.seenIntros) }
     }
 
     /**
      * Sets the tab the tool at [route] opens on: a tab key, [AppSettings.LAST_TAB], or null for its first tab.
      */
     suspend fun setStartTab(route: String, tab: String?) {
-        dataStore.edit { it[Keys.startTabs] = withEntry(it[Keys.startTabs], route, tab) }
+        write { it[Keys.startTabs] = withEntry(it[Keys.startTabs], route, tab) }
     }
 
     /** Remembers [tab] as the one the user looked at last in the tool at [route]. */
     suspend fun setLastTab(route: String, tab: String) {
-        dataStore.edit { it[Keys.lastTabs] = withEntry(it[Keys.lastTabs], route, tab) }
+        write { it[Keys.lastTabs] = withEntry(it[Keys.lastTabs], route, tab) }
     }
 
     /** Whether the Nearby tool hides Bluetooth devices that announce no name. */
     suspend fun setHideUnnamedBluetooth(hide: Boolean) {
-        dataStore.edit { it[Keys.hideUnnamedBluetooth] = hide }
+        write { it[Keys.hideUnnamedBluetooth] = hide }
     }
 
     /** Whether the NFC reader reads and shows a bank card's number and expiry date. */
     suspend fun setShowCardDetails(show: Boolean) {
-        dataStore.edit { it[Keys.showCardDetails] = show }
+        write { it[Keys.showCardDetails] = show }
     }
 
     /** Whether the Nearby tool's Bluetooth filter applies to its distance map too. */
     suspend fun setBluetoothFilterOnMap(apply: Boolean) {
-        dataStore.edit { it[Keys.bluetoothFilterOnMap] = apply }
+        write { it[Keys.bluetoothFilterOnMap] = apply }
     }
 
     /** Remembers the Wi-Fi band the user picked on the channel chart. */
     suspend fun setChannelChartBand(band: String) {
-        dataStore.edit { it[Keys.channelChartBand] = band }
+        write { it[Keys.channelChartBand] = band }
     }
 
     /** Saves the Nearby tool's Wi-Fi filter, replacing the one saved before. Keys must not contain "=". */
     suspend fun setWifiFilter(entries: Map<String, String>) {
-        dataStore.edit { preferences ->
+        write { preferences ->
             preferences[Keys.wifiFilter] = entries.map { (key, value) -> key + ENTRY_SEPARATOR + value }.toSet()
         }
     }
 
     /** Remembers whether the section with [key] is folded away. */
     suspend fun setSectionFolded(key: String, folded: Boolean) {
-        dataStore.edit {
+        write {
             val current = it[Keys.foldedSections].orEmpty()
             it[Keys.foldedSections] = if (folded) current + key else current - key
         }

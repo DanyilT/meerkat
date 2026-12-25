@@ -97,7 +97,7 @@ class WakeViewModel(
             } catch (_: SecurityException) {
                 false
             }
-            _result.value = WakeResult(device.name.ifBlank { device.mac }, sent)
+            _result.value = WakeResult(device.label, sent)
         }
     }
 
@@ -167,7 +167,7 @@ fun WakeScreen(viewModel: WakeViewModel, intros: Intros, onBack: () -> Unit) {
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         GroupedRow(
-                            title = device.name.ifBlank { device.mac },
+                            title = device.label,
                             subtitle = listOfNotNull(
                                 device.mac.takeIf { device.name.isNotBlank() },
                                 stringResource(R.string.tool_wol_via, device.broadcast, device.port),
@@ -223,7 +223,7 @@ fun WakeScreen(viewModel: WakeViewModel, intros: Intros, onBack: () -> Unit) {
     }
     deleting?.let { index ->
         ConfirmDialog(
-            title = stringResource(R.string.tool_wol_delete_title, devices.getOrNull(index)?.name.orEmpty()),
+            title = stringResource(R.string.tool_wol_delete_title, devices.getOrNull(index)?.label.orEmpty()),
             confirmLabel = stringResource(R.string.action_delete),
             destructive = true,
             onConfirm = {

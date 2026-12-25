@@ -375,7 +375,7 @@ fun FocusWhenOpen(focus: FocusRequester) {
  * A [TextField] for something secret. It shows dots, and a button at its right end shows the text instead. The keyboard
  * is told not to learn what is typed.
  *
- * @param onDone called for the action key of the keyboard, which shows [imeAction].
+ * @param onDone called for the action key of the keyboard, which shows [imeAction]. Without it the keyboard closes.
  */
 @Composable
 fun PasswordField(
@@ -386,7 +386,7 @@ fun PasswordField(
     placeholder: String? = null,
     error: String? = null,
     imeAction: ImeAction = ImeAction.Done,
-    onDone: () -> Unit = {},
+    onDone: (() -> Unit)? = null,
 ) {
     var shown by remember { mutableStateOf(false) }
     TextField(
@@ -402,7 +402,8 @@ fun PasswordField(
             imeAction = imeAction,
         ),
         // "Next" is not among them: without an action of its own it goes on to the next field.
-        keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }),
+        keyboardActions = onDone?.let { done -> KeyboardActions(onDone = { done() }, onGo = { done() }) }
+            ?: KeyboardActions.Default,
         visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
         trailing = {
             FieldButton(

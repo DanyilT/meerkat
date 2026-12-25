@@ -32,13 +32,15 @@ fun megabitsPerSecond(bytes: Long, millis: Long): Double = if (millis <= 0) 0.0 
 
 /**
  * The speed of a transfer from samples of (time in milliseconds since start, total bytes so far). The first
- * [warmupMillis] are left out, since TCP starts slowly and would pull the result down.
+ * [warmupMillis] are left out, since TCP starts slowly and would pull the result down. Where little is left after
+ * them, as on a fast connection that is through early, the whole run counts: one piece of data more or less would
+ * decide otherwise.
  */
 fun steadySpeed(samples: List<Pair<Long, Long>>, warmupMillis: Long): Double? {
     if (samples.size < 2) return null
-    val start = samples.firstOrNull { it.first >= warmupMillis } ?: samples.first()
     val end = samples.last()
-    if (end.first <= start.first) return megabitsPerSecond(end.second, end.first)
+    val start = samples.firstOrNull { it.first >= warmupMillis && end.first - it.first >= MIN_STEADY_MILLIS }
+        ?: samples.first()
     return megabitsPerSecond(end.second - start.second, end.first - start.first)
 }
 
@@ -55,3 +57,4 @@ fun jitter(values: List<Double>): Double? =
     values.zipWithNext { a, b -> abs(b - a) }.takeIf { it.isNotEmpty() }?.average()
 
 private const val BITS = 8.0
+private const val MIN_STEADY_MILLIS = 1_000L
