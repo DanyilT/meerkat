@@ -399,6 +399,8 @@ private fun fit(measurer: TextMeasurer, text: String, area: Rect, style: TextSty
     val maxHeight = area.height - padding * 2
     if (maxWidth <= 0 || maxHeight <= 0) return null
     val words = text.split(' ', '\n').filter { it.isNotEmpty() }
+    // Some devices do not say what a part is called.
+    if (words.isEmpty()) return null
     LABEL_SIZES.forEach { size ->
         val sized = style.copy(fontSize = size.sp)
         if (words.maxOf { measurer.measure(it, sized).size.width } > maxWidth) return@forEach

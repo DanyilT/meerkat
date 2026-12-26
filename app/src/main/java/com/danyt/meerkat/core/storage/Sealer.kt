@@ -2,6 +2,7 @@ package com.danyt.meerkat.core.storage
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import java.io.ByteArrayOutputStream
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.ProviderException
@@ -40,14 +41,29 @@ class AesGcmSealer(private val key: () -> SecretKey) : Sealer {
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val nonce = cipher.iv
         check(nonce.size == NONCE_BYTES) { "Unexpected nonce length" }
-        nonce + cipher.doFinal(plain)
+        nonce + cipher.run(plain, from = 0)
     }
 
     override fun open(sealed: ByteArray): ByteArray = orSecurityException {
         if (sealed.size < NONCE_BYTES + TAG_BITS / 8) throw AEADBadTagException("Sealed data is too short")
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, sealed, 0, NONCE_BYTES))
-        cipher.doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
+        cipher.run(sealed, from = NONCE_BYTES)
+    }
+
+    /**
+     * Sends [input] through this cipher, a piece at a time: given more than two of its own pieces at once, the Keystore
+     * of Android 7 loses what is between the first and the last, and says nothing.
+     */
+    private fun Cipher.run(input: ByteArray, from: Int): ByteArray {
+        val output = ByteArrayOutputStream(input.size + TAG_BITS / 8)
+        for (at in from until input.size step PIECE_BYTES) {
+            // Null while the cipher keeps everything to itself.
+            update(input, at, minOf(PIECE_BYTES, input.size - at))?.let { output.write(it, 0, it.size) }
+        }
+        val rest = doFinal()
+        output.write(rest, 0, rest.size)
+        return output.toByteArray()
     }
 
     /** The Android Keystore reports some of its troubles as a runtime exception, which nobody expects. */
@@ -61,6 +77,9 @@ class AesGcmSealer(private val key: () -> SecretKey) : Sealer {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val NONCE_BYTES = 12
         const val TAG_BITS = 128
+
+        /** What the Keystore takes in one piece. */
+        const val PIECE_BYTES = 64 * 1024
     }
 }
 

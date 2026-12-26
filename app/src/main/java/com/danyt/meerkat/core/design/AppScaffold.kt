@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,6 +123,13 @@ fun AppScaffold(
         }
     }
     val sideInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+    // A list keeps the item it begins with where it is, so what comes in above it, such as entries that were read a
+    // moment later, would be out of sight. One that stands at its top is to stay there.
+    SideEffect {
+        val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        // Not under a finger: it would end the scrolling.
+        if (atTop && !listState.isScrollInProgress) listState.requestScrollToItem(0)
+    }
 
     // Capturing the list for blur has a cost, so it is skipped entirely while blur is off or unsupported.
     val blurSource = if (isBlurSupported()) Modifier.hazeSource(hazeState) else Modifier
