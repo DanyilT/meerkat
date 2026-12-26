@@ -225,8 +225,11 @@ class ShellSessionTest {
         }
     }
 
-    /** Whether the last line is a prompt that waits. */
-    private fun isWaiting() = session.state.value.running == null && shown().lastOrNull()?.endsWith("$") == true
+    /** Whether the last line is a prompt that waits, and the lines [fit]. One look at them, as they can change. */
+    private fun isWaiting(fit: (List<String>) -> Boolean = { true }): Boolean {
+        val lines = shown()
+        return session.state.value.running == null && lines.lastOrNull()?.endsWith("$") == true && fit(lines)
+    }
 
     /** Enters [line] and gives what is printed until the next prompt, without the line itself. */
     private fun enter(typed: String): List<String> = runBlocking {
@@ -236,9 +239,9 @@ class ShellSessionTest {
         session.type(CLEAR_LINE)
         val before = history.lines.size
         session.type("clear\r")
-        until("an empty screen") { shown().size == 1 && isWaiting() }
+        until("an empty screen") { isWaiting { it.size == 1 } }
         session.type(line + "\r")
-        until("the end of $line") { isWaiting() && shown().size > 1 }
+        until("the end of $line") { isWaiting { it.size > 1 } }
         assertTrue(history.lines.size >= before)
         shown().drop(1).dropLast(1)
     }
@@ -247,7 +250,7 @@ class ShellSessionTest {
     private fun enterBoth(first: String, second: String): List<String> = runBlocking {
         val before = enter(first).size + 2
         session.type(second + "\r")
-        until("the end of $second") { isWaiting() && shown().size > before }
+        until("the end of $second") { isWaiting { it.size > before } }
         shown().drop(before).dropLast(1)
     }
 
@@ -281,7 +284,7 @@ class ShellSessionTest {
         delay(50)
         assertEquals("Passphrase?", shown().last())
         session.type("\r")
-        until("the answer") { isWaiting() && shown().size > 2 }
+        until("the answer") { isWaiting { it.size > 2 } }
         assertEquals(listOf("Passphrase?", "It is hunter3"), shown().takeLast(3).dropLast(1))
     }
 
@@ -292,7 +295,7 @@ class ShellSessionTest {
         session.type("ask | ask\r")
         until("the first question") { shown().last().startsWith("Name?") }
         repeat(2) { session.type("me\ry\r") }
-        until("both to be answered") { isWaiting() && shown().size > 3 }
+        until("both to be answered") { isWaiting { it.size > 3 } }
     }
 
     @Test
@@ -459,7 +462,7 @@ class ShellSessionTest {
             // One of them has the prompt start again at the top.
             runBlocking {
                 session.type(line + "\r")
-                until("the end of $line") { history.lines.last() == line && isWaiting() }
+                until("the end of $line") { history.lines.lastOrNull() == line && isWaiting() }
             }
             assertEquals(sequence, listOf(long, "two", "three"), enter("say $long; say two; say three"))
             assertFalse(sequence, session.terminal.frame().run { alternate || inverse })
@@ -549,7 +552,7 @@ class ShellSessionTest {
         until("the prompt") { isWaiting() }
         assertFalse("Ctrl+C takes back what was typed before it", "late" in shown())
         session.type("say next\r")
-        until("the next one") { isWaiting() && "next" in shown() }
+        until("the next one") { isWaiting { "next" in it } }
     }
 
     @Test
@@ -559,7 +562,7 @@ class ShellSessionTest {
             session.type("wait\r")
             session.type("\u0003")
             session.type("say round $round\r")
-            until("round $round") { "round|$round" in shown() && isWaiting() }
+            until("round $round") { isWaiting { "round|$round" in it } }
         }
     }
 
@@ -606,7 +609,7 @@ class ShellSessionTest {
 
     private fun runLast(sign: String = "["): List<String> = runBlocking {
         session.type("last\r")
-        until("the end") { isWaiting() && history.lines.last() == "last" }
+        until("the end") { isWaiting() && history.lines.lastOrNull() == "last" }
         shown().takeLast(2).filter { sign in it }
     }
 
@@ -635,10 +638,10 @@ class ShellSessionTest {
     fun `a command knows its line and the one before, unless they are nobody else's business`() = runBlocking {
         enter("say nothing yet")
         session.type("clear\rsay one\rlines\r say two\rlines\r lines\r")
-        until("all of them") { shown().count { ", " in it } == 3 && isWaiting() }
+        until("all of them") { isWaiting { lines -> lines.count { ", " in it } == 3 } }
         assertEquals(listOf("lines, say one", "lines, null", "null, lines"), shown().filter { ", " in it })
         session.type("clear\rsay two\rlook\rlook\rsay a; look\rlook\r")
-        until("all of these") { shown().count { ": " in it } == 5 && isWaiting() }
+        until("all of these") { isWaiting { lines -> lines.count { ": " in it } == 5 } }
         // Together with another command it is a line like any other, and so is what it printed.
         val wanted = List(3) { "say two: two" } + listOf("say a; look: a", "say two: two")
         assertEquals("one that only looks does not count", wanted, shown().filter { ": " in it })
@@ -698,7 +701,7 @@ class ShellSessionTest {
         enter("SECRET=x; cd /")
         session.type("leave\r")
         until("the screen to close") { closed }
-        until("a new prompt") { isWaiting() && shown() == first }
+        until("a new prompt") { isWaiting { it == first } }
         assertTrue(first.toString(), first.first().startsWith("Network") && first.last() == "~ $")
         assertEquals("nothing is left of before", listOf("[]"), enter("echo [\$SECRET]"))
     }

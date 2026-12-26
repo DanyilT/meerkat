@@ -446,7 +446,9 @@ class TelnetTest {
             session.resize(100, 30)
             server.getOutputStream().write(bytes("IAC DONT NAWS"))
             while (terminal.tellsSize) delay(10)
-            assertArrayEquals(bytes("'xxxx'"), server.readToLast(4))
+            // At the end there may be the answer to that, if it still found room behind the text, but never a size.
+            val end = String(server.readToLast(12), Charsets.ISO_8859_1)
+            assertFalse(end, String(bytes("IAC SB"), Charsets.ISO_8859_1) in end)
         }
 
     @Test

@@ -175,7 +175,8 @@ class JschLibraryTest {
         val all = output.await("done\r\n")
         assertEquals(20_000, all.lines().count { it.startsWith("line ") })
         busy.close()
-        assertEquals("Closing it here is not the server's doing", ShellEnd.Exited(null, null), busy.awaitEnd())
+        // Closing it here is not the server's doing. It may still get to say that it hangs up its shell.
+        assertTrue(busy.awaitEnd() in listOf(ShellEnd.Exited(null, null), ShellEnd.Exited(null, "HUP")))
     }
 
     @Test

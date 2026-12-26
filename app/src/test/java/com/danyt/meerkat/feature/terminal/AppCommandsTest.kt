@@ -248,6 +248,8 @@ class AppCommandsTest {
         assertEquals("text/plain", type)
         assertTrue(text, "one" in text)
         assertEquals("nothing was saved in the app", 0, reports().size)
+        // With the same text it would be the same report, if the clock has not gone on since.
+        desk.lastOutput = KeptText("two")
         run(report, "save", "Kept")
         run(report, "export", "csv", "1")
         assertEquals("text/csv", desk.saved!!.second)
