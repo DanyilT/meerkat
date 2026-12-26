@@ -4,6 +4,7 @@ Pictures of the app, with a folder for each version. [The app itself](https://gi
 
 | Folder | What is in it |
 |---|---|
+| [`google-play`](google-play) | The pictures of the Google Play listing for phones, foldables, and tablets, with their alternative texts |
 | [`v0.1.2`](v0.1.2) | What is new or changed since 0.1.1, and the main screens on six devices |
 | [`v0.1.1`](v0.1.1) | What is new or changed since 0.1.0, and the main screens on six devices |
 | [`v0.1.0`](v0.1.0) | Every screen |
