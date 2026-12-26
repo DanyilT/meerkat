@@ -109,19 +109,29 @@ class SystemShellTest {
     }
 
     @Test
-    fun `cancelling ends it with everything it has started`() = runBlocking {
+    fun `cancelling ends it with everything it has started`() {
+        val line = "(sleep 47; true) | cat & echo go; sleep 48; echo no"
+        assertEquals(emptyList<String>(), leftOf(line, "sleep 47", "sleep 48"))
+    }
+
+    @Test
+    fun `and with what goes on in the background and only then starts something`() {
+        val line = "(sleep 0.2; sleep 46; true) | cat & echo go; sleep 45"
+        assertEquals(emptyList<String>(), leftOf(line, "sleep 46"))
+    }
+
+    /** Those of [programs] that still run after the [line] was cancelled, right after it has printed something. */
+    private fun leftOf(line: String, vararg programs: String): List<String> = runBlocking {
         val began = CompletableDeferred<Unit>()
         val output = object : ShellOutput {
             override suspend fun write(bytes: ByteArray) {
                 began.complete(Unit)
             }
         }
-        val line = "(sleep 47; true) | cat & echo go; sleep 48; echo no"
         val job = launch(Dispatchers.IO) { shell.run(line, place, output) }
         withTimeout(10_000) { began.await() }
         withTimeout(10_000) { job.cancelAndJoin() }
-        val left = run("ps", "-axo", "command=").lines().filter { it.trim() == "sleep 47" || it.trim() == "sleep 48" }
-        assertEquals(emptyList<String>(), left)
+        run("ps", "-axo", "command=").lines().map { it.trim() }.filter { it in programs }
     }
 
     @Test

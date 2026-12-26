@@ -77,7 +77,7 @@ class SshCommand(private val store: SshStore, private val sessions: SshSessions)
         return ShellStatus.OK
     }
 
-    /** The session with the server that is called [typed]: the one that is open, or else the last one that has ended. */
+    /** The session with the server that is called [typed]: the one that is open, or else the last one that ended. */
     private fun sessionOf(typed: String): SshSession {
         val found = called(sessions.all.value, typed) { it.state.value.host }
         if (found.isEmpty()) throw ShellException(R.string.shell_ssh_no_session, typed)
@@ -385,8 +385,8 @@ private suspend fun storing(block: suspend () -> Unit) = try {
 }
 
 /**
- * Those of [all] that are called [typed]: by the name of their server, or else by its whole address, or else by the host
- * alone.
+ * Those of [all] that are called [typed]: by the name of their server, or else by its whole address, or else by the
+ * host alone.
  */
 private fun <T> called(all: List<T>, typed: String, server: (T) -> SshHost): List<T> {
     val ways = listOf<(SshHost) -> String>({ it.name }, { it.address }, { it.host })

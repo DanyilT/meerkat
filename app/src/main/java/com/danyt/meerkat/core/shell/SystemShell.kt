@@ -157,14 +157,15 @@ class SystemShell(
         }
         if (shell != null) {
             // Noted now: what loses its parent belongs to nobody after that.
-            val family = familyOf(shell)
+            var family = familyOf(listOf(shell))
             family.forEach { send(it, SIGNAL_INTERRUPT) }
             for (attempt in 1..PATIENCE) {
-                if (family.none { it in parents() }) break
+                // What runs in the background does not listen to that, and may only now start something.
+                family = familyOf(family)
+                if (family.isEmpty()) break
                 Thread.sleep(PATIENCE_MILLIS)
             }
-            val left = parents()
-            (family + familyOf(shell)).filter { it in left }.distinct().forEach { send(it, SIGNAL_KILL) }
+            familyOf(family).forEach { send(it, SIGNAL_KILL) }
         }
         process.destroy()
     }
@@ -177,11 +178,10 @@ class SystemShell(
         }
     }
 
-    /** The process [first] and everything that was started from it, as far as it still runs. */
-    private fun familyOf(first: Int): List<Int> {
+    /** The processes [first] and everything that was started from them, as far as it still runs. */
+    private fun familyOf(first: List<Int>): List<Int> {
         val parents = parents()
-        val family = linkedSetOf<Int>()
-        if (first in parents) family += first
+        val family = first.filterTo(linkedSetOf()) { it in parents }
         var size = -1
         while (size != family.size) {
             size = family.size

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,12 +37,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * A row of mutually exclusive options in an outlined pill. An accent-colored pill marks the selection and
  * slides to the new option when it changes.
  *
- * @param options labels, in display order. Works best with two to four short labels.
+ * @param options labels, in display order. Works best with two to four short labels. Those that do not fit are smaller.
  * @param selectedIndex index of the selected option.
  * @param onSelected called with the index of the tapped option, also when it is the selected one.
  */
@@ -54,6 +56,10 @@ fun SegmentedControl(
 ) {
     val colors = AppTheme.colors
     val animate = AppTheme.animationsEnabled
+    val style = AppTheme.typography.subhead
+    val textSizes = remember(style) {
+        TextAutoSize.StepBased(minFontSize = SmallestLabel, maxFontSize = style.fontSize, stepSize = 0.5.sp)
+    }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -99,10 +105,11 @@ fun SegmentedControl(
                 ) {
                     Text(
                         text = option,
-                        style = AppTheme.typography.subhead,
+                        style = style,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = textColor,
                         maxLines = 1,
+                        autoSize = textSizes,
                     )
                 }
             }
@@ -112,6 +119,8 @@ fun SegmentedControl(
 
 /** For what has to keep room for one. */
 internal val SegmentedControlHeight = 40.dp
+
+private val SmallestLabel = 10.sp
 
 @Preview
 @Composable

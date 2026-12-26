@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,6 +35,8 @@ import kotlinx.coroutines.delay
  * @param icon optional large icon above the title.
  * @param message optional supporting line below the title.
  * @param action optional slot for a button below the text.
+ * @param fills for one that has a list to itself: it takes most of the height, and more where it needs that, as on a
+ * phone held sideways.
  */
 @Composable
 fun EmptyState(
@@ -41,10 +45,12 @@ fun EmptyState(
     icon: ImageVector? = null,
     message: String? = null,
     action: (@Composable () -> Unit)? = null,
+    fills: Boolean = false,
 ) {
     val colors = AppTheme.colors
+    val height = if (fills) with(LocalDensity.current) { (LocalWindowSize.current.height * FILLED).toDp() } else 0.dp
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 32.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 40.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -63,6 +69,9 @@ fun EmptyState(
         }
     }
 }
+
+/** What is left of the window's height for a list, about, less some room below. */
+private const val FILLED = 0.55f
 
 /**
  * Indeterminate spinner for work in progress. Its place is there at once, but it is not seen before a moment has

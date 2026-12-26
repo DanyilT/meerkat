@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -232,6 +233,8 @@ private fun CoverMenu(
     // Kept on screen until the closing fade has finished.
     val visible = remember { MutableTransitionState(false) }
     visible.targetState = state.isOpen
+    // Before the return: one that is closed while it still opens would come up once more otherwise.
+    val transition = rememberTransition(visible, label = "coverMenu")
     if (!visible.currentState && !visible.targetState) return
     val size = with(LocalDensity.current) { state.anchorSize.toSize().toDpSize() }
     Popup(
@@ -239,8 +242,8 @@ private fun CoverMenu(
         onDismissRequest = state::close,
         properties = PopupProperties(focusable = true),
     ) {
-        AnimatedVisibility(
-            visibleState = visible,
+        transition.AnimatedVisibility(
+            visible = { it },
             enter = if (animate) {
                 fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.94f)
             } else {

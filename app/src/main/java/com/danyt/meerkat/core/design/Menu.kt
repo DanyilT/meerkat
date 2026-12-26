@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -73,6 +74,8 @@ fun Menu(
     // Kept on screen until the closing fade has finished.
     val state = remember { MutableTransitionState(false) }
     state.targetState = expanded
+    // Before the return: one that is closed while it still opens would come up once more otherwise.
+    val transition = rememberTransition(state, label = "menu")
     if (!state.currentState && !state.targetState) return
     val density = LocalDensity.current
     val gap = with(density) { MenuGap.roundToPx() }
@@ -82,8 +85,8 @@ fun Menu(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
-        AnimatedVisibility(
-            visibleState = state,
+        transition.AnimatedVisibility(
+            visible = { it },
             enter = if (animate) {
                 fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.94f)
             } else {

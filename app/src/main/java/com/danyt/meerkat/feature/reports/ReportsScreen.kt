@@ -123,7 +123,7 @@ private fun ReportsContent(
                     icon = AppIcons.Reports,
                     message = stringResource(R.string.reports_empty_message),
                     action = { PrimaryButton(stringResource(R.string.reports_import), onImport) },
-                    modifier = Modifier.fillParentMaxHeight(0.7f),
+                    fills = true,
                 )
             }
             else -> {

@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,6 +76,7 @@ import com.danyt.meerkat.R
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private val BarHeight = 60.dp
@@ -87,7 +89,9 @@ internal const val HOLD_REVEAL_MILLIS = 180L
 private const val CollapsedTitleScale = 0.72f
 internal const val BACK_REVEAL_MILLIS = 190
 private const val TITLE_SWAP_MILLIS = 340
-private val TitleAutoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 34.sp, stepSize = 1.sp)
+
+/** How small a title may get before it is cut. */
+private const val SMALLEST_TITLE = 20
 
 /**
  * Screen container with a single top row: the title on the left and action buttons on the right.
@@ -195,7 +199,7 @@ fun AppPane(
                 .padding(top = if (tight) 0.dp else BarHeight),
             content = content,
         )
-        if (!tight) TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = { 1f }, hazeState = null)
+        if (!tight) TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = null, hazeState = null)
     }
 }
 
@@ -206,7 +210,8 @@ data class TitleHint(val icon: ImageVector, val label: String)
 /**
  * The top row of a screen: the title on the left, [actions] on the right.
  *
- * @param collapsed how far the row has shrunk, from 0 (large title, no bar) to 1 (small title on a glass bar).
+ * @param collapsed how far the row has shrunk, from 0 (large title, no bar) to 1 (small title on a glass bar). Null for
+ *   a row that always has its small form.
  * @param hazeState the content to blur behind the bar, or null when nothing scrolls under it.
  */
 @Composable
@@ -216,10 +221,17 @@ private fun TopRow(
     titleHint: TitleHint?,
     opening: TitleOpening?,
     actions: @Composable RowScope.() -> Unit,
-    collapsed: () -> Float,
+    collapsed: (() -> Float)?,
     hazeState: HazeState?,
 ) {
     val colors = AppTheme.colors
+    val smallness = collapsed ?: { 1f }
+    val density = LocalDensity.current
+    // Large text is made smaller again rather than cut.
+    val titleSizes = remember(density) {
+        val smallest = if (density.fontScale > 1) with(density) { SMALLEST_TITLE.dp.toSp() } else SMALLEST_TITLE.sp
+        TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = 34.sp, stepSize = 1.sp)
+    }
     val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
     // Tapping the title goes back, and slides a back chevron in from the left, pushing the title aside.
     val animate = AppTheme.animationsEnabled
@@ -265,8 +277,8 @@ private fun TopRow(
     }
     val sideInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     Box(Modifier.fillMaxWidth().height(topInset + BarHeight)) {
-        GlassSurface(Modifier.matchParentSize().graphicsLayer { alpha = collapsed() }, hazeState = hazeState)
-        Hairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = collapsed() })
+        GlassSurface(Modifier.matchParentSize().graphicsLayer { alpha = smallness() }, hazeState = hazeState)
+        Hairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = smallness() })
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -279,8 +291,10 @@ private fun TopRow(
             Box(Modifier.weight(1f)) {
                 Row(
                     modifier = Modifier
+                        // A title that is never large has the room that a large one would need.
+                        .then(if (collapsed == null) Modifier.roomAt(CollapsedTitleScale) else Modifier)
                         .graphicsLayer {
-                            val scale = 1f - (1f - CollapsedTitleScale) * collapsed()
+                            val scale = 1f - (1f - CollapsedTitleScale) * smallness()
                             scaleX = scale
                             scaleY = scale
                             transformOrigin = TransformOrigin(0f, 0.5f)
@@ -338,7 +352,7 @@ private fun TopRow(
                             color = colors.label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            autoSize = TitleAutoSize,
+                            autoSize = titleSizes,
                             onTextLayout = wipe?.let { { layout -> it.title = layout } },
                             modifier = Modifier.semantics { heading() }.then(wipe?.modifier ?: Modifier),
                         )
@@ -348,6 +362,12 @@ private fun TopRow(
             actions()
         }
     }
+}
+
+/** For what is drawn at a smaller [scale]: lets it be as much larger, so that it can fill the room there is. */
+private fun Modifier.roomAt(scale: Float) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(maxWidth = (constraints.maxWidth / scale).toInt()))
+    layout((placeable.width * scale).roundToInt(), placeable.height) { placeable.place(0, 0) }
 }
 
 /** A one-pixel divider in the separator color. */

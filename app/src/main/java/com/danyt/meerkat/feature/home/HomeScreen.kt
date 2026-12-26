@@ -405,7 +405,7 @@ private fun HomeList(
                     action = {
                         PrimaryButton(stringResource(R.string.edit_dashboard), onClick = actions.onStartEditing)
                     },
-                    modifier = Modifier.fillParentMaxHeight(0.7f),
+                    fills = true,
                 )
             }
         } else {

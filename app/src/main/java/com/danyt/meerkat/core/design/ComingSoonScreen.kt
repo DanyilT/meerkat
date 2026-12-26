@@ -20,7 +20,7 @@ fun ComingSoonScreen(title: String, description: String, onBack: () -> Unit, mod
                 title = stringResource(R.string.coming_soon),
                 icon = AppIcons.Clock,
                 message = description,
-                modifier = Modifier.fillParentMaxHeight(0.7f),
+                fills = true,
             )
         }
     }
