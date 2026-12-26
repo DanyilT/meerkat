@@ -8,7 +8,7 @@
 <body>
 <main>
 <h1 id="privacy">Privacy Policy</h1>
-<p>Last updated: 24 December 2026.</p>
+<p>Last updated: 26 December 2026.</p>
 
 <h2>Summary</h2>
 <ul>
@@ -29,6 +29,10 @@ whose fingerprint you have confirmed. They are encrypted like the reports. Saved
 encrypted with a second key, which Android lets the app use only after you have confirmed with your fingerprint, your
 face, or the screen lock. Private keys never leave the app. If you remove the screen lock, Android destroys that key,
 and saved passwords and private keys with it.</li>
+<li><strong>Commands</strong>: the lines you enter in the terminal, so that you can bring them back, and the commands
+you save. They are encrypted like the reports. You can turn remembering off in Tools Settings, which deletes what
+was remembered, and a line that begins with a blank is never remembered. Files that your commands write stay in the
+app's private storage. They are not encrypted.</li>
 <li><strong>Maker list</strong>: the public IEEE list of hardware makers, only if you download it.</li>
 <li>App data is excluded from Android backup and device-to-device transfer. Uninstalling the app or clearing
 its data deletes all of it.</li>
@@ -85,12 +89,14 @@ enter, and then what you type. The connection is encrypted. It lasts until you o
 another app; a notification shows that.</li>
 <li><strong>Hosts you connect to with Telnet or Netcat</strong>: what you type or send goes to the host you
 enter. These protocols have no encryption, so others on the way can read it.</li>
+<li><strong>What you enter in the terminal</strong>: the app's own commands reach the same hosts and services as the
+tools they belong to, listed here. Commands of Android's own shell run as this app and go where you send them.</li>
 <li><strong>Devices that connect to yours</strong>: only while you let Netcat or the LAN speed test wait for a
 connection. Only devices on your local network are let in, and it ends when you stop it or leave the
 screen.</li>
 <li><strong>DNS servers</strong>: your network's DNS server, or one you pick (such as Google, Cloudflare,
 or Quad9), to look up names.</li>
-<li><strong>IEEE</strong> (standards-oui.ieee.org): only when you tap to download or update the maker
+<li><strong>IEEE</strong> (standards-oui.ieee.org): only when you ask the app to download or update the maker
 list.</li>
 <li><strong>Whois servers</strong> (whois.iana.org, and the registry or registrar it points to): only when you
 look up a domain or address in the Whois tool. They see the name or address you look up.</li>
