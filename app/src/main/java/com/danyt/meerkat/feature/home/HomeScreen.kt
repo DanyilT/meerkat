@@ -14,14 +14,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,16 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.R
-import com.danyt.meerkat.core.design.AccentPresets
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
@@ -63,30 +53,28 @@ import com.danyt.meerkat.core.design.GlassSurface
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
-import com.danyt.meerkat.core.design.InfoHeading
-import com.danyt.meerkat.core.design.InfoText
-import com.danyt.meerkat.core.design.InfoTextWithIcon
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.TileSize
+import com.danyt.meerkat.core.design.TitleHint
 import com.danyt.meerkat.core.design.animated
-import com.danyt.meerkat.core.design.toHexString
-import com.danyt.meerkat.core.help.IntroDialog
-import com.danyt.meerkat.core.help.IntroKeys
-import com.danyt.meerkat.core.help.Intros
-import com.danyt.meerkat.core.help.rememberIntro
-import com.danyt.meerkat.core.settings.ThemeMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 
-/** The dashboard: square tiles for the tools the user keeps here, with an edit mode to arrange them. */
+/**
+ * The dashboard: square tiles for the tools the user keeps here, with an edit mode to arrange them.
+ *
+ * @param onBack goes back, or null when the dashboard is what the app opens with. Then its title is that of the app,
+ *   and leads to the list of all tools.
+ */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    intros: Intros,
+    onBack: (() -> Unit)?,
     onOpenFeature: (String) -> Unit,
     onOpenAllFeatures: () -> Unit,
+    onOpenTerminal: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -98,13 +86,6 @@ fun HomeScreen(
     var selectedTile by rememberSaveable { mutableStateOf<String?>(null) }
     fun sizesNow() = (state.tiles + state.hidden + state.hiddenTabs).map { "${it.size.name}=${it.route}" }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
-    val intro = rememberIntro(intros, IntroKeys.HOME)
-    // Wait for the saved layout, so the welcome lists the right tools from its first frame.
-    if (state.loaded) {
-        IntroDialog(intro, stringResource(R.string.intro_home_title)) {
-            HomeIntro(state, viewModel::setThemeMode, viewModel::setAccent)
-        }
-    }
     val revert = {
         viewModel.setTileOrder(layoutBeforeEdit)
         viewModel.setTileSizes(
@@ -144,6 +125,7 @@ fun HomeScreen(
         state = state,
         editing = editing,
         selectedTile = selectedTile?.takeIf { route -> state.tiles.any { it.route == route } },
+        isMain = onBack == null,
         actions = HomeActions(
             onStartEditing = {
                 layoutBeforeEdit = state.tiles.map { it.route }
@@ -154,7 +136,8 @@ fun HomeScreen(
             onDoneEditing = { editing = false },
             onRevertEditing = revert,
             onOpenFeature = onOpenFeature,
-            onOpenAllFeatures = onOpenAllFeatures,
+            onTitleClick = onBack ?: onOpenAllFeatures,
+            onOpenTerminal = onOpenTerminal,
             onOpenSettings = onOpenSettings,
             onReorder = viewModel::setTileOrder,
             onAdd = viewModel::addTile,
@@ -171,7 +154,8 @@ private class HomeActions(
     val onDoneEditing: () -> Unit = {},
     val onRevertEditing: () -> Unit = {},
     val onOpenFeature: (String) -> Unit = {},
-    val onOpenAllFeatures: () -> Unit = {},
+    val onTitleClick: () -> Unit = {},
+    val onOpenTerminal: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onReorder: (List<String>) -> Unit = {},
     val onAdd: (String) -> Unit = {},
@@ -181,10 +165,16 @@ private class HomeActions(
 )
 
 @Composable
-private fun HomeContent(state: HomeUiState, editing: Boolean, actions: HomeActions, selectedTile: String? = null) {
+private fun HomeContent(
+    state: HomeUiState,
+    editing: Boolean,
+    actions: HomeActions,
+    selectedTile: String? = null,
+    isMain: Boolean = true,
+) {
     val tilesBehind = rememberHazeState()
     Box(Modifier.fillMaxSize()) {
-        HomeList(state, editing, actions, selectedTile, tilesBehind)
+        HomeList(state, editing, actions, selectedTile, isMain, tilesBehind)
         // While editing, a bar at the bottom changes the size of the tile tapped last.
         AnimatedVisibility(
             visible = editing,
@@ -250,11 +240,19 @@ private fun HomeList(
     editing: Boolean,
     actions: HomeActions,
     selectedTile: String?,
+    isMain: Boolean,
     hazeState: HazeState,
 ) {
     val animate = AppTheme.animationsEnabled
+    val title = when {
+        editing -> R.string.edit_dashboard
+        isMain -> R.string.app_title
+        else -> R.string.dashboard
+    }
     AppScaffold(
-        title = stringResource(if (editing) R.string.edit_dashboard else R.string.app_title),
+        title = stringResource(title),
+        onTitleClick = actions.onTitleClick.takeIf { !editing },
+        titleHint = if (isMain) TitleHint(AppIcons.Grid, stringResource(R.string.all_tools)) else null,
         actions = { HomeBarButtons(editing, actions) },
         hazeState = hazeState,
     ) {
@@ -373,74 +371,6 @@ private fun HomeList(
     }
 }
 
-/** The welcome: what the app is, which tools work today, and the two quickest appearance choices. */
-@Composable
-private fun ColumnScope.HomeIntro(state: HomeUiState, onTheme: (ThemeMode) -> Unit, onAccent: (Int) -> Unit) {
-    val colors = AppTheme.colors
-    InfoText(stringResource(R.string.intro_home_what))
-    InfoHeading(stringResource(R.string.intro_home_tools))
-    // Each tool as its icon and name, with the one-line description below. Spacing keeps them apart.
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        (state.tiles + state.hidden).filter { it.built }.forEach { tool ->
-            Column {
-                val titleStyle = AppTheme.typography.headline
-                val iconSize = with(LocalDensity.current) { titleStyle.fontSize.toDp() }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(tool.icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(iconSize))
-                    Text(
-                        text = stringResource(tool.title),
-                        style = titleStyle,
-                        color = colors.label,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-                Text(
-                    text = stringResource(tool.subtitle),
-                    style = AppTheme.typography.subhead,
-                    color = colors.secondaryLabel,
-                    modifier = Modifier.padding(start = iconSize + 8.dp, top = 2.dp),
-                )
-            }
-        }
-    }
-    InfoTextWithIcon(stringResource(R.string.intro_home_dashboard), AppIcons.Edit)
-    InfoText(stringResource(R.string.intro_home_back))
-    InfoHeading(stringResource(R.string.settings_appearance))
-    val themeLabels = listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark)
-    SegmentedControl(
-        options = themeLabels.map { stringResource(it) },
-        selectedIndex = state.themeMode.ordinal,
-        onSelected = { onTheme(ThemeMode.entries[it]) },
-    )
-    // The same swatches as the accent sheet in Settings: a full-height touch area with no press highlight.
-    Row(Modifier.fillMaxWidth()) {
-        AccentPresets.forEach { preset ->
-            val selected = preset.toArgb() == state.accentColor
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = preset.toHexString(),
-                    ) { onAccent(preset.toArgb()) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .border(2.dp, if (selected) colors.label else Color.Transparent, CircleShape)
-                        .padding(5.dp)
-                        .background(preset, CircleShape),
-                )
-            }
-        }
-    }
-    InfoText(stringResource(R.string.intro_home_more))
-}
-
 /** The top-right buttons. The normal set and the edit-mode set cross-fade when edit mode starts or ends. */
 @Composable
 private fun HomeBarButtons(editing: Boolean, actions: HomeActions) {
@@ -463,7 +393,7 @@ private fun HomeBarButtons(editing: Boolean, actions: HomeActions) {
                 IconButton(AppIcons.Check, stringResource(R.string.edit_done), actions.onDoneEditing)
             } else {
                 IconButton(AppIcons.Edit, stringResource(R.string.edit_dashboard), actions.onStartEditing)
-                IconButton(AppIcons.Grid, stringResource(R.string.all_tools), actions.onOpenAllFeatures)
+                IconButton(AppIcons.Prompt, stringResource(R.string.feature_terminal_title), actions.onOpenTerminal)
                 IconButton(AppIcons.Settings, stringResource(R.string.settings), actions.onOpenSettings)
             }
         }

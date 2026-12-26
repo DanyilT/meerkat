@@ -1,33 +1,31 @@
 package com.danyt.meerkat.feature.nearby
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import com.danyt.meerkat.core.design.HeaderButton
-import com.danyt.meerkat.core.design.InfoDialog
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -40,9 +38,13 @@ import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.GroupedSection
+import com.danyt.meerkat.core.design.HeaderButton
+import com.danyt.meerkat.core.design.InfoDialog
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.nearby.WifiBand
 import com.danyt.meerkat.core.nearby.WifiNetwork
+import com.danyt.meerkat.core.nearby.band
+import com.danyt.meerkat.core.nearby.channelAdvice
 import com.danyt.meerkat.core.nearby.channelCrowding
 import com.danyt.meerkat.core.nearby.span
 import com.danyt.meerkat.core.nearby.wifiChannelFrequency
@@ -74,12 +76,6 @@ internal fun ChannelsSection(
     if (bands.isEmpty()) return
     val band = pickedBand?.takeIf { it in bands } ?: bands.maxBy { band -> networks.count { it.band == band } }
     var allChannels by rememberSaveable { mutableStateOf(false) }
-    val crowding = channelCrowding(networks, band)
-    // Neighbouring channels often tie, because a network reaches into them; the one networks are set to wins.
-    val busiest = crowding.maxWith(
-        compareBy<Pair<Int, Int>> { it.second }
-            .thenBy { (channel, _) -> networks.count { it.band == band && it.channel == channel } },
-    )
     GroupedSection(
         modifier = modifier,
         header = stringResource(if (filtered) R.string.nearby_channels_filtered else R.string.nearby_channels),
@@ -102,17 +98,7 @@ internal fun ChannelsSection(
                     onSelected = { onPickBand(bands[it]) },
                 )
             }
-            val summary = buildList {
-                if (busiest.second > 0) {
-                    val (channel, count) = busiest
-                    add(resources.getQuantityString(R.plurals.nearby_channels_busiest, count, channel, count))
-                }
-                // On 2.4 GHz only channels 1, 6, and 11 do not overlap, so the quietest of them is the one to use.
-                if (band == WifiBand.Band2Ghz) {
-                    val quiet = crowding.filter { it.first in NonOverlapping }.minBy { it.second }
-                    add(resources.getString(R.string.nearby_channels_quietest, quiet.first))
-                }
-            }.joinToString("\n")
+            val summary = resources.channelAdvice(networks, band).joinToString("\n")
             ChannelChart(
                 networks = networks.filter { it.band == band },
                 band = band,

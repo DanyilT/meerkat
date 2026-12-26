@@ -1,6 +1,7 @@
 package com.danyt.meerkat.core.terminal
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,20 +25,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,23 +55,35 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.links.LinkMenu
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.textLinks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
  * A terminal with everything needed to use it on a phone: the text, and under it a row of the keys phone keyboards
- * lack. While text is selected, that row offers to copy it instead.
+ * lack, with those the user has added. While text is selected, that row offers to copy it instead, or to go on with it
+ * in another tool.
  *
  * @param onType gets what to send: characters and key sequences, with a carriage return for Enter.
  * @param onResize told when the number of columns or rows changes.
  * @param enabled whether there is a connection to type to. Without one the text can still be read and copied.
+ * @param saved what the user has saved to type with one tap.
+ * @param onOpenLink opens another tool with the host that is selected. Null where nothing is to lead away.
+ * @param moreKeys keys that change with what is typed, in a row of their own above the others. Where there is little
+ *   height, as on a phone held sideways, they come first in the one row, and are told so.
+ * @param moreKeysFor what they depend on. When it changes, their row goes back to its start, where the new ones are.
  * @param footer shown in place of the keys while not [enabled].
  */
 @Composable
@@ -75,6 +94,10 @@ fun TerminalPane(
     onResize: (columns: Int, rows: Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    saved: SavedCommands? = null,
+    onOpenLink: ((ToolLink) -> Unit)? = null,
+    moreKeys: (@Composable RowScope.(inOneRow: Boolean) -> Unit)? = null,
+    moreKeysFor: (inOneRow: Boolean) -> Any? = { null },
     footer: @Composable () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
@@ -82,6 +105,8 @@ fun TerminalPane(
     val currentOnType by rememberUpdatedState(onType)
     // Ctrl and Alt from the key row. They wait for the next key, since a phone has no way to hold them.
     var held by remember { mutableStateOf(KeyModifiers()) }
+    // Kept here, as the row of keys goes away while text is selected.
+    val keys = remember { KeyRowState() }
     val typing = remember(terminal, state) {
         object : TerminalTyping {
             override fun text(text: String, modifiers: KeyModifiers) = send(typedSequence(text, withHeld(modifiers)))
@@ -110,6 +135,21 @@ fun TerminalPane(
         state.follow()
         onType(pasteSequence(text, terminal.bracketedPaste))
     }
+    val typeSaved = { command: SavedCommand ->
+        if (!command.enters && runsLineByLine(command.text, terminal)) {
+            // It was promised that nothing runs without a look at it.
+            pasted = command.text
+        } else {
+            state.follow()
+            onType(pasteSequence(command.text, terminal.bracketedPaste) + if (command.enters) "\r" else "")
+        }
+    }
+    var showSaved by remember { mutableStateOf(false) }
+    // The tools for the host that was selected. Not kept in the row for selected text: the menu closes the keyboard,
+    // the text is laid out anew, and with that the selection and its row are gone.
+    var links by remember { mutableStateOf(emptyList<ToolLink>()) }
+    var choosing by remember { mutableStateOf(false) }
+    LaunchedEffect(saved) { saved?.load() }
     // A new connection is there to be typed to. Once it is over, the keyboard would only cover the text.
     LaunchedEffect(enabled) {
         if (enabled) {
@@ -122,7 +162,9 @@ fun TerminalPane(
         }
     }
 
-    Column(modifier) {
+    var height by remember { mutableIntStateOf(0) }
+    val inOneRow = height in 1 until with(LocalDensity.current) { LowHeight.roundToPx() }
+    Column(modifier.onSizeChanged { height = it.height }) {
         TerminalView(
             terminal = terminal,
             state = state,
@@ -130,23 +172,78 @@ fun TerminalPane(
             onResize = onResize,
             label = stringResource(R.string.terminal_label),
             focus = focus,
-            modifier = Modifier.weight(1f),
+            // Or the first row would touch the line under the title.
+            modifier = Modifier.weight(1f).padding(top = 4.dp),
             enabled = enabled,
         )
+        if (enabled && moreKeys != null && !inOneRow) {
+            val scroll = rememberScrollState()
+            LaunchedEffect(moreKeysFor(false)) { scroll.scrollTo(0) }
+            // Always there, as the terminal would be laid out anew each time it came and went.
+            KeyLine(MoreHeight, scroll) { moreKeys(false) }
+        }
+        if (onOpenLink != null) {
+            Box(Modifier.align(Alignment.End).padding(end = 12.dp)) {
+                LinkMenu(
+                    expanded = choosing,
+                    links = links,
+                    onOpen = { link ->
+                        state.clearSelection()
+                        onOpenLink(link)
+                    },
+                    onDismiss = { choosing = false },
+                )
+            }
+        }
         when {
-            state.hasSelection -> SelectionRow(terminal, state)
+            state.hasSelection -> SelectionRow(
+                terminal = terminal,
+                state = state,
+                onOpenIn = if (onOpenLink == null) {
+                    null
+                } else {
+                    { found ->
+                        links = found
+                        choosing = true
+                    }
+                },
+            )
             enabled -> KeyRow(
+                state = keys,
+                moreKeys = moreKeys?.takeIf { inOneRow },
+                moreKeysFor = if (inOneRow) moreKeysFor(true) else null,
+                saved = saved,
+                onTypeSaved = typeSaved,
+                onShowSaved = {
+                    // The sheet needs the room.
+                    keyboard?.hide()
+                    showSaved = true
+                },
                 held = held,
                 onHold = { held = it },
                 typing = typing,
                 onPaste = { text ->
-                    // Each line would run at once, and nobody could stop the rest. A shell that asked for pasted text
-                    // to be marked waits for Enter, so there is no need to ask.
-                    if (lineCount(text) > 1 && !terminal.bracketedPaste) pasted = text else paste(text)
+                    // Each line would run at once, and nobody could stop the rest.
+                    if (runsLineByLine(text, terminal)) pasted = text else paste(text)
                 },
             )
             else -> footer()
         }
+    }
+    // Also when the connection has ended meanwhile: someone may be writing in it.
+    if (showSaved && saved != null) {
+        SavedCommandsSheet(
+            saved = saved,
+            onPick = { command ->
+                showSaved = false
+                if (enabled) {
+                    typeSaved(command)
+                    focus.requestFocus()
+                    keyboard?.show()
+                }
+            },
+            onDismiss = { showSaved = false },
+        )
     }
     pasted?.let { text ->
         val lines = lineCount(text)
@@ -165,15 +262,18 @@ fun TerminalPane(
 
 private fun lineCount(text: String) = text.trimEnd('\r', '\n').lines().size
 
-/** What to do with selected text. */
+/**
+ * Whether the program on the other side would run [text] line by line as it comes. One that has asked for pasted text
+ * to be marked takes it as a whole and waits for Enter.
+ */
+private fun runsLineByLine(text: String, terminal: LiveTerminal) = lineCount(text) > 1 && !terminal.bracketedPaste
+
+/** What to do with selected text: copy it, or go on with it in another tool, if it is a host or a web page. */
 @Composable
-private fun SelectionRow(terminal: LiveTerminal, state: TerminalViewState) {
+private fun SelectionRow(terminal: LiveTerminal, state: TerminalViewState, onOpenIn: ((List<ToolLink>) -> Unit)?) {
     val copy = rememberCopyText()
-    Row(
-        modifier = Modifier.fillMaxWidth().height(RowHeight).padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val links = if (onOpenIn != null) textLinks(state.selectedText(terminal)) else emptyList()
+    KeyLine(RowHeight) {
         PillKey(
             onPress = {
                 copy(state.selectedText(terminal))
@@ -182,14 +282,30 @@ private fun SelectionRow(terminal: LiveTerminal, state: TerminalViewState) {
             text = stringResource(R.string.action_copy),
             active = true,
         )
+        if (links.isNotEmpty() && onOpenIn != null) {
+            PillKey(onPress = { onOpenIn(links) }, text = stringResource(R.string.link_open_in))
+        }
         PillKey(onPress = { state.selectAll(terminal) }, text = stringResource(R.string.action_select_all))
         PillKey(onPress = state::clearSelection, text = stringResource(R.string.action_cancel))
     }
 }
 
-/** Keys that phone keyboards do not have, in a row that scrolls sideways. */
+/** How far the row of keys is scrolled, and whether the F keys are in it. */
+@Stable
+private class KeyRowState {
+    val scroll = ScrollState(0)
+    var showsFunctionKeys by mutableStateOf(false)
+}
+
+/** Keys that phone keyboards do not have, and the user's own, in a row that scrolls sideways. */
 @Composable
 private fun KeyRow(
+    state: KeyRowState,
+    moreKeys: (@Composable RowScope.(inOneRow: Boolean) -> Unit)?,
+    moreKeysFor: Any?,
+    saved: SavedCommands?,
+    onTypeSaved: (SavedCommand) -> Unit,
+    onShowSaved: () -> Unit,
     held: KeyModifiers,
     onHold: (KeyModifiers) -> Unit,
     typing: TerminalTyping,
@@ -198,17 +314,29 @@ private fun KeyRow(
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(RowHeight)
-            // Swiping the row from the screen's edge scrolls it, instead of going back and closing the keyboard.
-            .systemGestureExclusion()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val scroll = state.scroll
+    LaunchedEffect(moreKeysFor) { if (moreKeysFor != null) scroll.scrollTo(0) }
+    val roomForToggle = with(LocalDensity.current) { ToggleRoom.roundToPx() }
+    val toggleFunctionKeys = {
+        state.showsFunctionKeys = !state.showsFunctionKeys
+        if (state.showsFunctionKeys) {
+            // They come behind the key that shows them, which moves to the left edge to make room.
+            val before = scroll.maxValue
+            scope.launch {
+                snapshotFlow { scroll.maxValue }.first { it > before }
+                scroll.animateScrollTo(before + scroll.viewportSize - roomForToggle)
+            }
+        }
+    }
+    KeyLine(RowHeight, scroll) {
+        moreKeys?.invoke(this, true)
+        if (saved != null) {
+            val commands by saved.list.collectAsStateWithLifecycle()
+            PillKey(onShowSaved, stringResource(R.string.saved_title), icon = AppIcons.Bookmark)
+            commands.filter { it.isKey }.forEach { command ->
+                PillKey({ onTypeSaved(command) }, command.label.take(MAX_KEY_LABEL))
+            }
+        }
         PillKey({ typing.key(TerminalKey.Escape) }, stringResource(R.string.terminal_key_escape))
         PillKey({ typing.key(TerminalKey.Tab) }, stringResource(R.string.terminal_key_tab))
         PillKey(
@@ -242,7 +370,35 @@ private fun KeyRow(
             },
             text = stringResource(R.string.action_paste),
         )
+        PillKey(
+            onPress = toggleFunctionKeys,
+            text = stringResource(R.string.terminal_key_functions),
+            active = state.showsFunctionKeys,
+            toggle = true,
+        )
+        if (state.showsFunctionKeys) FunctionKeys.forEach { key -> PillKey({ typing.key(key) }, key.name) }
     }
+}
+
+/** A row of keys that scrolls sideways. */
+@Composable
+private fun KeyLine(
+    height: Dp,
+    scroll: ScrollState = rememberScrollState(),
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            // Swiping the row from the screen's edge scrolls it, instead of going back and closing the keyboard.
+            .systemGestureExclusion()
+            .horizontalScroll(scroll)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 /**
@@ -253,7 +409,7 @@ private fun KeyRow(
  * @param repeats whether holding it presses it again and again.
  */
 @Composable
-private fun PillKey(
+internal fun PillKey(
     onPress: () -> Unit,
     text: String,
     icon: ImageVector? = null,
@@ -338,8 +494,17 @@ private val ArrowKeys = listOf(
     ArrowKey(TerminalKey.Right, AppIcons.ChevronRight, R.string.terminal_key_right),
 )
 
+private val FunctionKeys = TerminalKey.entries.filter { it in TerminalKey.F1..TerminalKey.F12 }
 private const val SIGNS = "/-|~"
 private val RowHeight = 48.dp
+private val MoreHeight = 42.dp
+
+/** The key for the F keys, with the margins on both sides of it. */
+private val ToggleRoom = 68.dp
+
+/** With less than this for everything, two rows of keys would leave next to nothing for the text. */
+private val LowHeight = 210.dp
+private const val MAX_KEY_LABEL = 16
 private const val REPEAT_AFTER_MILLIS = 400L
 private const val REPEAT_EVERY_MILLIS = 60L
 

@@ -65,6 +65,7 @@ fun ToolReport(
  * A report of what a terminal showed, one line to a row. Of a long text the end is kept, and the report says so.
  *
  * @param details what else to say about it, as labels and values.
+ * @param isShort whether the beginning is missing from [lines] already.
  */
 fun terminalReport(
     resources: Resources,
@@ -73,6 +74,7 @@ fun terminalReport(
     createdAt: Long,
     details: List<Pair<String, String>>,
     lines: List<String>,
+    isShort: Boolean = false,
 ): Report {
     val rows = lines.flatMap(::reportPieces).map { listOf(it) }
     val kept = lastRowsWithinLimits(rows)
@@ -80,7 +82,7 @@ fun terminalReport(
         kind = kind,
         title = title,
         createdAt = createdAt,
-        details = if (kept.size < rows.size) details + resources.shortenedReport() else details,
+        details = if (isShort || kept.size < rows.size) details + resources.shortenedReport() else details,
         columns = listOf(resources.getString(R.string.report_output)),
         rows = kept,
     )

@@ -50,6 +50,7 @@ import com.danyt.meerkat.core.help.IntroHandle
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.net.BackspaceKey
 import com.danyt.meerkat.core.net.EnterKey
 import com.danyt.meerkat.core.net.TelnetCommand
@@ -59,15 +60,24 @@ import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ToolReport
 import com.danyt.meerkat.core.terminal.LiveTerminal
+import com.danyt.meerkat.core.terminal.SavedCommands
 import com.danyt.meerkat.core.terminal.TerminalPane
 import com.danyt.meerkat.core.terminal.TerminalViewState
+import com.danyt.meerkat.core.text.message
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 
 /** Telnet: a form for the host, then a terminal connected to it. */
 @Composable
-fun TelnetScreen(viewModel: TelnetViewModel, intros: Intros, onBack: () -> Unit, onOpenReport: (String) -> Unit) {
+fun TelnetScreen(
+    viewModel: TelnetViewModel,
+    intros: Intros,
+    savedCommands: SavedCommands,
+    onBack: () -> Unit,
+    onOpenReport: (String) -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -84,7 +94,16 @@ fun TelnetScreen(viewModel: TelnetViewModel, intros: Intros, onBack: () -> Unit,
     val terminal = state.terminal
     val view = state.view
     if (terminal != null && view != null) {
-        TelnetTerminal(state, terminal, view, viewModel, connect, onReport = { showReport = true })
+        TelnetTerminal(
+            state = state,
+            terminal = terminal,
+            view = view,
+            viewModel = viewModel,
+            savedCommands = savedCommands,
+            onConnect = connect,
+            onReport = { showReport = true },
+            onOpenLink = onOpenLink,
+        )
     } else {
         TelnetForm(state, viewModel, intro, onBack, connect)
     }
@@ -177,8 +196,10 @@ private fun TelnetTerminal(
     terminal: LiveTerminal,
     view: TerminalViewState,
     viewModel: TelnetViewModel,
+    savedCommands: SavedCommands,
     onConnect: () -> Unit,
     onReport: () -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
 ) {
     val connected = state.phase == TelnetPhase.Connected
     val host = state.run?.host.orEmpty()
@@ -239,6 +260,8 @@ private fun TelnetTerminal(
             onType = viewModel::type,
             onResize = viewModel::resize,
             enabled = connected,
+            saved = savedCommands,
+            onOpenLink = onOpenLink,
             footer = { EndedFooter(state, onConnect, onStop = viewModel::disconnect, onDone = viewModel::close) },
         )
     }

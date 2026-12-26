@@ -11,7 +11,11 @@ import com.danyt.meerkat.feature.tools.ToolsTab
 
 /** Navigation routes that the code refers to by name. Routes of tools not built yet live only in [Features]. */
 object Routes {
+    /** What the app opens with: the dashboard or the terminal, as the user has chosen. */
     const val HOME = "home"
+
+    /** The dashboard while it is not what the app opens with. */
+    const val DASHBOARD = "dashboard"
     const val FEATURES = "features"
     const val SETTINGS = "settings"
     const val LAN = "lan"
@@ -81,6 +85,9 @@ object Routes {
 
     /** The form for a server: a new one, unless there are arguments. */
     const val SSH_HOST = "ssh/host"
+
+    /** The terminal while it is not what the app opens with. */
+    const val TERMINAL = "terminal"
     const val REPORTS = "reports"
     const val REPORT = "reports/{id}"
     const val ARG_ID = "id"
@@ -180,6 +187,31 @@ val Features = listOf(
         built = true,
     ),
     Feature(Routes.SSH, R.string.feature_ssh_title, R.string.feature_ssh_description, AppIcons.Terminal, built = true),
+    Feature(
+        route = Routes.TERMINAL,
+        title = R.string.feature_terminal_title,
+        description = R.string.feature_terminal_description,
+        icon = AppIcons.Prompt,
+        built = true,
+    ),
     // Still to come.
     Feature("traffic", R.string.feature_traffic_title, R.string.feature_traffic_description, AppIcons.Traffic),
 )
+
+/** What the terminal's "open" command knows, and the route each name leads to. */
+val ShellPages: Map<String, String> = buildMap {
+    put("dashboard", Routes.DASHBOARD)
+    put("tools", Routes.FEATURES)
+    put("lan", Routes.LAN)
+    put("ports", Routes.PORTS)
+    put("hotspot", Routes.HOTSPOT)
+    put("nearby", Routes.NEARBY)
+    NearbyTab.entries.forEach { put(it.key, Routes.tab(Routes.NEARBY, it.key)) }
+    ToolsTab.entries.forEach { put(it.key, Routes.tool(it.key)) }
+    put("reports", Routes.REPORTS)
+    put("ssh", Routes.SSH)
+    put("keys", Routes.SSH_KEYS)
+    put("settings", Routes.SETTINGS)
+    put("ranges", Routes.SCOPE)
+    put("credits", Routes.CREDITS)
+}

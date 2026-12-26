@@ -27,6 +27,7 @@ import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.LocalSheetClose
 import com.danyt.meerkat.core.design.Note
+import com.danyt.meerkat.core.storage.writeChosenFile
 import kotlinx.coroutines.launch
 
 /**
@@ -278,7 +279,7 @@ private fun rememberExporter(
             val text = currentContent()
             val tellWritten = currentOnWritten
             scope.launch {
-                if (text != null && writeDocument(context, uri, text)) tellWritten() else currentOnFailed()
+                if (text != null && writeChosenFile(context, uri, text)) tellWritten() else currentOnFailed()
             }
         }
     }

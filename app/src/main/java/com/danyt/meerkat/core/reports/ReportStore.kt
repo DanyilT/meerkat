@@ -85,13 +85,13 @@ class ReportStore(
     }
 
     /**
-     * Saves [report] under a new id and returns the stored copy. Throws [IOException] when the file cannot be
-     * written.
+     * Saves [report] under a new id and returns the stored copy, cut down to what a file may hold: anything more could
+     * never be read again. Throws [IOException] when the file cannot be written.
      */
     suspend fun save(report: Report): Report = withContext(dispatcher) {
         load()
         mutex.withLock {
-            val stored = report.copy(id = UUID.randomUUID().toString())
+            val stored = report.withinLimits().copy(id = UUID.randomUUID().toString())
             write(stored)
             publish((listOf(stored) + _reports.value.orEmpty()).sortedByDescending { it.createdAt })
             stored

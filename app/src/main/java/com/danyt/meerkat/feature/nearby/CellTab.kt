@@ -28,8 +28,11 @@ import com.danyt.meerkat.core.design.stableAngle
 import com.danyt.meerkat.core.nearby.CellReading
 import com.danyt.meerkat.core.nearby.CellTech
 import com.danyt.meerkat.core.nearby.CellTower
+import com.danyt.meerkat.core.nearby.cellDetails
+import com.danyt.meerkat.core.nearby.cellSummary
+import com.danyt.meerkat.core.nearby.cellTech
+import com.danyt.meerkat.core.nearby.distance
 import com.danyt.meerkat.core.nearby.distanceMeters
-import com.danyt.meerkat.core.nearby.distanceStepMeters
 
 internal class CellActions(
     val onAllow: () -> Unit,
@@ -145,57 +148,10 @@ private fun CellRow(cell: CellTower, onClick: () -> Unit) {
 @Composable
 internal fun CellDetails(cell: CellTower, onDismiss: () -> Unit) {
     val resources = LocalResources.current
-    val labels = cellLabels(cell.tech)
-    val title = resources.cellTech(cell.tech)
-    InfoDialog(title = title, onDismiss = onDismiss) {
-        val width = 112.dp
-        val role = if (cell.registered) R.string.nearby_cell_serving_one else R.string.nearby_cell_neighbour_one
-        InfoItem(stringResource(R.string.nearby_cell_role), stringResource(role), labelWidth = width)
-        cell.operator?.let { InfoItem(stringResource(R.string.nearby_cell_operator), it, labelWidth = width) }
-        cell.plmn()?.let { InfoItem(stringResource(R.string.nearby_cell_plmn), it, labelWidth = width) }
-        cell.area?.let { InfoItem(labels.area, it.toString(), labelWidth = width) }
-        cell.cellId?.let { InfoItem(labels.cell, it.toString(), labelWidth = width) }
-        if (labels.code != null) cell.code?.let { InfoItem(labels.code, it.toString(), labelWidth = width) }
-        if (labels.channel != null) cell.channel?.let { InfoItem(labels.channel, it.toString(), labelWidth = width) }
-        if (cell.bands.isNotEmpty()) {
-            InfoItem(stringResource(R.string.nearby_cell_bands), cell.bands.joinToString(", "), labelWidth = width)
-        }
-        cell.bandwidthKhz?.let {
-            InfoItem(
-                stringResource(R.string.nearby_width),
-                stringResource(R.string.nearby_mhz, it / 1000),
-                labelWidth = width,
-            )
-        }
-        cell.dbm?.let {
-            InfoItem(
-                stringResource(R.string.nearby_signal),
-                stringResource(R.string.nearby_dbm, it),
-                labelWidth = width,
-            )
-        }
-        cell.quality?.let { InfoItem(qualityLabel(cell), stringResource(R.string.nearby_db, it), labelWidth = width) }
-        cell.snr?.let { InfoItem(snrLabel(cell), stringResource(R.string.nearby_db, it), labelWidth = width) }
-        cell.timingAdvance?.let {
-            // 5G gives it in microseconds; the others in steps of their own.
-            val value = if (cell.tech == CellTech.Nr) stringResource(R.string.nearby_microseconds, it) else "$it"
-            InfoItem(stringResource(R.string.nearby_cell_timing_advance), value, labelWidth = width)
-        }
-        // Measured by the network for the cell in use (GSM, LTE, 5G); other cells have no distance to show.
-        cell.distanceMeters()?.let { meters ->
-            val text = if (meters == 0) {
-                stringResource(R.string.nearby_under, resources.distance(cell.distanceStepMeters() ?: 0))
-            } else {
-                resources.approxDistance(meters.toFloat())
-            }
-            InfoItem(stringResource(R.string.nearby_distance), text, labelWidth = width)
-        }
+    InfoDialog(title = resources.cellTech(cell.tech), onDismiss = onDismiss) {
+        resources.cellDetails(cell).forEach { (label, value) -> InfoItem(label, value, labelWidth = 112.dp) }
     }
 }
-
-private fun qualityLabel(cell: CellTower) = if (cell.tech == CellTech.Wcdma) "Ec/No" else "RSRQ"
-
-private fun snrLabel(cell: CellTower) = if (cell.tech == CellTech.Nr) "SINR" else "RSSNR"
 
 /**
  * The cells around this device: closer to the centre for a stronger signal. The cell in use is at the top (two

@@ -48,6 +48,11 @@ suspend fun resolveHost(
     found.sortedBy { if (it is Inet4Address) 0 else 1 }
 }.await()
 
+/** The name that DNS knows [address] by, or null without one. Cancelling returns at once, like [resolveHost]. */
+suspend fun nameOf(address: InetAddress): String? = lookups.async {
+    address.canonicalHostName.takeIf { it != address.hostAddress }?.let(::sanitizeHostname)
+}.await()
+
 /**
  * [name] the way DNS servers know it: "münchen.de" is "xn--mnchen-3ya.de" there. Names in plain ASCII stay as they are.
  * Throws [UnknownHostException] when it cannot be a name.

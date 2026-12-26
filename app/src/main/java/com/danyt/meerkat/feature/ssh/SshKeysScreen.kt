@@ -1,9 +1,6 @@
 package com.danyt.meerkat.feature.ssh
 
-import android.content.Context
-import android.net.Uri
 import android.os.Build
-import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,15 +57,18 @@ import com.danyt.meerkat.core.permission.hasScreenLock
 import com.danyt.meerkat.core.permission.openSystemSettings
 import com.danyt.meerkat.core.permission.rememberOwnerCheck
 import com.danyt.meerkat.core.ssh.KnownServer
+import com.danyt.meerkat.core.ssh.MAX_KEY_BYTES
+import com.danyt.meerkat.core.ssh.MAX_SSH_NAME
 import com.danyt.meerkat.core.ssh.SshKey
 import com.danyt.meerkat.core.ssh.SshKeyException
 import com.danyt.meerkat.core.ssh.SshKeyKind
+import com.danyt.meerkat.core.ssh.authorizeCommand
 import com.danyt.meerkat.core.ssh.sshAddress
-import java.io.IOException
+import com.danyt.meerkat.core.storage.ChosenFile
+import com.danyt.meerkat.core.storage.readChosenFile
+import com.danyt.meerkat.core.text.message
 import java.util.Date
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private enum class KeySheet { New, Import }
 
@@ -195,7 +195,7 @@ fun SshKeysScreen(viewModel: SshKeysViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun NewKeySheet(state: SshKeysUiState, onCreate: (String, SshKeyKind) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(Build.MODEL.take(MAX_NAME)) }
+    var name by rememberSaveable { mutableStateOf(Build.MODEL.take(MAX_SSH_NAME)) }
     var kind by rememberSaveable { mutableIntStateOf(0) }
     BottomSheet(onDismiss = onDismiss, title = stringResource(R.string.ssh_key_new)) {
         NameField(name, onChange = { name = it })
@@ -209,7 +209,7 @@ private fun NewKeySheet(state: SshKeysUiState, onCreate: (String, SshKeyKind) ->
         }
         SheetButtons {
             WorkButton(stringResource(R.string.ssh_key_create), state) {
-                onCreate(name.ifBlank { Build.MODEL }.take(MAX_NAME), SshKeyKind.entries[kind])
+                onCreate(name.ifBlank { Build.MODEL }.take(MAX_SSH_NAME), SshKeyKind.entries[kind])
             }
             if (state.failed) Note(stringResource(R.string.ssh_store_failed))
         }
@@ -227,7 +227,7 @@ private fun ImportSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
-    var file by remember { mutableStateOf<KeyFile?>(null) }
+    var file by remember { mutableStateOf<ChosenFile?>(null) }
     var text by remember { mutableStateOf("") }
     var passphrase by remember { mutableStateOf("") }
     // Once the key turned out to be locked, the field for the passphrase stays.
@@ -235,7 +235,7 @@ private fun ImportSheet(
     LaunchedEffect(state.problem) {
         if (state.problem == SshKeyException.Problem.NeedsPassphrase) locked = true
     }
-    fun use(chosen: KeyFile?) {
+    fun use(chosen: ChosenFile?) {
         file?.bytes?.fill(0)
         file = chosen
         text = ""
@@ -245,7 +245,7 @@ private fun ImportSheet(
     }
     DisposableEffect(Unit) { onDispose { file?.bytes?.fill(0) } }
     val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch { use(withContext(Dispatchers.IO) { readKeyFile(context, uri) }) }
+        if (uri != null) scope.launch { use(readChosenFile(context, uri, MAX_KEY_BYTES)) }
     }
     HideFromScreenshots(active = true)
     BottomSheet(onDismiss = onDismiss, title = stringResource(R.string.ssh_key_import)) {
@@ -299,7 +299,7 @@ private fun ImportSheet(
             ) {
                 // A copy, because what is handed over gets wiped, and a wrong passphrase means another try.
                 val key = chosen?.bytes?.clone() ?: text.toByteArray(Charsets.UTF_8)
-                onImport(name.ifBlank { chosen?.name ?: Build.MODEL }.take(MAX_NAME), key, passphrase)
+                onImport(name.ifBlank { chosen?.name ?: Build.MODEL }.take(MAX_SSH_NAME), key, passphrase)
             }
         }
     }
@@ -310,7 +310,7 @@ private fun ImportSheet(
 private fun PrivateKeyField(text: String, onChange: (String) -> Unit) {
     TextField(
         value = text,
-        onValueChange = { onChange(it.take(MAX_FILE_BYTES)) },
+        onValueChange = { onChange(it.take(MAX_KEY_BYTES)) },
         modifier = Modifier.heightIn(max = 190.dp),
         label = stringResource(R.string.ssh_key_private),
         placeholder = stringResource(R.string.ssh_key_private_placeholder),
@@ -398,7 +398,7 @@ private fun KeyDetails(key: SshKey, viewModel: SshKeysViewModel, onDismiss: () -
 private fun NameField(name: String, onChange: (String) -> Unit, placeholder: String = Build.MODEL) {
     TextField(
         value = name,
-        onValueChange = { onChange(it.take(MAX_NAME)) },
+        onValueChange = { onChange(it.take(MAX_SSH_NAME)) },
         modifier = FormInset,
         label = stringResource(R.string.ssh_name),
         placeholder = placeholder,
@@ -415,56 +415,3 @@ private fun WorkButton(text: String, state: SshKeysUiState, enabled: Boolean = t
         PrimaryButton(text, onClick, Modifier.fillMaxWidth(), enabled = enabled)
     }
 }
-
-private val SshKeyException.Problem.message: Int
-    get() = when (this) {
-        SshKeyException.Problem.NeedsPassphrase -> R.string.ssh_key_locked
-        SshKeyException.Problem.WrongPassphrase -> R.string.ssh_key_wrong_passphrase
-        SshKeyException.Problem.PublicKey -> R.string.ssh_key_is_public
-        SshKeyException.Problem.Outdated -> R.string.ssh_key_outdated
-        SshKeyException.Problem.NotAKey -> R.string.ssh_key_not_a_key
-    }
-
-/** A file the user chose. Wipe [bytes] after use. */
-private class KeyFile(val name: String, val bytes: ByteArray)
-
-/** Reads the file at [uri], or as much of it as a key can have. It is empty when it cannot be read. */
-private fun readKeyFile(context: Context, uri: Uri): KeyFile {
-    val resolver = context.contentResolver
-    val name = try {
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { row ->
-            if (row.moveToFirst()) row.getString(0) else null
-        }
-    } catch (_: SecurityException) {
-        null
-    }
-    val buffer = ByteArray(MAX_FILE_BYTES)
-    var length = 0
-    try {
-        resolver.openInputStream(uri)?.use { input ->
-            while (length < buffer.size) {
-                val count = input.read(buffer, length, buffer.size - length)
-                if (count < 0) break
-                length += count
-            }
-        }
-    } catch (_: IOException) {
-        length = 0
-    } catch (_: SecurityException) {
-        length = 0
-    }
-    return KeyFile(name.orEmpty().ifBlank { "?" }, buffer.copyOf(length)).also { buffer.fill(0) }
-}
-
-/**
- * A command for the server that lets the key with this public [line] log in. It begins a new line first, in case the
- * file does not end with one; empty lines do no harm there.
- */
-internal fun authorizeCommand(line: String): String {
-    val quoted = "'" + line.replace("'", "'\\''") + "'"
-    return "mkdir -p ~/.ssh && chmod 700 ~/.ssh && printf '\\n%s\\n' $quoted >> ~/.ssh/authorized_keys && " +
-        "chmod 600 ~/.ssh/authorized_keys"
-}
-
-private const val MAX_NAME = 40
-private const val MAX_FILE_BYTES = 64 * 1024

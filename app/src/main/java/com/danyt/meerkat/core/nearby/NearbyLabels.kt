@@ -1,32 +1,11 @@
-package com.danyt.meerkat.feature.nearby
+package com.danyt.meerkat.core.nearby
 
 import android.bluetooth.BluetoothClass
 import android.content.res.Resources
 import com.danyt.meerkat.R
-import com.danyt.meerkat.core.nearby.AppearanceCategory
-import com.danyt.meerkat.core.nearby.AppleAudioModels
-import com.danyt.meerkat.core.nearby.AppleInfo
-import com.danyt.meerkat.core.nearby.AppleMessage
-import com.danyt.meerkat.core.nearby.BluetoothKind
-import com.danyt.meerkat.core.nearby.BluetoothSighting
-import com.danyt.meerkat.core.nearby.CellTech
-import com.danyt.meerkat.core.nearby.CellTower
-import com.danyt.meerkat.core.nearby.FrameProtection
-import com.danyt.meerkat.core.nearby.NdefContent
-import com.danyt.meerkat.core.nearby.NfcFact
-import com.danyt.meerkat.core.nearby.NfcNote
-import com.danyt.meerkat.core.nearby.NfcTag
-import com.danyt.meerkat.core.nearby.WifiBand
-import com.danyt.meerkat.core.nearby.WifiNetwork
-import com.danyt.meerkat.core.nearby.WifiSecurity
-import com.danyt.meerkat.core.nearby.WifiStandard
-import com.danyt.meerkat.core.nearby.WifiTagSecurity
-import com.danyt.meerkat.core.nearby.appearanceCategory
-import com.danyt.meerkat.core.nearby.companyName
-import com.danyt.meerkat.core.nearby.shortUuidText
 import kotlin.math.roundToInt
 
-// Text for what the radios report, shared by the screen and the reports.
+// Words for what the radios report, shared by the screen, the reports, and the terminal.
 
 internal fun Resources.band(band: WifiBand?): String = when (band) {
     WifiBand.Band2Ghz -> getString(R.string.nearby_band_2)
@@ -373,3 +352,43 @@ internal fun Resources.distance(meters: Int): String = if (meters < 1000) {
 } else {
     getString(R.string.nearby_kilometers, meters / 1000f)
 }
+
+/** What the user should know about a tag beyond its values: a title, and a text that explains it. */
+internal val NfcNote.heading: Int
+    get() = when (this) {
+        NfcNote.PaymentCard -> R.string.nearby_nfc_note_payment_title
+        NfcNote.LockedByKeys -> R.string.nearby_nfc_note_keys_title
+        NfcNote.AppsLocked -> R.string.nearby_nfc_note_apps_title
+    }
+
+internal val NfcNote.explanation: Int
+    get() = when (this) {
+        NfcNote.PaymentCard -> R.string.nearby_nfc_note_payment
+        NfcNote.LockedByKeys -> R.string.nearby_nfc_note_keys
+        NfcNote.AppsLocked -> R.string.nearby_nfc_note_apps
+    }
+
+/** What kind of NDEF message a tag holds, how much fits, and whether it can be written. Null for a tag without one. */
+internal fun Resources.ndefSummary(tag: NfcTag): Pair<String, String>? = tag.ndef?.let { ndef ->
+    val writable = getString(if (ndef.writable) R.string.nearby_yes else R.string.nearby_no)
+    getString(R.string.nearby_nfc_ndef) to
+        getString(R.string.nearby_nfc_ndef_summary, ndef.type, bytes(ndef.maxSize), writable)
+}
+
+/** What the access points on the channels of [band] mean: the busiest channel, and on 2.4 GHz which one to use. */
+internal fun Resources.channelAdvice(networks: List<WifiNetwork>, band: WifiBand): List<String> = buildList {
+    val crowding = channelCrowding(networks, band)
+    // Neighbouring channels often tie, because a network reaches into them; the one networks are set to wins.
+    val (channel, count) = crowding.maxWith(
+        compareBy<Pair<Int, Int>> { it.second }
+            .thenBy { (channel, _) -> networks.count { it.band == band && it.channel == channel } },
+    )
+    if (count > 0) add(getQuantityString(R.plurals.nearby_channels_busiest, count, channel, count))
+    // On 2.4 GHz only channels 1, 6, and 11 do not overlap, so the quietest of them is the one to use.
+    if (band == WifiBand.Band2Ghz) {
+        val quiet = crowding.filter { it.first in NonOverlapping }.minBy { it.second }
+        add(getString(R.string.nearby_channels_quietest, quiet.first))
+    }
+}
+
+private val NonOverlapping = setOf(1, 6, 11)

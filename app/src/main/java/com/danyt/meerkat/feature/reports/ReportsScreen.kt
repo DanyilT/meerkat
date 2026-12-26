@@ -1,11 +1,5 @@
 package com.danyt.meerkat.feature.reports
 
-import com.danyt.meerkat.core.help.rememberIntro
-import com.danyt.meerkat.core.help.Intros
-import com.danyt.meerkat.core.help.IntroKeys
-import com.danyt.meerkat.core.help.IntroDialog
-import com.danyt.meerkat.core.design.InfoText
-import com.danyt.meerkat.core.design.InfoHeading
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -30,12 +24,19 @@ import com.danyt.meerkat.core.design.EmptyState
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
+import com.danyt.meerkat.core.design.InfoHeading
+import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.LoadingIndicator
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.help.IntroDialog
+import com.danyt.meerkat.core.help.IntroKeys
+import com.danyt.meerkat.core.help.Intros
+import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.reports.MAX_REPORT_BYTES
 import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportKind
 import com.danyt.meerkat.core.reports.formatReportDate
-import com.danyt.meerkat.core.reports.readDocument
+import com.danyt.meerkat.core.storage.readChosenFile
 import kotlinx.coroutines.launch
 
 /** The saved reports, newest first, with a way to bring in a report that was exported as JSON. */
@@ -51,7 +52,9 @@ fun ReportsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch { viewModel.import(readDocument(context, uri)) }
+        if (uri != null) {
+            scope.launch { viewModel.import(readChosenFile(context, uri, MAX_REPORT_BYTES).bytes?.decodeToString()) }
+        }
     }
     // Some file managers label .json files as plain text or as unknown data, so all three are offered.
     val import = { picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
@@ -167,6 +170,7 @@ internal val ReportKind.label: Int
         ReportKind.Device -> R.string.tool_device_title
         ReportKind.Telnet -> R.string.tool_telnet_title
         ReportKind.Ssh -> R.string.feature_ssh_title
+        ReportKind.Terminal -> R.string.feature_terminal_title
         ReportKind.Netcat -> R.string.tool_netcat_title
     }
 
@@ -185,6 +189,7 @@ private val ReportKind.icon
         ReportKind.Speed -> AppIcons.Speed
         ReportKind.Device -> AppIcons.Phone
         ReportKind.Telnet, ReportKind.Ssh -> AppIcons.Terminal
+        ReportKind.Terminal -> AppIcons.Prompt
         ReportKind.Netcat -> AppIcons.Plug
     }
 

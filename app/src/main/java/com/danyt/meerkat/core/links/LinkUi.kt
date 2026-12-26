@@ -131,8 +131,9 @@ fun OpenInButton(links: List<ToolLink>, onOpen: (ToolLink) -> Unit) {
     }
 }
 
+/** The menu with the tools that [links] lead to, and with [onCopy] where that makes sense. */
 @Composable
-private fun LinkMenu(
+internal fun LinkMenu(
     expanded: Boolean,
     links: List<ToolLink>,
     onOpen: (ToolLink) -> Unit,

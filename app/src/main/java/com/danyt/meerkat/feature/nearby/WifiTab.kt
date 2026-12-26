@@ -37,9 +37,11 @@ import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.nearby.WifiBand
 import com.danyt.meerkat.core.nearby.WifiConnection
 import com.danyt.meerkat.core.nearby.WifiNetwork
-import com.danyt.meerkat.core.nearby.isRandomMac
+import com.danyt.meerkat.core.nearby.band
+import com.danyt.meerkat.core.nearby.networkName
+import com.danyt.meerkat.core.nearby.networkSummary
 import com.danyt.meerkat.core.nearby.signalLevel
-import com.danyt.meerkat.core.nearby.wifiDistanceMeters
+import com.danyt.meerkat.core.nearby.wifiDetails
 
 /** The channel chart's remembered choices and how to change them. */
 internal class ChartChoice(val band: WifiBand?, val onPickBand: (WifiBand) -> Unit, val fold: Fold)
@@ -228,7 +230,6 @@ internal fun WifiDetails(
     onScanNetwork: (() -> Unit)? = null,
 ) {
     val resources = LocalResources.current
-    val extras = network.extras
     val connected = connection?.isOn(network) == true
     InfoDialog(
         title = resources.networkName(network),
@@ -238,62 +239,10 @@ internal fun WifiDetails(
             { HeaderButton(stringResource(R.string.nearby_wifi_scan_network), onClick = scan) }
         },
     ) {
-        val item: @Composable (Int, String) -> Unit = { label, value ->
-            InfoItem(stringResource(label), value, labelWidth = DetailLabelWidth)
+        resources.wifiDetails(network, connection, maker).forEach { group ->
+            InfoHeading(stringResource(group.title))
+            group.facts.forEach { (label, value) -> InfoItem(label, value, labelWidth = DetailLabelWidth) }
         }
-        val device = listOfNotNull(extras?.manufacturer, extras?.model, extras?.modelNumber, extras?.deviceName)
-        if (device.isNotEmpty() || extras?.chipVendors?.isNotEmpty() == true || maker != null) {
-            InfoHeading(stringResource(R.string.nearby_wifi_device))
-            // From the downloaded IEEE list: who registered the access point's address block.
-            maker?.let { item(R.string.maker_registered_to, it) }
-            extras?.manufacturer?.let { item(R.string.nearby_wifi_brand, it) }
-            listOfNotNull(extras?.model, extras?.modelNumber).distinct().joinToString(" ").ifEmpty { null }?.let {
-                item(R.string.nearby_wifi_model, it)
-            }
-            extras?.deviceName?.let { item(R.string.nearby_wifi_device_name, it) }
-            extras?.chipVendors?.takeIf { it.isNotEmpty() }?.let {
-                item(R.string.nearby_wifi_chip, it.joinToString(", "))
-            }
-        }
-        // This device's own connection, when it is on this access point.
-        // Shown only once something is known, such as while the device is still getting an address.
-        val own = connection?.takeIf { connected }
-        if (own != null && listOfNotNull(own.ipAddress, own.linkSpeed, own.txSpeed, own.rxSpeed).isNotEmpty()) {
-            InfoHeading(stringResource(R.string.nearby_wifi_connection))
-            own.ipAddress?.let { item(R.string.nearby_wifi_ip, it) }
-            own.linkSpeed?.let { item(R.string.nearby_wifi_link_speed, stringResource(R.string.nearby_mbps, it)) }
-            own.txSpeed?.let { item(R.string.nearby_wifi_tx_speed, stringResource(R.string.nearby_mbps, it)) }
-            own.rxSpeed?.let { item(R.string.nearby_wifi_rx_speed, stringResource(R.string.nearby_mbps, it)) }
-        }
-        InfoHeading(stringResource(R.string.nearby_wifi_radio))
-        val random = if (isRandomMac(network.bssid)) " " + stringResource(R.string.nearby_private_address) else ""
-        item(R.string.nearby_bssid, network.bssid + random)
-        item(R.string.nearby_signal, stringResource(R.string.nearby_dbm, network.dbm))
-        val meters = wifiDistanceMeters(network.dbm, network.frequency)
-        if (meters > 0f) item(R.string.nearby_distance, resources.approxDistance(meters))
-        item(R.string.nearby_frequency, stringResource(R.string.nearby_mhz, network.frequency))
-        network.channel?.let { item(R.string.nearby_channel, it.toString()) }
-        item(R.string.nearby_band, resources.band(network.band))
-        network.channelWidth?.let { item(R.string.nearby_width, stringResource(R.string.nearby_mhz, it)) }
-        resources.standard(network).ifEmpty { null }?.let { item(R.string.nearby_standard, it) }
-        extras?.spatialStreams?.let { item(R.string.nearby_wifi_streams, it.toString()) }
-        extras?.bssColor?.let { item(R.string.nearby_wifi_bss_color, it.toString()) }
-        extras?.stations?.let { item(R.string.nearby_wifi_stations, it.toString()) }
-        extras?.channelLoad?.let { item(R.string.nearby_wifi_load, stringResource(R.string.nearby_percent, it)) }
-        extras?.country?.let { item(R.string.nearby_wifi_country, it) }
-
-        InfoHeading(stringResource(R.string.nearby_security))
-        // A network often accepts several, so older devices can still join: one per line.
-        item(R.string.nearby_wifi_protocol, resources.securityFull(network.security, separator = "\n"))
-        extras?.frameProtection?.let { item(R.string.nearby_wifi_pmf, resources.frameProtection(it)) }
-        val features = listOfNotNull(
-            stringResource(R.string.nearby_wifi_fast_roaming).takeIf { extras?.fastRoaming == true },
-            stringResource(R.string.nearby_wifi_neighbors).takeIf { extras?.neighborReports == true },
-            stringResource(R.string.nearby_wifi_steering).takeIf { extras?.steering == true },
-            stringResource(R.string.nearby_wifi_multi_link).takeIf { extras?.multiLink == true },
-            stringResource(R.string.nearby_passpoint).takeIf { network.passpoint },
-        )
-        if (features.isNotEmpty()) item(R.string.nearby_wifi_features, features.joinToString("\n"))
 
         // Other access points of the same network. Tapping one shows its details here instead.
         if (accessPoints.size > 1) {

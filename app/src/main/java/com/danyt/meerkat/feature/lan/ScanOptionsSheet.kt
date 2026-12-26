@@ -1,16 +1,5 @@
 package com.danyt.meerkat.feature.lan
 
-import com.danyt.meerkat.core.design.MenuItem
-import com.danyt.meerkat.core.design.Menu
-import com.danyt.meerkat.core.design.FieldButton
-import com.danyt.meerkat.core.design.AppIcons
-import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
-import com.danyt.meerkat.core.net.formatAddressInput
-import com.danyt.meerkat.core.net.Protocol
-import com.danyt.meerkat.core.help.PortsHelpDialog
-import com.danyt.meerkat.core.design.HelpButton
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,10 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,11 +21,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
+import com.danyt.meerkat.core.design.FieldButton
 import com.danyt.meerkat.core.design.GroupedSwitchRow
+import com.danyt.meerkat.core.design.HelpButton
+import com.danyt.meerkat.core.design.Menu
+import com.danyt.meerkat.core.design.MenuItem
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.help.PortsHelpDialog
+import com.danyt.meerkat.core.net.CustomOptions
+import com.danyt.meerkat.core.net.Protocol
+import com.danyt.meerkat.core.net.formatAddressInput
 
 /** The Custom profile editor. Changes apply as they are made; swipe down to close. */
 @Composable

@@ -24,14 +24,15 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
+import com.danyt.meerkat.core.design.GroupedSwitchRow
+import com.danyt.meerkat.core.design.HeaderButton
 import com.danyt.meerkat.core.design.Menu
 import com.danyt.meerkat.core.design.MenuItem
 import com.danyt.meerkat.core.design.SegmentedControl
-import com.danyt.meerkat.core.design.GroupedSwitchRow
-import com.danyt.meerkat.core.design.HeaderButton
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.nearby.WifiBand
 import com.danyt.meerkat.core.nearby.WifiNetwork
+import com.danyt.meerkat.core.nearby.band
 import com.danyt.meerkat.core.nearby.wifiBand
 import com.danyt.meerkat.core.nearby.wifiChannel
 import com.danyt.meerkat.core.nearby.wifiChannelFrequency

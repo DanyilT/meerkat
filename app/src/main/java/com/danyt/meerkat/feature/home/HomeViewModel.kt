@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.design.TileSize
+import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.ThemeMode
 import com.danyt.meerkat.core.settings.defaultDashboard
@@ -67,6 +68,7 @@ data class HomeTab(
  * @property hiddenTabs tabs and sub-tools of working tools that are not on the dashboard, offered for adding.
  * @property themeMode the current theme choice, for the appearance part of the introduction.
  * @property accentColor the current accent as an ARGB integer, or null in monochrome.
+ * @property mainScreen what the app opens with, for the introduction as well.
  * @property loaded false until the saved layout has been read, so the empty state does not flash.
  */
 @Immutable
@@ -77,6 +79,7 @@ data class HomeUiState(
     val loaded: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.System,
     val accentColor: Int? = null,
+    val mainScreen: MainScreen = MainScreen.Dashboard,
 )
 
 class HomeViewModel(
@@ -118,6 +121,7 @@ class HomeViewModel(
                 loaded = true,
                 themeMode = settings.themeMode,
                 accentColor = settings.accentColor.takeIf { !settings.monochrome },
+                mainScreen = settings.mainScreen,
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
@@ -141,6 +145,11 @@ class HomeViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    /** Sets what the app opens with. */
+    fun setMainScreen(screen: MainScreen) {
+        viewModelScope.launch { settingsRepository.setMainScreen(screen) }
     }
 
     /** Sets one of the preset accent colors, given as an ARGB integer. */

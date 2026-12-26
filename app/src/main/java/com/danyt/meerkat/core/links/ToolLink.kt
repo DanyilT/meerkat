@@ -55,6 +55,29 @@ fun hostLinks(host: String, address: String? = null): List<ToolLink> {
     )
 }
 
+/**
+ * The tools that can go on with [text] as it stands in a terminal: an address, a name with a dot in it, either of them
+ * with a port or a prefix behind it, or a web address. None for anything else, as most words name no host.
+ */
+fun textLinks(text: String): List<ToolLink> {
+    val word = text.trim()
+    if (word.isEmpty() || word.any { it.isWhitespace() }) return emptyList()
+    val web = WebAddress.matchEntire(word)
+    val host = web?.groupValues?.get(1) ?: word.substringBefore('/')
+    val bare = when {
+        // An IPv6 address with a port behind it.
+        host.startsWith("[") -> host.substring(1).substringBefore(']')
+        else -> BeforePort.find(host)?.value ?: host
+    }
+    val named = parseNumericAddress(bare.substringBefore('%')) != null || '.' in bare.trimEnd('.')
+    return listOfNotNull(web?.let { ToolLink.Web(word) }) + if (named) hostLinks(bare) else emptyList()
+}
+
+private val WebAddress = Regex("https?://([^/?#\\s]+)[^\\s]*", RegexOption.IGNORE_CASE)
+
+/** Everything before a port, when there is only one colon. */
+private val BeforePort = Regex("^[^:]+(?=:\\d+$)")
+
 private inline fun <reified T : ToolLink> List<ToolLink>.firstOf(): T? = filterIsInstance<T>().firstOrNull()
 
 private fun linksOf(text: String): List<ToolLink> {

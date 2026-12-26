@@ -6,6 +6,7 @@ import java.security.spec.ECParameterSpec
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SshFormatsTest {
@@ -90,4 +91,10 @@ class SshFormatsTest {
     }
 
     private fun text(text: String) = byteArrayOf(0, 0, 0, text.length.toByte()) + text.toByteArray()
+
+    @Test
+    fun `the command for a server survives quotes in a key's name`() {
+        val command = authorizeCommand("ssh-ed25519 AAAA it's mine")
+        assertTrue(command, "printf '\\n%s\\n' 'ssh-ed25519 AAAA it'\\''s mine' >> ~/.ssh/authorized_keys" in command)
+    }
 }

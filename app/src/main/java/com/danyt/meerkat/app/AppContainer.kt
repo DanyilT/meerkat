@@ -6,6 +6,9 @@ import android.os.Build
 import android.os.Process
 import android.os.storage.StorageManager
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.danyt.meerkat.BuildConfig
+import com.danyt.meerkat.R
+import com.danyt.meerkat.core.device.DeviceDetails
 import com.danyt.meerkat.core.device.DeviceInfoReader
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.makers.MakerList
@@ -27,10 +30,16 @@ import com.danyt.meerkat.core.net.Tracer
 import com.danyt.meerkat.core.net.WakeOnLan
 import com.danyt.meerkat.core.net.Whois
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
+import com.danyt.meerkat.core.permission.hasPermission
 import com.danyt.meerkat.core.permission.hasScreenLock
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.openSettings
+import com.danyt.meerkat.core.shell.ShellAccess
+import com.danyt.meerkat.core.shell.ShellCommand
+import com.danyt.meerkat.core.shell.ShellHistory
+import com.danyt.meerkat.core.shell.ShellSession
+import com.danyt.meerkat.core.shell.SystemShell
 import com.danyt.meerkat.core.speed.InternetSpeedTest
 import com.danyt.meerkat.core.speed.LanSpeedClient
 import com.danyt.meerkat.core.speed.LanSpeedServer
@@ -43,14 +52,51 @@ import com.danyt.meerkat.core.ssh.SshSurroundings
 import com.danyt.meerkat.core.storage.AesGcmSealer
 import com.danyt.meerkat.core.storage.CacheManager
 import com.danyt.meerkat.core.storage.OwnerSealer
+import com.danyt.meerkat.core.storage.SealedText
 import com.danyt.meerkat.core.storage.SecretStore
 import com.danyt.meerkat.core.storage.keystoreKey
+import com.danyt.meerkat.core.terminal.SavedCommands
+import com.danyt.meerkat.feature.nearby.NearbyTab
+import com.danyt.meerkat.feature.settings.LICENSE_NAME
+import com.danyt.meerkat.feature.settings.PRIVACY_URL
+import com.danyt.meerkat.feature.settings.PROJECT_URL
+import com.danyt.meerkat.feature.settings.TERMS_URL
+import com.danyt.meerkat.feature.terminal.AboutCommand
+import com.danyt.meerkat.feature.terminal.BluetoothCommand
+import com.danyt.meerkat.feature.terminal.CellCommand
+import com.danyt.meerkat.feature.terminal.ClearCommand
+import com.danyt.meerkat.feature.terminal.CopyCommand
+import com.danyt.meerkat.feature.terminal.DeviceCommand
+import com.danyt.meerkat.feature.terminal.DigCommand
+import com.danyt.meerkat.feature.terminal.ExitCommand
+import com.danyt.meerkat.feature.terminal.HelpCommand
+import com.danyt.meerkat.feature.terminal.HistoryCommand
+import com.danyt.meerkat.feature.terminal.HotspotCommand
+import com.danyt.meerkat.feature.terminal.IpCommand
+import com.danyt.meerkat.feature.terminal.NetcatCommand
+import com.danyt.meerkat.feature.terminal.NfcCommand
+import com.danyt.meerkat.feature.terminal.NmapCommand
+import com.danyt.meerkat.feature.terminal.OpenCommand
+import com.danyt.meerkat.feature.terminal.PingCommand
+import com.danyt.meerkat.feature.terminal.ReportCommand
+import com.danyt.meerkat.feature.terminal.ScanCommand
+import com.danyt.meerkat.feature.terminal.SettingsCommand
+import com.danyt.meerkat.feature.terminal.SpeedTestCommand
+import com.danyt.meerkat.feature.terminal.SshCommand
+import com.danyt.meerkat.feature.terminal.SshKeygenCommand
+import com.danyt.meerkat.feature.terminal.TelnetCommand
+import com.danyt.meerkat.feature.terminal.TerminalNames
+import com.danyt.meerkat.feature.terminal.TracerouteCommand
+import com.danyt.meerkat.feature.terminal.WakeCommand
+import com.danyt.meerkat.feature.terminal.WhoisCommand
+import com.danyt.meerkat.feature.terminal.WifiCommand
 import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 
 /** Manual dependency container. Creates app-wide singletons lazily, on first use. */
 class AppContainer(context: Context) {
@@ -71,12 +117,13 @@ class AppContainer(context: Context) {
     val localHotspot: LocalHotspot by lazy { LocalHotspot(appContext) }
 
     val lanScanSession: LanScanSession by lazy {
-        LanScanSession(LanScanner(SocketProber(localNetwork), NetworkNameResolver(localNetwork)), appScope)
+        LanScanSession(lanScanner, appScope)
     }
 
-    val portScanSession: PortScanSession by lazy {
-        PortScanSession(PortScanner(SocketProber(localNetwork)), appScope)
-    }
+    val portScanSession: PortScanSession by lazy { PortScanSession(portScanner, appScope) }
+
+    private val lanScanner by lazy { LanScanner(SocketProber(localNetwork), NetworkNameResolver(localNetwork)) }
+    private val portScanner by lazy { PortScanner(SocketProber(localNetwork)) }
 
     // Tools.
     val pinger: Pinger by lazy { Pinger(localNetwork) }
@@ -130,6 +177,104 @@ class AppContainer(context: Context) {
         SshSessions(
             create = { SshSession(UUID.randomUUID().toString(), it, sshStore, sshLibrary, surroundings, appScope) },
             onConnect = { SshService.start(appContext) },
+        )
+    }
+
+    // The terminal.
+    private val terminalSealer by lazy {
+        val key by lazy { keystoreKey("meerkat_terminal") }
+        AesGcmSealer { key }
+    }
+    private val terminalNames by lazy {
+        TerminalNames(lanScanSession, sshStore, shellHistory, settingsRepository, appScope)
+    }
+
+    /** What the user has saved to type with one tap, in every terminal of the app. */
+    val savedCommands: SavedCommands by lazy {
+        SavedCommands(SealedText(File(appContext.filesDir, "terminal/commands"), terminalSealer))
+    }
+
+    /** The lines entered in the terminal. */
+    val shellHistory: ShellHistory by lazy {
+        ShellHistory(
+            stored = SealedText(File(appContext.filesDir, "terminal/history"), terminalSealer),
+            keeps = { settingsRepository.settings.first().keepsCommandHistory },
+        )
+    }
+
+    /** The app's command line. What runs in it goes on while its screen is not there. */
+    val shellSession: ShellSession by lazy {
+        val access = object : ShellAccess {
+            override fun has(permission: String) = appContext.hasPermission(permission)
+            override fun hasLocalNetwork() = hasLocalNetworkAccess(appContext)
+        }
+        terminalNames.load()
+        ShellSession(
+            commands = shellCommands(),
+            resources = appContext.resources,
+            system = SystemShell(notes = File(appContext.noBackupFilesDir, "shell")),
+            history = shellHistory,
+            known = terminalNames,
+            access = access,
+            home = File(appContext.filesDir, "home"),
+            scope = appScope,
+        )
+    }
+
+    private fun shellCommands(): List<ShellCommand> {
+        val scan = ScanCommand(
+            devices = lanScanner,
+            ports = portScanner,
+            network = localNetwork,
+            settings = settingsRepository,
+            makers = makerList,
+            onFound = terminalNames::found,
+        )
+        return listOf(
+            scan,
+            PingCommand(pinger, localNetwork),
+            TracerouteCommand(tracer, localNetwork),
+            DigCommand(dnsLookup, localNetwork),
+            WhoisCommand(whois),
+            IpCommand(localNetwork, deviceInfoReader),
+            WakeCommand(wakeOnLan, settingsRepository) { localNetwork.currentSubnet()?.broadcast?.toString() },
+            SpeedTestCommand(internetSpeedTest, lanSpeedClient, lanSpeedServer, localNetwork, settingsRepository),
+            NmapCommand(scan),
+            SshCommand(sshStore, sshSessions),
+            SshKeygenCommand(sshStore, sshLibrary, hasScreenLock = { hasScreenLock(appContext) }),
+            TelnetCommand(localNetwork),
+            NetcatCommand(localNetwork, scan),
+            WifiCommand(wifiScanner, makerList),
+            BluetoothCommand(bluetoothScanner, makerList),
+            CellCommand(cellReader),
+            NfcCommand(nfcReader),
+            HotspotCommand(localHotspot, localNetwork),
+            DeviceCommand(deviceInfoReader, DeviceDetails(appContext, appContext.resources)),
+            ReportCommand(reportStore),
+            OpenCommand(ShellPages),
+            CopyCommand(),
+            SettingsCommand(
+                settings = settingsRepository,
+                makers = makerList,
+                cache = cacheManager,
+                nearbyRoute = Routes.NEARBY,
+                nearbyTabs = NearbyTab.entries.map { it.key },
+            ),
+            AboutCommand(
+                facts = listOf(
+                    R.string.settings_version to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    R.string.license to LICENSE_NAME,
+                ),
+                links = listOf(
+                    R.string.license_source to PROJECT_URL,
+                    R.string.settings_privacy_policy to PRIVACY_URL,
+                    R.string.settings_terms to TERMS_URL,
+                ),
+            ),
+            HelpCommand(),
+            HistoryCommand(),
+            ClearCommand(),
+            ExitCommand(),
         )
     }
 

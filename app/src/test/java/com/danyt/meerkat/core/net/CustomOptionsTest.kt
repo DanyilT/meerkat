@@ -1,6 +1,5 @@
-package com.danyt.meerkat.feature.lan
+package com.danyt.meerkat.core.net
 
-import com.danyt.meerkat.core.net.parsePorts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

@@ -6,6 +6,7 @@ import com.danyt.meerkat.core.storage.JsonException
 import java.io.File
 import java.security.GeneralSecurityException
 import javax.crypto.KeyGenerator
+import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -153,6 +154,17 @@ class ReportTest {
     }
 
     @Test
+    fun `data of any length comes back whole`() {
+        val key = newKey()
+        listOf(0, 1, 65_535, 65_536, 65_537, 200_000, 262_144).forEach { size ->
+            val plain = Random(size).nextBytes(size)
+            val sealed = AesGcmSealer { key }.seal(plain)
+            assertEquals("a nonce and a tag come with it", size + 28, sealed.size)
+            assertArrayEquals("$size bytes", plain, AesGcmSealer { key }.open(sealed))
+        }
+    }
+
+    @Test
     fun `changed data or another key is refused`() {
         val sealer = newSealer()
         val sealed = sealer.seal("data".toByteArray())
@@ -186,6 +198,17 @@ class ReportTest {
         reopened.delete("../../etc/passwd")
         assertEquals(listOf(newer), reopened.reports.value)
         assertEquals(1, directory.listFiles()!!.size)
+    }
+
+    @Test
+    fun `whatever is stored can be read again, however long it was`() = runBlocking {
+        val directory = File(folder.root, "reports")
+        val sealer = newSealer()
+        val long = report.copy(title = "t".repeat(3_000), details = listOf("Command" to "c".repeat(5_000)))
+        val stored = ReportStore(directory, sealer).save(long)
+        val again = ReportStore(directory, sealer).also { it.load() }.reports.value.orEmpty()
+        assertEquals(listOf(stored), again)
+        assertEquals("c".repeat(1_999) + "…", again.single().details.single().second)
     }
 
     @Test

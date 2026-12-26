@@ -11,9 +11,9 @@ import com.danyt.meerkat.core.net.PortScanState
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.ScanStatus
 import com.danyt.meerkat.core.net.WellKnownPorts
-import com.danyt.meerkat.core.net.cidrRange
 import com.danyt.meerkat.core.net.commonPorts
 import com.danyt.meerkat.core.net.isInScope
+import com.danyt.meerkat.core.net.isLoopback
 import com.danyt.meerkat.core.net.parsePorts
 import com.danyt.meerkat.core.net.touchesLocalNetwork
 import com.danyt.meerkat.core.reports.Report
@@ -150,7 +150,7 @@ class PortsViewModel(
     fun hostIsOutsideScope(): Boolean {
         val range = hostRange() ?: return false
         // Loopback never leaves this phone, so it is always the user's own.
-        if (LoopbackBlock.containsAll(range)) return false
+        if (range.isLoopback()) return false
         return !isInScope(range, settings.value?.authorizedRanges.orEmpty(), localNetwork.ownRanges())
     }
 
@@ -202,6 +202,5 @@ class PortsViewModel(
 
     private companion object {
         const val LOOPBACK = "127.0.0.1"
-        val LoopbackBlock = cidrRange(Ipv4.parse("127.0.0.0")!!, 8, hostsOnly = false)
     }
 }

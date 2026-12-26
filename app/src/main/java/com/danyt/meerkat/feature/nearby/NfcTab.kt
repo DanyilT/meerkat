@@ -26,6 +26,12 @@ import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.nearby.CardProblem
 import com.danyt.meerkat.core.nearby.NfcNote
 import com.danyt.meerkat.core.nearby.NfcTag
+import com.danyt.meerkat.core.nearby.explanation
+import com.danyt.meerkat.core.nearby.heading
+import com.danyt.meerkat.core.nearby.ndefRecord
+import com.danyt.meerkat.core.nearby.ndefSummary
+import com.danyt.meerkat.core.nearby.nfcFact
+import com.danyt.meerkat.core.nearby.tagPurpose
 
 internal class NfcActions(
     val onOpenSettings: (action: String) -> Unit,
@@ -76,18 +82,12 @@ internal fun LazyListScope.nfcItems(state: NfcTabState, animate: Boolean, action
             GroupedRow(stringResource(R.string.nearby_nfc_does), subtitle = resources.tagPurpose(tag))
             // Notes first: the bank card one matters most.
             tag.notes.sorted().forEach { note ->
-                val (title, text) = when (note) {
-                    NfcNote.PaymentCard -> R.string.nearby_nfc_note_payment_title to if (state.cardDetailsAllowed) {
-                        R.string.nearby_nfc_note_payment_shown
-                    } else {
-                        R.string.nearby_nfc_note_payment
-                    }
-                    NfcNote.LockedByKeys -> R.string.nearby_nfc_note_keys_title to R.string.nearby_nfc_note_keys
-                    NfcNote.AppsLocked -> R.string.nearby_nfc_note_apps_title to R.string.nearby_nfc_note_apps
-                }
+                val isShown = note == NfcNote.PaymentCard && state.cardDetailsAllowed
                 GroupedRow(
-                    title = stringResource(title),
-                    subtitle = stringResource(text),
+                    title = stringResource(note.heading),
+                    subtitle = stringResource(
+                        if (isShown) R.string.nearby_nfc_note_payment_shown else note.explanation,
+                    ),
                     icon = if (note == NfcNote.PaymentCard) AppIcons.Shield else AppIcons.Info,
                 )
                 if (note == NfcNote.PaymentCard) PaymentCardRows(tag, state, actions)
@@ -98,16 +98,7 @@ internal fun LazyListScope.nfcItems(state: NfcTabState, animate: Boolean, action
                 GroupedRow(resources.nfcFact(fact), value = value, onLongClick = { copy(value) })
             }
             tag.ndef?.let { ndef ->
-                val writable = stringResource(if (ndef.writable) R.string.nearby_yes else R.string.nearby_no)
-                GroupedRow(
-                    title = stringResource(R.string.nearby_nfc_ndef),
-                    subtitle = stringResource(
-                        R.string.nearby_nfc_ndef_summary,
-                        ndef.type,
-                        resources.bytes(ndef.maxSize),
-                        writable,
-                    ),
-                )
+                resources.ndefSummary(tag)?.let { (label, summary) -> GroupedRow(label, subtitle = summary) }
                 if (ndef.records.isEmpty()) {
                     GroupedRow(
                         title = stringResource(R.string.nearby_nfc_ndef_empty),

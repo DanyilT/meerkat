@@ -34,11 +34,11 @@ object AppIcons {
     /** Every icon with its name, in display order. Used by the preview below. */
     val all: List<Pair<String, ImageVector>> by lazy {
         listOf(
-            ChevronRight, ChevronLeft, ChevronUp, ChevronDown, Check, Close, Search, Clock, Info, Home, Plus,
+            ChevronRight, ChevronLeft, ChevronUp, ChevronDown, Check, Close, Search, Clock, Info, Plus,
             Edit, Grid,
             Lan, Ports, Terminal, Traffic, Tools, Reports, Settings, Hotspot, Export, Trash, Wifi, Ethernet,
             Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
-            Plug, Send, Key, Eye, EyeOff, Copy,
+            Plug, Send, Key, Eye, EyeOff, Copy, Prompt, Bookmark,
         ).map { it.name to it }
     }
 
@@ -68,12 +68,6 @@ object AppIcons {
             circle(12f, 12f, 9f)
             moveTo(12f, 11f); lineTo(12f, 16.5f)
             moveTo(12f, 7.6f); lineTo(12f, 7.7f)
-        }
-    }
-    val Home by lazy {
-        icon("Home") {
-            moveTo(3.5f, 11.5f); lineTo(12f, 4f); lineTo(20.5f, 11.5f)
-            moveTo(6f, 9.5f); lineTo(6f, 20f); lineTo(18f, 20f); lineTo(18f, 9.5f)
         }
     }
     val Hotspot by lazy {
@@ -213,6 +207,21 @@ object AppIcons {
             roundRect(3f, 4f, 18f, 16f, 3f)
             moveTo(7f, 9f); lineTo(10f, 12f); lineTo(7f, 15f)
             moveTo(13f, 15f); lineTo(17f, 15f)
+        }
+    }
+    val Bookmark by lazy {
+        icon("Bookmark") {
+            moveTo(7f, 4f); lineTo(17f, 4f); lineTo(17f, 20f); lineTo(12f, 15.5f); lineTo(7f, 20f); close()
+        }
+    }
+    /** A command line: the sign a line begins with, and the cursor. */
+    val Prompt by lazy {
+        icon("Prompt", 2f) {
+            moveTo(4.5f, 6f)
+            lineTo(10.5f, 12f)
+            lineTo(4.5f, 18f)
+            moveTo(12.5f, 18f)
+            lineTo(19.5f, 18f)
         }
     }
     val Traffic by lazy {

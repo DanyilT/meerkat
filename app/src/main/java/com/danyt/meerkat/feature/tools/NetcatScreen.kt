@@ -65,8 +65,11 @@ import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ToolReport
+import com.danyt.meerkat.core.text.bytes
+import com.danyt.meerkat.core.text.describe
 import com.danyt.meerkat.core.text.formatHexInput
 import com.danyt.meerkat.core.text.hexListing
+import com.danyt.meerkat.core.text.message
 import com.danyt.meerkat.core.text.readableText
 import java.text.SimpleDateFormat
 import java.util.Date

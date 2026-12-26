@@ -29,15 +29,18 @@ fun rememberCopyText(sensitive: Boolean = false): (String) -> Unit {
     val context = LocalContext.current
     return { text ->
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (text.length > MAX_LENGTH) Toast.makeText(context, R.string.copy_shortened, Toast.LENGTH_LONG).show()
-        val clip = ClipData.newPlainText("Meerkat", text.takeLast(MAX_LENGTH))
+        if (text.length > MAX_COPY_LENGTH) Toast.makeText(context, R.string.copy_shortened, Toast.LENGTH_LONG).show()
+        val clip = ClipData.newPlainText("Meerkat", text.takeLast(MAX_COPY_LENGTH))
         if (sensitive) clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_SENSITIVE, true) }
         scope.launch { clipboard.setClipEntry(ClipEntry(clip)) }
     }
 }
 
-/** Android refuses about a megabyte, and counts whatever else is on its way to it. A character takes two bytes. */
-private const val MAX_LENGTH = 200_000
+/**
+ * The longest text that is copied. Android refuses about a megabyte, and counts whatever else is on its way to it. A
+ * character takes two bytes.
+ */
+const val MAX_COPY_LENGTH = 200_000
 
 /** ClipDescription.EXTRA_IS_SENSITIVE, written out so it also compiles against older platforms. */
 private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"

@@ -112,6 +112,36 @@ data class NearNetworks(
     }
 }
 
+/** This device's addresses to type on another one. Those of IPv6 only when there are no others. */
+fun NearNetworks.shownAddresses(): List<String> =
+    addresses.filterIsInstance<Inet4Address>()
+        .ifEmpty { addresses.filterNot { it.isLinkLocalAddress } }
+        .mapNotNull { it.hostAddress?.substringBefore('%') }
+
+/**
+ * Decides who may use a port that this device listens on; see [NearNetworks.admit]. The networks can change meanwhile,
+ * so they are read again now and then, but not for every packet: there can be thousands of them in a second.
+ *
+ * @param near the networks as they are when it starts.
+ * @param read reads them anew.
+ */
+class Doorkeeper(private var near: NearNetworks, private val read: () -> NearNetworks) {
+    private var readAt = System.nanoTime()
+
+    fun admit(peer: InetAddress, at: InetAddress?): Boolean {
+        val now = System.nanoTime()
+        if (now - readAt > VALID_NANOS) {
+            near = read()
+            readAt = now
+        }
+        return near.admit(peer, at)
+    }
+
+    private companion object {
+        const val VALID_NANOS = 5_000_000_000L
+    }
+}
+
 /**
  * Reads which local networks the device is on and shares. Needs only ACCESS_NETWORK_STATE and
  * ACCESS_WIFI_STATE, not location. Every call reads the current state; nothing is cached or sent anywhere.

@@ -84,3 +84,8 @@ fun parseScopeRange(text: String): IpRange? =
  */
 fun isInScope(target: IpRange, saved: List<String>, own: List<IpRange>): Boolean =
     isAuthorized(target, own + saved.mapNotNull(::parseScopeRange))
+
+/** Whether all of this is the device itself, by the addresses that never leave it (127.0.0.0/8). */
+fun IpRange.isLoopback(): Boolean = LoopbackBlock.containsAll(this)
+
+private val LoopbackBlock = cidrRange(Ipv4.parse("127.0.0.0")!!, 8, hostsOnly = false)

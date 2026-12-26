@@ -35,6 +35,7 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.permission.hasPermission
 import com.danyt.meerkat.core.permission.openAppSettings
 import com.danyt.meerkat.core.permission.rememberPermissionRequest
@@ -46,6 +47,7 @@ import com.danyt.meerkat.core.ssh.SshProblem
 import com.danyt.meerkat.core.ssh.SshState
 import com.danyt.meerkat.core.ssh.fingerprintOf
 import com.danyt.meerkat.core.ssh.keyLabelOf
+import com.danyt.meerkat.core.terminal.SavedCommands
 import com.danyt.meerkat.core.terminal.TerminalPane
 import com.danyt.meerkat.core.terminal.TerminalViewState
 import kotlinx.coroutines.FlowPreview
@@ -63,6 +65,8 @@ fun SshSessionScreen(
     onBack: () -> Unit,
     onEditHost: (id: String) -> Unit,
     onOpenReport: (id: String) -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
+    savedCommands: SavedCommands,
     onNotificationAllowed: () -> Unit,
 ) {
     val session = viewModel.state
@@ -76,7 +80,15 @@ fun SshSessionScreen(
     var showReport by remember { mutableStateOf(false) }
     // What is on a server's console is nobody else's business.
     HideFromScreenshots(active = true)
-    SessionTerminal(state, viewModel, onBack, onEditHost, onReport = { showReport = true })
+    SessionTerminal(
+        state = state,
+        viewModel = viewModel,
+        savedCommands = savedCommands,
+        onBack = onBack,
+        onEditHost = onEditHost,
+        onReport = { showReport = true },
+        onOpenLink = onOpenLink,
+    )
     state.question?.let { SshQuestionSheet(it, state.host) }
     NotificationExplanation(state, viewModel, onNotificationAllowed)
     ToolReport(
@@ -93,9 +105,11 @@ fun SshSessionScreen(
 private fun SessionTerminal(
     state: SshState,
     viewModel: SshSessionViewModel,
+    savedCommands: SavedCommands,
     onBack: () -> Unit,
     onEditHost: (id: String) -> Unit,
     onReport: () -> Unit,
+    onOpenLink: (ToolLink) -> Unit,
 ) {
     val connected = state.phase == SshPhase.Connected
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
@@ -154,6 +168,8 @@ private fun SessionTerminal(
             onType = viewModel::type,
             onResize = viewModel::resize,
             enabled = connected,
+            saved = savedCommands,
+            onOpenLink = onOpenLink,
             footer = { SessionFooter(state, viewModel, onEditHost, onDone = close) },
         )
     }

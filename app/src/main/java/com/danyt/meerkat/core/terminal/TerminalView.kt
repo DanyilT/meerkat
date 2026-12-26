@@ -365,24 +365,57 @@ private fun handleAt(
     y = top + (line - screenStart + 1) * painter.cellHeight + painter.cellHeight * HANDLE_DROP,
 )
 
-/** The word at a place, or the single cell when there is none. */
+/** The word at a place, with what of it stands in other rows, or the single cell when there is none. */
 private fun wordAt(terminal: LiveTerminal, line: Long, column: Int): TerminalSelection {
-    val text = terminal.line(line)
-    fun isWord(at: Int): Boolean {
-        val code = text.code(at)
-        return code == TerminalLine.WIDE_REST || (code != TerminalLine.BLANK && !isWordEnd(code))
+    val columns = terminal.size.first
+    var first = line
+    while (line - first < MAX_ROWS_OF_WORD && terminal.line(first).continues) first--
+    var last = line
+    while (last - line < MAX_ROWS_OF_WORD && terminal.line(last + 1).continues) last++
+    // One character for each cell, so that places in the text are places on the screen.
+    val text = StringBuilder()
+    val starts = (first..last).map { number ->
+        val row = terminal.line(number)
+        val length = row.lengthOn(columns).let { if (number < last) minOf(it, row.fullLength) else it }
+        text.length.also { for (at in 0 until length) text.append(cellAsChar(row.code(at))) }
     }
-    val length = text.lengthOn(terminal.size.first)
-    if (column >= length || !isWord(column)) return TerminalSelection(line, column, line, column)
-    var from = column
-    var to = column
-    while (from > 0 && isWord(from - 1)) from--
-    while (to + 1 < length && isWord(to + 1)) to++
-    return TerminalSelection(line, from, line, to)
+
+    fun rowOf(at: Int) = starts.indexOfLast { it <= at }
+    val at = starts[(line - first).toInt()] + column
+    val word = at.takeIf { it < text.length && rowOf(it) == (line - first).toInt() }?.let { wordIn(text, it) }
+        ?: return TerminalSelection(line, column, line, column)
+    val (fromRow, toRow) = rowOf(word.first) to rowOf(word.last)
+    return TerminalSelection(
+        fromLine = first + fromRow,
+        fromColumn = word.first - starts[fromRow],
+        toLine = first + toRow,
+        toColumn = word.last - starts[toRow],
+    )
+}
+
+private fun cellAsChar(code: Int): Char = when (code) {
+    TerminalLine.BLANK -> ' '
+    in 1..0xFFFF -> code.toChar()
+    // The second half of a wide character, or one that takes two chars. All that counts is that it is part of a word.
+    else -> '\uFFFD'
+}
+
+/** Where the word at [at] in [text] begins and ends, or null when there is none. A web address is one word. */
+internal fun wordIn(text: CharSequence, at: Int): IntRange? {
+    WebAddress.findAll(text).firstOrNull { at in it.range }?.let { return it.range }
+    if (isWordEnd(text[at])) return null
+    var from = at
+    var to = at
+    while (from > 0 && !isWordEnd(text[from - 1])) from--
+    while (to + 1 < text.length && !isWordEnd(text[to + 1])) to++
+    return from..to
 }
 
 // Addresses, paths, and names of files and interfaces are what people copy, so their punctuation is part of them.
-private fun isWordEnd(code: Int) = Character.isWhitespace(code) || (code < 128 && code.toChar() in "\"'`()[]{}<>|;,=")
+private fun isWordEnd(char: Char) = char.isWhitespace() || char in "\"'`()[]{}<>|;,="
+
+/** The signs at its end belong to the sentence around it. */
+private val WebAddress = Regex("https?://[^\\s\"'`<>|]*[^\\s\"'`<>|.,;:!?()\\[\\]\\{\\}]", RegexOption.IGNORE_CASE)
 
 /** This word and everything up to another cell. */
 private fun TerminalSelection.extendedTo(line: Long, column: Int): TerminalSelection {
@@ -399,6 +432,9 @@ private val HandleReach = 28.dp
 private val HandleRadius = 7.dp
 private const val HANDLE_DROP = 0.2f
 private const val RESIZE_DELAY_MILLIS = 90L
+
+/** How far a word is followed in each direction. */
+private const val MAX_ROWS_OF_WORD = 40
 private const val MIN_COLUMNS = 10
 private const val MAX_COLUMNS = 500
 private const val MIN_ROWS = 2

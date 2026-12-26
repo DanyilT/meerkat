@@ -173,6 +173,7 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
             runStart = column + 1
             when (code) {
                 TerminalLine.WIDE_REST -> Unit
+                in Blocks -> drawBlock(canvas, code, column, y, color)
                 in Boxes -> drawBox(canvas, code, column, y)
                 else -> drawAlone(canvas, line, column, y, paint)
             }
@@ -208,7 +209,48 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
     }
 
     /**
-     * Draws a piece of a line, a corner, or a block. Those are made to touch their neighbours on all sides, so they
+     * Fills the part of a cell that a block element stands for. Bars, pictures, and QR codes are made of them, where
+     * the soft edges of letters would leave a fine line between two cells.
+     */
+    private fun drawBlock(canvas: Canvas, code: Int, column: Int, y: Float, color: Int) {
+        /** Fills from one place to another, as parts of the cell from its top left. */
+        fun part(left: Float, top: Float, right: Float, bottom: Float) {
+            val x = column * cellWidth
+            fill(
+                canvas = canvas,
+                left = x + left * cellWidth,
+                top = y + top * cellHeight,
+                right = x + right * cellWidth,
+                bottom = y + bottom * cellHeight,
+                color = color,
+            )
+        }
+        when (code) {
+            0x2580 -> part(0f, 0f, 1f, HALF)
+            // The lower one to eight eighths, and the left seven to one.
+            in 0x2581..0x2588 -> part(0f, 1f - (code - 0x2580) / EIGHTHS, 1f, 1f)
+            in 0x2589..0x258F -> part(0f, 0f, (0x2590 - code) / EIGHTHS, 1f)
+            0x2590 -> part(HALF, 0f, 1f, 1f)
+            // Three kinds of shade: dots in the font, and here a fourth, a half, and three fourths of the colour.
+            in 0x2591..0x2593 -> {
+                val x = column * cellWidth
+                val shade = ColorUtils.setAlphaComponent(color, (code - 0x2590) * SHADE)
+                fill(canvas, x, y, x + cellWidth, y + cellHeight, shade)
+            }
+            0x2594 -> part(0f, 0f, 1f, 1 / EIGHTHS)
+            0x2595 -> part(1f - 1 / EIGHTHS, 0f, 1f, 1f)
+            else -> {
+                val quarters = Quadrants[code - 0x2596]
+                if (quarters and UPPER_LEFT != 0) part(0f, 0f, HALF, HALF)
+                if (quarters and UPPER_RIGHT != 0) part(HALF, 0f, 1f, HALF)
+                if (quarters and LOWER_LEFT != 0) part(0f, HALF, HALF, 1f)
+                if (quarters and LOWER_RIGHT != 0) part(HALF, HALF, 1f, 1f)
+            }
+        }
+    }
+
+    /**
+     * Draws a piece of a line or a corner. Those are made to touch their neighbours on all sides, so they
      * are stretched to fill the cell to the pixel, or there would be gaps.
      */
     private fun drawBox(canvas: Canvas, code: Int, column: Int, y: Float) {
@@ -266,6 +308,28 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
 
         /** Box drawing characters and block elements. */
         val Boxes = 0x2500..0x259F
+        val Blocks = 0x2580..0x259F
+        const val HALF = 0.5f
+        const val EIGHTHS = 8f
+        const val SHADE = 0x40
+        const val UPPER_LEFT = 1
+        const val UPPER_RIGHT = 2
+        const val LOWER_LEFT = 4
+        const val LOWER_RIGHT = 8
+
+        /** Which quarters each character from U+2596 to U+259F is made of. */
+        val Quadrants = intArrayOf(
+            LOWER_LEFT,
+            LOWER_RIGHT,
+            UPPER_LEFT,
+            UPPER_LEFT or LOWER_LEFT or LOWER_RIGHT,
+            UPPER_LEFT or LOWER_RIGHT,
+            UPPER_LEFT or UPPER_RIGHT or LOWER_LEFT,
+            UPPER_LEFT or UPPER_RIGHT or LOWER_RIGHT,
+            UPPER_RIGHT,
+            UPPER_RIGHT or LOWER_LEFT,
+            UPPER_RIGHT or LOWER_LEFT or LOWER_RIGHT,
+        )
         const val ITALIC_SLANT = -0.2f
         const val FAINT = 0.4f
         const val WIDTH_TOLERANCE = 0.05f

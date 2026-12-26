@@ -1,9 +1,5 @@
 package com.danyt.meerkat.feature.hotspot
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -60,12 +56,14 @@ import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
-import com.danyt.meerkat.core.net.HotspotFailure
 import com.danyt.meerkat.core.net.HotspotState
 import com.danyt.meerkat.core.net.LocalHotspot
+import com.danyt.meerkat.core.permission.AndroidPage
+import com.danyt.meerkat.core.permission.openAndroidPage
 import com.danyt.meerkat.core.permission.openAppSettings
 import com.danyt.meerkat.core.permission.rememberPermissionRequest
 import com.danyt.meerkat.core.qr.wifiQrText
+import com.danyt.meerkat.core.text.message
 import kotlinx.coroutines.delay
 
 /**
@@ -105,7 +103,7 @@ fun HotspotScreen(
         onBack = onBack,
         onInfo = intro.open.takeIf { intro.enabled },
         onScan = onScan,
-        onOpenSettings = { openHotspotSettings(context) },
+        onOpenSettings = { openAndroidPage(context, AndroidPage.Hotspot) },
         onStartLocal = requestNearby,
         onStopLocal = viewModel::stopLocal,
         onShowQr = { showQr = true },
@@ -320,32 +318,6 @@ private fun unfold(animate: Boolean) =
 
 private fun fold(animate: Boolean) =
     if (animate) shrinkVertically(tween(220)) + fadeOut(tween(160)) else ExitTransition.None
-
-private val HotspotFailure.message: Int
-    get() = when (this) {
-        HotspotFailure.Unsupported -> R.string.hotspot_local_unsupported
-        HotspotFailure.NoPermission -> R.string.hotspot_permission_message
-        HotspotFailure.IncompatibleMode -> R.string.hotspot_failed_mode
-        HotspotFailure.NoChannel -> R.string.hotspot_failed_channel
-        HotspotFailure.Disallowed -> R.string.hotspot_failed_disallowed
-        HotspotFailure.Other -> R.string.hotspot_failed_other
-    }
-
-/**
- * Opens the system screen with the hotspot switch. Android has no public shortcut for it, so the common one is
- * tried first, then the general network settings.
- */
-private fun openHotspotSettings(context: Context) {
-    val intents = listOf(Intent("android.settings.TETHER_SETTINGS"), Intent(Settings.ACTION_WIRELESS_SETTINGS))
-    for (intent in intents) {
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Try the next one.
-        }
-    }
-}
 
 private const val REFRESH_MILLIS = 3_000L
 

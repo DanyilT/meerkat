@@ -4,17 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalResources
-import com.danyt.meerkat.core.design.ConfirmDialog
-import com.danyt.meerkat.core.design.LoadingIndicator
-import com.danyt.meerkat.core.reports.formatReportDate
-import com.danyt.meerkat.core.storage.formatBytes
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.danyt.meerkat.core.design.GroupedRow
-import com.danyt.meerkat.core.design.GroupedSection
-import com.danyt.meerkat.core.design.GroupedSwitchRow
-import com.danyt.meerkat.core.privacy.MacPrivacyDialog
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.ViewModel
@@ -24,10 +16,19 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.GroupedRow
+import com.danyt.meerkat.core.design.GroupedSection
+import com.danyt.meerkat.core.design.GroupedSwitchRow
+import com.danyt.meerkat.core.design.LoadingIndicator
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.makers.MakerListStatus
+import com.danyt.meerkat.core.privacy.MacPrivacyDialog
+import com.danyt.meerkat.core.reports.formatReportDate
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.SettingsRepository
+import com.danyt.meerkat.core.shell.ShellHistory
+import com.danyt.meerkat.core.storage.formatBytes
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -36,6 +37,7 @@ import kotlinx.coroutines.launch
 class ToolSettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val makerList: MakerList,
+    private val shellHistory: ShellHistory,
 ) : ViewModel() {
     /** The downloaded maker list's state. */
     val makers: StateFlow<MakerListStatus> = makerList.status
@@ -51,6 +53,14 @@ class ToolSettingsViewModel(
 
     fun deleteMakers() {
         viewModelScope.launch { makerList.delete() }
+    }
+
+    /** Whether the terminal remembers the lines entered. What is stored goes away at once when it does not. */
+    fun setKeepsCommandHistory(keep: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setKeepsCommandHistory(keep)
+            if (!keep) shellHistory.forgetStored()
+        }
     }
 
     /** The saved settings, or null until they have been read, so the switches never flash a wrong state. */
@@ -90,6 +100,7 @@ fun ToolSettingsScreen(
         onMacTipClick = { showMacTip = true },
         onStartTab = viewModel::setStartTab,
         onShowCardDetails = viewModel::setShowCardDetails,
+        onKeepHistory = viewModel::setKeepsCommandHistory,
         makers = makers,
         onDownloadMakers = viewModel::downloadMakers,
         onDeleteMakers = viewModel::deleteMakers,
@@ -109,6 +120,7 @@ private fun ToolSettingsContent(
     makers: MakerListStatus = MakerListStatus(),
     onDownloadMakers: () -> Unit = {},
     onDeleteMakers: () -> Unit = {},
+    onKeepHistory: (Boolean) -> Unit = {},
 ) {
     AppScaffold(title = stringResource(R.string.tool_settings_title), onTitleClick = onBack) {
         if (settings != null) {
@@ -131,6 +143,18 @@ private fun ToolSettingsContent(
                 item(key = tool.route) { ToolTabsSection(tool, settings, onStartTab) }
             }
             item(key = "makers") { MakerListSection(makers, onDownloadMakers, onDeleteMakers) }
+            item(key = "terminal") {
+                GroupedSection(
+                    header = stringResource(R.string.feature_terminal_title),
+                    footer = stringResource(R.string.settings_history_footer),
+                ) {
+                    GroupedSwitchRow(
+                        title = stringResource(R.string.settings_history),
+                        checked = settings.keepsCommandHistory,
+                        onCheckedChange = onKeepHistory,
+                    )
+                }
+            }
             item(key = "nfc") {
                 GroupedSection(
                     header = stringResource(R.string.settings_nfc),

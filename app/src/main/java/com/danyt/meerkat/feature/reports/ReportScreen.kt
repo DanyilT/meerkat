@@ -40,6 +40,7 @@ import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.design.dataTableItems
 import com.danyt.meerkat.core.design.rememberColumnWidths
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.reports.MAX_REPORT_NAME
 import com.danyt.meerkat.core.reports.MAX_REPORT_TEXT
 import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportKind
@@ -58,7 +59,7 @@ fun ReportScreen(viewModel: ReportViewModel, onBack: () -> Unit) {
     var notes by rememberSaveable { mutableStateOf("") }
     val report = state.report
     // The title of an imported report can be longer already.
-    val nameLimit = maxOf(MAX_NAME, report?.name.orEmpty().length)
+    val nameLimit = maxOf(MAX_REPORT_NAME, report?.name.orEmpty().length)
 
     // Back while editing leaves edit mode and drops the changes.
     BackHandler(enabled = editing) { editing = false }
@@ -115,8 +116,6 @@ fun ReportScreen(viewModel: ReportViewModel, onBack: () -> Unit) {
         )
     }
 }
-
-private const val MAX_NAME = 80
 
 /** The title and notes while they are being edited. The title may have up to [nameLimit] characters. */
 private class ReportEdit(
@@ -308,7 +307,7 @@ private fun ReportScreenPreview() {
 @Composable
 private fun ReportScreenEditingPreview() {
     AppTheme {
-        val edit = ReportEdit(PreviewReport.name, PreviewReport.description, MAX_NAME, onName = {}, onNotes = {})
+        val edit = ReportEdit(PreviewReport.name, PreviewReport.description, MAX_REPORT_NAME, onName = {}, onNotes = {})
         ReportContent(ReportUiState(PreviewReport, loaded = true), edit, ReportActions())
     }
 }

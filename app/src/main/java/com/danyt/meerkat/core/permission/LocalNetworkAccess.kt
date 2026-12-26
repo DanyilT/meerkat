@@ -1,12 +1,8 @@
 package com.danyt.meerkat.core.permission
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -72,26 +68,4 @@ fun rememberLocalAccess(onGranted: () -> Unit): () -> Unit {
         )
     }
     return ask
-}
-
-/** Opens this app's page in system Settings, where the user can change its permissions. */
-fun openAppSettings(context: Context) {
-    val app = Uri.fromParts("package", context.packageName, null)
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    context.startActivity(intent)
-}
-
-/**
- * Opens a system settings screen, such as [Settings.ACTION_BLUETOOTH_SETTINGS]. Falls back to the main settings
- * screen on the rare device that does not have it.
- */
-fun openSystemSettings(context: Context, action: String) {
-    for (intent in listOf(Intent(action), Intent(Settings.ACTION_SETTINGS))) {
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Try the next one.
-        }
-    }
 }

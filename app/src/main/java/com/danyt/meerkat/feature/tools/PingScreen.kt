@@ -61,6 +61,7 @@ import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.reports.ToolReport
+import com.danyt.meerkat.core.text.millis
 import java.io.IOException
 import java.net.UnknownHostException
 import kotlinx.coroutines.Job

@@ -1,14 +1,13 @@
 package com.danyt.meerkat.core.privacy
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.permission.AndroidPage
+import com.danyt.meerkat.core.permission.openAndroidPage
 
 /**
  * Explains that scanning shows this phone's MAC address to the network, and how to keep it random.
@@ -36,17 +35,9 @@ fun MacPrivacyDialog(
         ),
         onConfirm = {
             onOpenedSettings()
-            openWifiSettings(context)
+            openAndroidPage(context, AndroidPage.Wifi)
         },
         onSecondary = onDontShowAgain ?: onDismiss,
         onDismiss = onDismiss,
     )
-}
-
-private fun openWifiSettings(context: Context) {
-    try {
-        context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        // A device without a Wi-Fi settings screen. Nothing to open.
-    }
 }

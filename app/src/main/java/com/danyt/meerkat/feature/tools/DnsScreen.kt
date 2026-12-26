@@ -54,6 +54,7 @@ import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.reports.ToolReport
+import com.danyt.meerkat.core.text.dnsCodeName
 import java.io.IOException
 import java.net.InetAddress
 import java.net.UnknownHostException

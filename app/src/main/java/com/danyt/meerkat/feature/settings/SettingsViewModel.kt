@@ -1,10 +1,11 @@
 package com.danyt.meerkat.feature.settings
 
-import com.danyt.meerkat.core.reports.ReportStore
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.AppSettings
+import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.ThemeMode
 import com.danyt.meerkat.core.storage.CacheManager
@@ -62,6 +63,10 @@ class SettingsViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    fun setMainScreen(screen: MainScreen) {
+        viewModelScope.launch { settingsRepository.setMainScreen(screen) }
     }
 
     /** Applies the accent across the app right away. Safe to call on every drag event. */

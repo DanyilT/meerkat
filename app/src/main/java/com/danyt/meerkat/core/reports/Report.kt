@@ -29,6 +29,7 @@ enum class ReportKind(val code: String, val rawOutput: Boolean = false) {
     Telnet("telnet", rawOutput = true),
     Ssh("ssh", rawOutput = true),
     Netcat("netcat"),
+    Terminal("terminal", rawOutput = true),
 }
 
 /**
@@ -69,9 +70,14 @@ private const val FORMAT_VERSION = 1L
 
 /** Limits for imported files, so a huge or hostile file cannot exhaust memory or fill the screen. */
 const val MAX_REPORT_BYTES = 2 * 1024 * 1024
-private const val MAX_ROWS = 20_000
+
+/** The most rows a report file takes. */
+const val MAX_REPORT_ROWS = 20_000
 private const val MAX_COLUMNS = 32
 private const val MAX_DETAILS = 64
+
+/** The longest title the user can give a report. An imported one may already have a longer one. */
+const val MAX_REPORT_NAME = 80
 
 /** The longest text a report file takes, as for the notes. */
 const val MAX_REPORT_TEXT = 2_000
@@ -91,7 +97,7 @@ fun Report.withinLimits(): Report {
         title = fit(title),
         details = details.take(MAX_DETAILS).map { (label, value) -> fit(label) to fit(value) },
         columns = columns.take(MAX_COLUMNS).map(::fit),
-        rows = rows.asSequence().take(MAX_ROWS).map { row -> row.take(MAX_COLUMNS).map(::fit) }
+        rows = rows.asSequence().take(MAX_REPORT_ROWS).map { row -> row.take(MAX_COLUMNS).map(::fit) }
             .takeWhile { row ->
                 bytes += rowBytes(row)
                 bytes <= MAX_ROWS_BYTES
@@ -105,7 +111,7 @@ fun Report.withinLimits(): Report {
 /** The last of [rows] that fit into a report file. For logs, where the newest lines matter most. */
 fun lastRowsWithinLimits(rows: List<List<String>>): List<List<String>> {
     var bytes = 0
-    val kept = rows.asReversed().asSequence().take(MAX_ROWS).takeWhile { row ->
+    val kept = rows.asReversed().asSequence().take(MAX_REPORT_ROWS).takeWhile { row ->
         bytes += rowBytes(row)
         bytes <= MAX_ROWS_BYTES
     }.count()
@@ -201,7 +207,7 @@ fun reportFromJson(text: String): Report {
     val kind = ReportKind.entries.firstOrNull { it.code == root["kind"] }
         ?: throw ReportFormatException("Unknown kind")
     val columns = textList(root["columns"], MAX_COLUMNS)
-    val rows = (root["rows"] as? List<*>)?.takeIf { it.size <= MAX_ROWS }?.map { textList(it, MAX_COLUMNS) }
+    val rows = (root["rows"] as? List<*>)?.takeIf { it.size <= MAX_REPORT_ROWS }?.map { textList(it, MAX_COLUMNS) }
         ?: throw ReportFormatException("Bad rows")
     if (rows.any { it.size != columns.size }) throw ReportFormatException("A row does not match the columns")
     val details = (root["details"] as? List<*>)?.takeIf { it.size <= MAX_DETAILS }?.map {

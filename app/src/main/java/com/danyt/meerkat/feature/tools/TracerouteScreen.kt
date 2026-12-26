@@ -42,22 +42,22 @@ import com.danyt.meerkat.core.links.hostLinks
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.TraceHop
 import com.danyt.meerkat.core.net.Tracer
+import com.danyt.meerkat.core.net.nameOf
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.reports.ToolReport
+import com.danyt.meerkat.core.text.millis
 import java.io.IOException
 import java.net.InetAddress
 import java.net.UnknownHostException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -137,9 +137,7 @@ class TracerouteViewModel(
         val key = address.hostAddress ?: return
         if (key in _state.value.names) return
         viewModelScope.launch {
-            val name = withTimeoutOrNull(NAME_TIMEOUT_MILLIS) {
-                withContext(Dispatchers.IO) { address.canonicalHostName }
-            }?.takeIf { it != key }
+            val name = withTimeoutOrNull(NAME_TIMEOUT_MILLIS) { nameOf(address) }
             if (name != null) _state.update { it.copy(names = it.names + (key to name)) }
         }
     }

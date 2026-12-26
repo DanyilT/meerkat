@@ -34,6 +34,7 @@ import com.danyt.meerkat.core.design.LoadingIndicator
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.deviceSupportsBlur
 import com.danyt.meerkat.core.design.toHexString
+import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.ThemeMode
 import com.danyt.meerkat.core.storage.formatBytes
 
@@ -60,6 +61,7 @@ fun SettingsScreen(
         state = state,
         onBack = onBack,
         onThemeMode = viewModel::setThemeMode,
+        onMainScreen = viewModel::setMainScreen,
         onAccentClick = { showAccentSheet = true },
         onAnimations = viewModel::setAnimationsEnabled,
         onBlur = viewModel::setBlurEnabled,
@@ -128,6 +130,7 @@ private fun SettingsContent(
     state: SettingsUiState,
     onBack: () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
+    onMainScreen: (MainScreen) -> Unit,
     onAccentClick: () -> Unit,
     onAnimations: (Boolean) -> Unit,
     onBlur: (Boolean) -> Unit,
@@ -187,6 +190,19 @@ private fun SettingsContent(
                     checked = settings.blurEnabled && deviceSupportsBlur,
                     onCheckedChange = onBlur,
                     enabled = deviceSupportsBlur,
+                )
+            }
+        }
+        item {
+            GroupedSection(
+                header = stringResource(R.string.settings_main_screen),
+                footer = stringResource(R.string.settings_main_screen_about),
+            ) {
+                SegmentedControl(
+                    options = MainScreen.entries.map { stringResource(it.label) },
+                    selectedIndex = settings.mainScreen.ordinal,
+                    onSelected = { onMainScreen(MainScreen.entries[it]) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
         }
@@ -283,6 +299,7 @@ private fun SettingsScreenPreview() {
             state = SettingsUiState(cacheSizeBytes = 1_300_000),
             onBack = {},
             onThemeMode = {},
+            onMainScreen = {},
             onAccentClick = {},
             onAnimations = {},
             onBlur = {},
@@ -302,4 +319,10 @@ private val ThemeMode.label: Int
         ThemeMode.System -> R.string.theme_system
         ThemeMode.Light -> R.string.theme_light
         ThemeMode.Dark -> R.string.theme_dark
+    }
+
+private val MainScreen.label: Int
+    get() = when (this) {
+        MainScreen.Dashboard -> R.string.dashboard
+        MainScreen.Terminal -> R.string.feature_terminal_title
     }

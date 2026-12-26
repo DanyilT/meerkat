@@ -33,11 +33,13 @@ import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.design.stableAngle
-import com.danyt.meerkat.core.nearby.BluetoothAddressType
 import com.danyt.meerkat.core.nearby.BluetoothFailure
 import com.danyt.meerkat.core.nearby.BluetoothSighting
+import com.danyt.meerkat.core.nearby.bluetoothDetails
 import com.danyt.meerkat.core.nearby.bluetoothDistanceMeters
-import com.danyt.meerkat.core.nearby.companyName
+import com.danyt.meerkat.core.nearby.deviceKind
+import com.danyt.meerkat.core.nearby.deviceName
+import com.danyt.meerkat.core.nearby.deviceSummary
 import com.danyt.meerkat.core.nearby.signalLevel
 import kotlin.math.log10
 
@@ -189,41 +191,10 @@ internal fun BluetoothDetails(device: BluetoothSighting, onDismiss: () -> Unit, 
     val now = rememberNow()
     val resources = LocalResources.current
     InfoDialog(title = resources.deviceName(device), onDismiss = onDismiss) {
-        val item: @Composable (Int, String) -> Unit = { label, value ->
-            InfoItem(stringResource(label), value, labelWidth = DetailWidth)
+        resources.bluetoothDetails(device, maker, lastSeen = agoText(device.seenAt, now)).forEach { (label, value) ->
+            InfoItem(label, value, labelWidth = DetailWidth)
         }
-        item(R.string.nearby_address, device.address)
-        device.addressType?.let { type ->
-            val label = when (type) {
-                BluetoothAddressType.Public -> R.string.nearby_bt_address_public
-                BluetoothAddressType.Random -> R.string.nearby_bt_address_random
-            }
-            item(R.string.nearby_bt_address_type, stringResource(label))
-        }
-        item(R.string.nearby_signal, stringResource(R.string.nearby_dbm, device.dbm))
-        // Estimated like the distance map: from the signal and, when the device says it, its transmit power.
-        item(R.string.nearby_distance, resources.approxDistance(bluetoothDistanceMeters(device.dbm, device.txPower)))
-        resources.deviceKind(device)?.let { item(R.string.nearby_bt_kind, it) }
-        item(R.string.nearby_bt_type, resources.bluetoothKind(device.kind))
-        if (device.manufacturers.isNotEmpty()) {
-            item(R.string.nearby_bt_maker, device.manufacturers.joinToString(", ") { companyName(it) })
-        }
-        maker?.let { item(R.string.maker_registered_to, it) }
-        val battery = device.apple?.let { resources.earbudBattery(it) }
-            ?: device.battery?.let { stringResource(R.string.nearby_percent, it) }
-        battery?.let { item(R.string.nearby_bt_battery, it) }
-        if (device.services.isNotEmpty()) {
-            item(R.string.nearby_bt_services, device.services.joinToString(", ") { resources.serviceName(it) })
-        }
-        device.connectable?.let {
-            item(R.string.nearby_bt_connectable, stringResource(if (it) R.string.nearby_yes else R.string.nearby_no))
-        }
-        device.txPower?.let { item(R.string.nearby_bt_tx_power, stringResource(R.string.nearby_dbm, it)) }
-        item(R.string.nearby_last_seen, agoText(device.seenAt, now))
-        device.apple?.takeIf { it.messages.isNotEmpty() }?.let { apple ->
-            item(R.string.nearby_bt_apple, resources.appleMessages(apple))
-            InfoText(stringResource(R.string.nearby_bt_apple_hint))
-        }
+        if (device.apple?.messages?.isNotEmpty() == true) InfoText(stringResource(R.string.nearby_bt_apple_hint))
         InfoHeading(stringResource(R.string.nearby_bt_signal_history))
         SignalHistory(device.history, now)
     }

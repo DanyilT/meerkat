@@ -27,10 +27,4 @@ class SshHostUiStateTest {
         assertFalse(form("nas", user = "me", port = "0").isValid)
         assertFalse(form("nas", user = "me", port = "").isValid)
     }
-
-    @Test
-    fun `the command for a server survives quotes in a key's name`() {
-        val command = authorizeCommand("ssh-ed25519 AAAA it's mine")
-        assertTrue(command, "printf '\\n%s\\n' 'ssh-ed25519 AAAA it'\\''s mine' >> ~/.ssh/authorized_keys" in command)
-    }
 }

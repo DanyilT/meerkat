@@ -1,5 +1,6 @@
 package com.danyt.meerkat.app
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -20,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -43,12 +46,17 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ComingSoonScreen
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.net.Protocol
+import com.danyt.meerkat.core.permission.openAndroidPage
+import com.danyt.meerkat.core.settings.AppSettings
+import com.danyt.meerkat.core.settings.MainScreen
+import com.danyt.meerkat.core.shell.AppPlace
 import com.danyt.meerkat.feature.home.FeaturesScreen
 import com.danyt.meerkat.feature.home.FeaturesViewModel
 import com.danyt.meerkat.feature.home.HomeItem
 import com.danyt.meerkat.feature.home.HomeScreen
 import com.danyt.meerkat.feature.home.HomeTab
 import com.danyt.meerkat.feature.home.HomeViewModel
+import com.danyt.meerkat.feature.home.Welcome
 import com.danyt.meerkat.feature.hotspot.HotspotScreen
 import com.danyt.meerkat.feature.hotspot.HotspotViewModel
 import com.danyt.meerkat.feature.lan.DeviceScreen
@@ -82,6 +90,9 @@ import com.danyt.meerkat.feature.ssh.SshScreen
 import com.danyt.meerkat.feature.ssh.SshSessionScreen
 import com.danyt.meerkat.feature.ssh.SshSessionViewModel
 import com.danyt.meerkat.feature.ssh.SshViewModel
+import com.danyt.meerkat.feature.terminal.TerminalMainActions
+import com.danyt.meerkat.feature.terminal.TerminalScreen
+import com.danyt.meerkat.feature.terminal.TerminalViewModel
 import com.danyt.meerkat.feature.tools.DeviceInfoScreen
 import com.danyt.meerkat.feature.tools.DeviceInfoViewModel
 import com.danyt.meerkat.feature.tools.DnsScreen
@@ -126,12 +137,15 @@ private val homeItems = Features.map { feature ->
 /**
  * The app's single navigation graph.
  *
+ * @param initialSettings the user's settings when the app starts. One of them says what the main screen is, and that
+ *   has to be known for the first frame.
  * @param requestedSession the SSH session to show, asked for by tapping its notification, or null.
  * @param onSessionShown called once that has been done.
  */
 @Composable
 fun AppNavHost(
     container: AppContainer,
+    initialSettings: AppSettings,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     requestedSession: String? = null,
@@ -148,12 +162,27 @@ fun AppNavHost(
             setOf(route, tool, tool.substringBefore('/')).forEach { container.settingsRepository.markToolOpened(it) }
         }
     }
-    // A tool with tabs opened without a tab opens on the one chosen in Settings.
-    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
+    // Read only where it is used, so that the graph below is not built anew with every setting that changes.
+    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialSettings)
+    // Of the dashboard and the terminal, one is the main screen. There is only one of that, so opening it means going
+    // back to it.
+    val openMain: (MainScreen) -> Unit = { wanted ->
+        if (wanted == settings.mainScreen) {
+            navController.popBackStack(Routes.HOME, inclusive = false)
+        } else {
+            open(wanted.route)
+        }
+    }
     val openTool: (String) -> Unit = { route ->
         markOpened(route)
-        val tab = settings?.startTabOf(route)?.takeIf { '?' !in route }
-        open(if (tab != null) Routes.tab(route, tab) else route)
+        val main = MainScreen.entries.firstOrNull { it.route == route }
+        // A tool with tabs opened without a tab opens on the one chosen in Settings.
+        val tab = settings.startTabOf(route)?.takeIf { '?' !in route }
+        when {
+            main != null -> openMain(main)
+            tab != null -> open(Routes.tab(route, tab))
+            else -> open(route)
+        }
     }
     val uriHandler = LocalUriHandler.current
     // A link always opens a new screen, also when it leads to the tool it is in: back returns to the result.
@@ -209,6 +238,8 @@ fun AppNavHost(
             when {
                 !animate -> ExitTransition.None
                 gesture.isFor(this) -> slideOutHorizontally(gestureSlide) { it }
+                // From one to the main screen, which has just become the same.
+                initialState.destination.route == settings.mainScreen.route -> ExitTransition.None
                 else -> fadeOut(tapFade) +
                     slideOutHorizontally(tween(TAP_MILLIS, easing = FastOutLinearInEasing)) { it / TAP_TRAVEL }
             }
@@ -227,17 +258,83 @@ fun AppNavHost(
         fun screen(route: String, content: @Composable (NavBackStackEntry) -> Unit) =
             revealedScreen(route, gesture, content)
 
-        screen(Routes.HOME) {
-            val viewModel: HomeViewModel = viewModel(
-                factory = viewModelFactory { initializer { HomeViewModel(homeItems, container.settingsRepository) } },
-            )
+        val dashboard: @Composable (HomeViewModel, onBack: (() -> Unit)?) -> Unit = { viewModel, onBack ->
             HomeScreen(
                 viewModel = viewModel,
-                intros = container.intros,
+                onBack = onBack,
                 onOpenFeature = openTool,
                 onOpenAllFeatures = { open(Routes.FEATURES) },
+                onOpenTerminal = { openTool(Routes.TERMINAL) },
                 onOpenSettings = { open(Routes.SETTINGS) },
             )
+        }
+        val terminal: @Composable (NavBackStackEntry, TerminalMainActions?, onBack: () -> Unit) -> Unit =
+            { entry, main, onBack ->
+                val viewModel: TerminalViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            TerminalViewModel(
+                                session = container.shellSession,
+                                savedCommands = container.savedCommands,
+                                nfcReader = container.nfcReader,
+                                settingsRepository = container.settingsRepository,
+                                reportStore = container.reportStore,
+                            )
+                        }
+                    },
+                )
+                val openLink = linksFrom(entry)
+                val context = LocalContext.current
+                TerminalScreen(
+                    viewModel = viewModel,
+                    intros = container.intros,
+                    onBack = onBack,
+                    onOpen = { place ->
+                        when (place) {
+                            is AppPlace.Link -> openLink(place.link)
+                            is AppPlace.Page -> openTool(place.route)
+                            is AppPlace.LanScanner -> open(Routes.lan(place.target))
+                            is AppPlace.Report -> open(Routes.report(place.id))
+                            is AppPlace.SshSession -> open(Routes.sshSession(place.id))
+                            is AppPlace.SshHost -> open(Routes.sshHost(place.id))
+                            is AppPlace.Android -> openAndroidPage(context, place.page)
+                        }
+                    },
+                    onOpenReport = { open(Routes.report(it)) },
+                    main = main,
+                )
+            }
+        // The one the user wants the app to open with.
+        screen(Routes.HOME) { entry ->
+            val viewModel = homeViewModel(container)
+            when (settings.mainScreen) {
+                MainScreen.Dashboard -> dashboard(viewModel, null)
+                MainScreen.Terminal -> {
+                    // It is not new any more to someone who starts with it.
+                    LaunchedEffect(Unit) { markOpened(Routes.TERMINAL) }
+                    val activity = LocalActivity.current
+                    val main = remember {
+                        TerminalMainActions(
+                            onOpenAllTools = { open(Routes.FEATURES) },
+                            onOpenDashboard = { openTool(Routes.DASHBOARD) },
+                            onOpenSettings = { open(Routes.SETTINGS) },
+                        )
+                    }
+                    // Like the back gesture here: the app stays, with everything that goes on in it.
+                    terminal(entry, main) { activity?.moveTaskToBack(true) }
+                }
+            }
+            // Over whichever of them it is, as the choice is made in there.
+            Welcome(viewModel, container.intros)
+        }
+        // The other one. When the user has made it the main screen meanwhile, that one takes its place.
+        screen(Routes.DASHBOARD) {
+            GoWhenInFront(settings.mainScreen == MainScreen.Dashboard) { openMain(MainScreen.Dashboard) }
+            dashboard(homeViewModel(container), back)
+        }
+        screen(Routes.TERMINAL) { entry ->
+            GoWhenInFront(settings.mainScreen == MainScreen.Terminal) { openMain(MainScreen.Terminal) }
+            terminal(entry, null, back)
         }
         screen(Routes.FEATURES) {
             val viewModel: FeaturesViewModel = viewModel(
@@ -245,10 +342,14 @@ fun AppNavHost(
                     initializer { FeaturesViewModel(homeItems, container.settingsRepository) }
                 },
             )
+            // Back leads to the main screen already.
+            val other = MainScreen.entries.first { it != settings.mainScreen }
             FeaturesScreen(
                 viewModel = viewModel,
                 onOpenFeature = openTool,
-                onOpenDashboard = back,
+                onBack = back,
+                other = other,
+                onOpenOther = { openTool(other.route) },
                 onOpenSettings = { open(Routes.SETTINGS) },
             )
         }
@@ -500,8 +601,10 @@ fun AppNavHost(
             TelnetScreen(
                 viewModel = viewModel,
                 intros = container.intros,
+                savedCommands = container.savedCommands,
                 onBack = back,
                 onOpenReport = { open(Routes.report(it)) },
+                onOpenLink = linksFrom(entry),
             )
         }
         screen(
@@ -641,6 +744,8 @@ fun AppNavHost(
                 onBack = back,
                 onEditHost = { open(Routes.sshHost(it)) },
                 onOpenReport = { open(Routes.report(it)) },
+                onOpenLink = linksFrom(entry),
+                savedCommands = container.savedCommands,
                 onNotificationAllowed = { SshService.start(context) },
             )
         }
@@ -682,7 +787,13 @@ fun AppNavHost(
         screen(Routes.TOOL_SETTINGS) {
             val viewModel: ToolSettingsViewModel = viewModel(
                 factory = viewModelFactory {
-                    initializer { ToolSettingsViewModel(container.settingsRepository, container.makerList) }
+                    initializer {
+                        ToolSettingsViewModel(
+                            settingsRepository = container.settingsRepository,
+                            makerList = container.makerList,
+                            shellHistory = container.shellHistory,
+                        )
+                    }
                 },
             )
             ToolSettingsScreen(
@@ -748,6 +859,32 @@ private fun NavGraphBuilder.revealedScreen(
 }
 
 private val RevealBlur = 20.dp
+
+/**
+ * Calls [onGo] when it is [wanted] and the screen this is in is in front. While a back gesture only shows it below the
+ * one that is leaving, it is not: the user can still change their mind.
+ */
+@Composable
+private fun GoWhenInFront(wanted: Boolean, onGo: () -> Unit) {
+    val currentOnGo by rememberUpdatedState(onGo)
+    LifecycleResumeEffect(wanted) {
+        if (wanted) currentOnGo()
+        onPauseOrDispose {}
+    }
+}
+
+/** Where the dashboard and the terminal are while they are not the main screen. */
+private val MainScreen.route: String
+    get() = when (this) {
+        MainScreen.Dashboard -> Routes.DASHBOARD
+        MainScreen.Terminal -> Routes.TERMINAL
+    }
+
+/** What is on the dashboard, for the screen this is called in. */
+@Composable
+private fun homeViewModel(container: AppContainer): HomeViewModel = viewModel(
+    factory = viewModelFactory { initializer { HomeViewModel(homeItems, container.settingsRepository) } },
+)
 
 /**
  * Remembers which pair of screens the current back gesture is moving between.

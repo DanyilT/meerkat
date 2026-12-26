@@ -8,14 +8,12 @@ import com.danyt.meerkat.core.ssh.SshBook
 import com.danyt.meerkat.core.ssh.SshKey
 import com.danyt.meerkat.core.ssh.SshKeyException
 import com.danyt.meerkat.core.ssh.SshKeyKind
-import com.danyt.meerkat.core.ssh.SshKeyPair
 import com.danyt.meerkat.core.ssh.SshLibrary
 import com.danyt.meerkat.core.ssh.SshStore
-import com.danyt.meerkat.core.ssh.encodeKey
-import com.danyt.meerkat.core.storage.asOwner
+import com.danyt.meerkat.core.ssh.addKey
+import com.danyt.meerkat.core.ssh.takeKey
 import java.io.IOException
 import java.security.GeneralSecurityException
-import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,31 +56,11 @@ class SshKeysViewModel(private val store: SshStore, private val library: SshLibr
     }
 
     /** Makes a new key. */
-    fun create(name: String, kind: SshKeyKind) = work { keep(name, library.createKey(kind)) }
+    fun create(name: String, kind: SshKeyKind) = work { store.addKey(name, library.createKey(kind), ::confirm) }
 
     /** Reads a private key from [file], which is wiped. */
-    fun import(name: String, file: ByteArray, passphrase: String) = work {
-        val words = passphrase.takeIf { it.isNotEmpty() }?.toByteArray(Charsets.UTF_8)
-        try {
-            keep(name, library.readKey(file, words))
-        } finally {
-            file.fill(0)
-            words?.fill(0)
-        }
-    }
-
-    /** Stores a key pair, unless the same one is there already. Null when the owner did not confirm. */
-    private suspend fun keep(name: String, pair: SshKeyPair): SshKey? {
-        try {
-            val public = encodeKey(pair.publicKey)
-            store.load().keys.firstOrNull { it.publicKey == public }?.let { return it }
-            val key = SshKey(UUID.randomUUID().toString(), name.trim(), public, System.currentTimeMillis())
-            asOwner(::confirm) { store.saveKey(key, pair.privateKey) } ?: return null
-            return key
-        } finally {
-            pair.privateKey.fill(0)
-        }
-    }
+    fun import(name: String, file: ByteArray, passphrase: String) =
+        work { store.addKey(name, library.takeKey(file, passphrase), ::confirm) }
 
     private fun work(block: suspend () -> SshKey?) {
         if (_state.value.working) return

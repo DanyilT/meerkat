@@ -58,14 +58,19 @@ class IntroHandle(
     val close: () -> Unit,
 )
 
-/** Connects a screen to its introduction, stored under [key]. */
+/**
+ * Connects a screen to its introduction, stored under [key].
+ *
+ * @param after the introduction that comes before this one, or null. Until the user has seen that, this one does not
+ *   open by itself.
+ */
 @Composable
-fun rememberIntro(intros: Intros, key: String): IntroHandle {
+fun rememberIntro(intros: Intros, key: String, after: String? = null): IntroHandle {
     val state by intros.state.collectAsStateWithLifecycle()
     var opened by rememberSaveable { mutableStateOf(false) }
     // Set on close, so the dialog goes away at once instead of waiting for the "seen" mark to be saved.
     var dismissed by rememberSaveable { mutableStateOf(false) }
-    val firstTime = state?.let { it.enabled && key !in it.seen } == true && !dismissed
+    val firstTime = !dismissed && state?.run { enabled && key !in seen && (after == null || after in seen) } == true
     return IntroHandle(
         enabled = state?.enabled == true,
         visible = firstTime || opened,
@@ -99,6 +104,7 @@ object IntroKeys {
     const val HOTSPOT = "hotspot"
     const val NEARBY = "nearby"
     const val SSH = "ssh"
+    const val TERMINAL = "terminal"
     const val TOOLS = "tools"
     const val DEVICE = "tools.device"
     const val SPEED = "tools.speed"

@@ -147,4 +147,22 @@ class ToolLinkTest {
         assertTrue(web.size > 5)
         web.forEach { assertNotNull("$it", webPageAt("10.0.0.1", it)) }
     }
+
+    @Test
+    fun `a host in a terminal is found with what stands around it`() {
+        fun names(text: String) = textLinks(text).map { it::class.simpleName }
+        val all = listOf("Ports", "Ping", "Traceroute", "Dns")
+        assertEquals(all, names("192.168.1.10"))
+        assertEquals("a port is left off", all, names("192.168.1.10:8080"))
+        assertEquals("a prefix too", all, names(" 192.168.1.10/24 "))
+        assertEquals(ToolLink.Ping("nas.lan"), textLinks("nas.lan:22").filterIsInstance<ToolLink.Ping>().single())
+        assertEquals("2001:db8::1", textLinks("[2001:db8::1]:443").filterIsInstance<ToolLink.Ping>().single().host)
+        assertEquals("2001:db8::1", textLinks("2001:db8::1").filterIsInstance<ToolLink.Ping>().single().host)
+        val web = textLinks("https://www.example.com:8443/a?b#c")
+        assertEquals(ToolLink.Web("https://www.example.com:8443/a?b#c"), web.first())
+        assertEquals(ToolLink.Ping("www.example.com"), web.filterIsInstance<ToolLink.Ping>().single())
+        listOf("", "word", "two words", "192.168.1", "/etc/hosts", "http://", "a.b c").forEach {
+            assertEquals(it, emptyList<ToolLink>(), textLinks(it))
+        }
+    }
 }

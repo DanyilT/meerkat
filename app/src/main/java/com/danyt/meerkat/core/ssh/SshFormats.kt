@@ -50,6 +50,16 @@ fun publicKeyLine(publicKey: ByteArray, comment: String): String {
     return listOfNotNull(keyTypeOf(publicKey), encodeKey(publicKey), note.ifEmpty { null }).joinToString(" ")
 }
 
+/**
+ * A command for the server that lets the key with this public [line] log in. It begins a new line first, in case the
+ * file does not end with one; empty lines do no harm there.
+ */
+internal fun authorizeCommand(line: String): String {
+    val quoted = "'" + line.replace("'", "'\\''") + "'"
+    return "mkdir -p ~/.ssh && chmod 700 ~/.ssh && printf '\\n%s\\n' $quoted >> ~/.ssh/authorized_keys && " +
+        "chmod 600 ~/.ssh/authorized_keys"
+}
+
 internal fun encodeKey(publicKey: ByteArray): String = Base64.encode(publicKey)
 
 /** Reads what [encodeKey] wrote. Null when it is something else. */
@@ -141,5 +151,10 @@ private class KeyReader(private val bytes: ByteArray) {
     fun text(): String? = bytes()?.toString(Charsets.US_ASCII)
 }
 
+/** The longest name for a server or a key. */
+const val MAX_SSH_NAME = 40
+
+/** The largest file that can be a private key. */
+const val MAX_KEY_BYTES = 64 * 1024
 private const val MAX_TYPE_LENGTH = 64
 private const val MAX_SERVER_TEXT = 4_096

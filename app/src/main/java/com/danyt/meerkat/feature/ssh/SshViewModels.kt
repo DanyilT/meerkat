@@ -7,6 +7,7 @@ import com.danyt.meerkat.core.net.MAX_PORT
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.settings.SettingsRepository
+import com.danyt.meerkat.core.ssh.MAX_SSH_NAME
 import com.danyt.meerkat.core.ssh.SSH_PORT
 import com.danyt.meerkat.core.ssh.SshBook
 import com.danyt.meerkat.core.ssh.SshHost
@@ -165,7 +166,7 @@ class SshHostViewModel(
 
     fun setPort(text: String) = change { it.copy(port = text.filter(Char::isDigit).take(5)) }
     fun setUser(text: String) = change { it.copy(host = it.host.copy(user = text)) }
-    fun setName(text: String) = change { it.copy(host = it.host.copy(name = text.take(MAX_NAME))) }
+    fun setName(text: String) = change { it.copy(host = it.host.copy(name = text.take(MAX_SSH_NAME))) }
     fun setKey(id: String?) = change { it.copy(host = it.host.copy(keyId = id)) }
     fun setAllowOutdated(allow: Boolean) = change { it.copy(host = it.host.copy(allowOutdated = allow)) }
     fun setRemember(remember: Boolean) = change { it.copy(remember = remember) }
@@ -206,10 +207,6 @@ class SshHostViewModel(
                 busy = false
             }
         }
-    }
-
-    private companion object {
-        const val MAX_NAME = 40
     }
 }
 

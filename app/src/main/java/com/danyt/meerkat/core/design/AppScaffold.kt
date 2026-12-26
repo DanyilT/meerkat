@@ -47,6 +47,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -59,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -97,6 +99,8 @@ private val TitleAutoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontS
  * @param title shown large on the left. Shrinks to fit when it would collide with [actions].
  * @param onTitleClick when not null, tapping the title slides a back chevron in from the left and calls
  * this. Screens use it to go back, alongside the system back gesture.
+ * @param titleHint what the title leads to where that is not back: the icon that slides in instead of the chevron, and
+ * the name of the place for screen readers.
  * @param actions buttons on the right of the title, for example [IconButton]s.
  * @param listState scroll state, hoist it to control or observe scrolling.
  * @param hazeState what the top row blurs: the list. Hoist it for something else that floats above the list.
@@ -107,6 +111,7 @@ fun AppScaffold(
     title: String,
     modifier: Modifier = Modifier,
     onTitleClick: (() -> Unit)? = null,
+    titleHint: TitleHint? = null,
     actions: @Composable RowScope.() -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     hazeState: HazeState = rememberHazeState(),
@@ -144,7 +149,7 @@ fun AppScaffold(
             content = content,
         )
 
-        TopRow(title, onTitleClick, actions, collapsed = { collapsed }, hazeState)
+        TopRow(title, onTitleClick, titleHint, actions, collapsed = { collapsed }, hazeState)
     }
 }
 
@@ -156,6 +161,7 @@ fun AppScaffold(
  *
  * @param title shown on the left.
  * @param onTitleClick called when the title is tapped; screens use it to go back.
+ * @param titleHint where a tap on the title leads, when it is not back.
  * @param actions buttons on the right of the title.
  */
 @Composable
@@ -163,6 +169,7 @@ fun AppPane(
     title: String,
     modifier: Modifier = Modifier,
     onTitleClick: (() -> Unit)? = null,
+    titleHint: TitleHint? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -184,9 +191,13 @@ fun AppPane(
                 .padding(top = if (tight) 0.dp else BarHeight),
             content = content,
         )
-        if (!tight) TopRow(title, onTitleClick, actions, collapsed = { 1f }, hazeState = null)
+        if (!tight) TopRow(title, onTitleClick, titleHint, actions, collapsed = { 1f }, hazeState = null)
     }
 }
+
+/** Where tapping a title leads, when it is not back; see [AppScaffold]. */
+@Immutable
+data class TitleHint(val icon: ImageVector, val label: String)
 
 /**
  * The top row of a screen: the title on the left, [actions] on the right.
@@ -198,6 +209,7 @@ fun AppPane(
 private fun TopRow(
     title: String,
     onTitleClick: (() -> Unit)?,
+    titleHint: TitleHint?,
     actions: @Composable RowScope.() -> Unit,
     collapsed: () -> Float,
     hazeState: HazeState?,
@@ -216,7 +228,7 @@ private fun TopRow(
             revealed = false
         }
     }
-    val backLabel = stringResource(R.string.action_back)
+    val clickLabel = titleHint?.label ?: stringResource(R.string.action_back)
     // Holding the title shows the chevron too, as a hint of what a tap does.
     val titlePresses = remember { MutableInteractionSource() }
     val held by titlePresses.collectIsPressedAsState()
@@ -237,7 +249,7 @@ private fun TopRow(
             indication = LocalIndication.current,
             enabled = !leaving,
             role = Role.Button,
-            onClickLabel = backLabel,
+            onClickLabel = clickLabel,
         ) {
             // Go back at once. The chevron slides in while the screen is already sliding away.
             leaving = animate
@@ -287,7 +299,7 @@ private fun TopRow(
                         },
                     ) {
                         Icon(
-                            imageVector = AppIcons.ChevronLeft,
+                            imageVector = titleHint?.icon ?: AppIcons.ChevronLeft,
                             contentDescription = null,
                             tint = colors.accent,
                             modifier = Modifier.padding(end = 14.dp).size(28.dp),

@@ -1,12 +1,11 @@
 package com.danyt.meerkat.feature.tools
 
-import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.net.ConnectProblem
+import com.danyt.meerkat.core.net.Doorkeeper
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.MAX_PORT
-import com.danyt.meerkat.core.net.NearNetworks
 import com.danyt.meerkat.core.net.NetcatEvent
 import com.danyt.meerkat.core.net.NetcatLog
 import com.danyt.meerkat.core.net.NetcatRecord
@@ -14,12 +13,11 @@ import com.danyt.meerkat.core.net.NetcatSession
 import com.danyt.meerkat.core.net.NetcatStatus
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.connectProblem
+import com.danyt.meerkat.core.net.shownAddresses
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.text.parseHex
 import java.io.IOException
-import java.net.Inet4Address
-import java.net.InetAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -184,7 +182,7 @@ class NetcatViewModel(
                         return@launch
                     }
                     _state.update { it.copy(ownAddresses = near.shownAddresses()) }
-                    session.listen(form.protocol, port, Doorkeeper(near)::admit)
+                    session.listen(form.protocol, port, Doorkeeper(near, localNetwork::near)::admit)
                 }
             } catch (error: IOException) {
                 failed(error, log, started = session.status.value.phase != NetcatStatus.Phase.Opening)
@@ -193,27 +191,6 @@ class NetcatViewModel(
                 this@NetcatViewModel.session = null
                 _state.update { it.copy(running = false, record = log.record(), status = NetcatStatus()) }
             }
-        }
-    }
-
-    /** This device's addresses to type on another one. Those of IPv6 only when there are no others. */
-    private fun NearNetworks.shownAddresses(): List<String> =
-        addresses.filterIsInstance<Inet4Address>()
-            .ifEmpty { addresses.filterNot { it.isLinkLocalAddress } }
-            .mapNotNull { it.hostAddress?.substringBefore('%') }
-
-    /** Decides who may use the port. The networks can change meanwhile, so they are read again now and then. */
-    private inner class Doorkeeper(private var near: NearNetworks) {
-        private var readAt = SystemClock.elapsedRealtime()
-
-        fun admit(peer: InetAddress, at: InetAddress?): Boolean {
-            // Not for every packet: there can be thousands of them in a second.
-            val now = SystemClock.elapsedRealtime()
-            if (now - readAt > NETWORKS_VALID_MILLIS) {
-                near = localNetwork.near()
-                readAt = now
-            }
-            return near.admit(peer, at)
         }
     }
 
@@ -282,6 +259,5 @@ class NetcatViewModel(
 
     private companion object {
         const val REFRESH_MILLIS = 100L
-        const val NETWORKS_VALID_MILLIS = 5_000L
     }
 }

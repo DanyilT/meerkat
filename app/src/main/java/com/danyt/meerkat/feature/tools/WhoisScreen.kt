@@ -52,6 +52,7 @@ import com.danyt.meerkat.core.net.whoisQuery
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.reports.ToolReport
+import com.danyt.meerkat.core.text.label
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -227,20 +228,3 @@ internal fun RawText(text: String, onLongClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
-
-internal val WhoisField.label: Int
-    get() = when (this) {
-        WhoisField.Domain -> R.string.tool_whois_domain
-        WhoisField.Registrar -> R.string.tool_whois_registrar
-        WhoisField.Created -> R.string.tool_whois_created
-        WhoisField.Updated -> R.string.tool_whois_updated
-        WhoisField.Expires -> R.string.tool_whois_expires
-        WhoisField.Status -> R.string.tool_whois_status
-        WhoisField.NameServers -> R.string.tool_whois_name_servers
-        WhoisField.Dnssec -> R.string.tool_whois_dnssec
-        WhoisField.Range -> R.string.tool_whois_range
-        WhoisField.NetName -> R.string.tool_whois_net_name
-        WhoisField.Organisation -> R.string.tool_whois_organisation
-        WhoisField.Country -> R.string.tool_whois_country
-        WhoisField.Abuse -> R.string.tool_whois_abuse
-    }

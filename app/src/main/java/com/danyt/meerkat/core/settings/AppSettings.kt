@@ -3,10 +3,14 @@ package com.danyt.meerkat.core.settings
 /** How the app picks between its light and dark palettes. */
 enum class ThemeMode { System, Light, Dark }
 
+/** What the app opens with: the tiles, or the command line. The other one is always a tap away. */
+enum class MainScreen { Dashboard, Terminal }
+
 /**
  * User preferences that apply to the whole app.
  *
  * @property themeMode light, dark, or follow the system.
+ * @property mainScreen what the app opens with.
  * @property accentColor accent as an opaque ARGB integer.
  * @property monochrome when true the accent is replaced by the label color (black or white).
  * @property animationsEnabled when false, transitions and component animations are skipped.
@@ -36,9 +40,11 @@ enum class ThemeMode { System, Light, Dark }
  * @property wakeDevices the computers saved in Wake-on-LAN, in the user's order.
  * @property terminalTextSize the size of the text in terminals, in sp, or null while the user never changed it.
  * @property sshNotificationExplained whether the user was told what the notification of an SSH connection is for.
+ * @property keepsCommandHistory whether the terminal remembers the lines entered from one start to the next.
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
+    val mainScreen: MainScreen = MainScreen.Dashboard,
     val accentColor: Int = DEFAULT_ACCENT_COLOR,
     val monochrome: Boolean = false,
     val animationsEnabled: Boolean = true,
@@ -63,6 +69,7 @@ data class AppSettings(
     val wakeDevices: List<WakeDevice> = emptyList(),
     val terminalTextSize: Float? = null,
     val sshNotificationExplained: Boolean = false,
+    val keepsCommandHistory: Boolean = true,
 ) {
     /**
      * The tab the tool at [route] should open on when no tab was asked for, or null for its first tab.

@@ -133,6 +133,9 @@ class LiveTerminal(columns: Int = 80, rows: Int = 24, maxHistory: Int = Terminal
             )
         }
 
+    /** Whether the cursor stands at the start of a row, so that something new can begin there. */
+    val atRowStart: Boolean get() = synchronized(terminal) { terminal.cursorColumn == 0 }
+
     /** The size, as columns and rows. */
     val size: Pair<Int, Int> get() = synchronized(terminal) { terminal.columns to terminal.rows }
 

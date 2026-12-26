@@ -62,6 +62,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         write { it[Keys.themeMode] = mode.name }
     }
 
+    /** Persists what the app opens with. */
+    suspend fun setMainScreen(screen: MainScreen) {
+        write { it[Keys.mainScreen] = screen.name }
+    }
+
     /**
      * Persists the accent color and the monochrome choice together, in a single write. The alpha channel is
      * forced to opaque.
@@ -177,6 +182,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         write { it[Keys.sshNotificationExplained] = true }
     }
 
+    /** Whether the terminal remembers the lines entered from one start of the app to the next. */
+    suspend fun setKeepsCommandHistory(keep: Boolean) {
+        write { it[Keys.keepsCommandHistory] = keep }
+    }
+
     /** Remembers whether the user agreed to the internet speed test contacting Cloudflare. */
     suspend fun setSpeedTestConsent(agreed: Boolean) {
         write { it[Keys.speedTestConsent] = agreed }
@@ -256,6 +266,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val defaults = AppSettings()
         return AppSettings(
             themeMode = ThemeMode.entries.firstOrNull { it.name == preferences[Keys.themeMode] } ?: defaults.themeMode,
+            mainScreen = MainScreen.entries.firstOrNull { it.name == preferences[Keys.mainScreen] }
+                ?: defaults.mainScreen,
             accentColor = preferences[Keys.accentColor]?.or(OPAQUE_ALPHA) ?: defaults.accentColor,
             monochrome = preferences[Keys.monochrome] ?: defaults.monochrome,
             animationsEnabled = preferences[Keys.animationsEnabled] ?: defaults.animationsEnabled,
@@ -289,6 +301,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 .associate { (size, id) -> id to size },
             speedTestConsent = preferences[Keys.speedTestConsent] ?: defaults.speedTestConsent,
             sshNotificationExplained = preferences[Keys.sshNotificationExplained] ?: defaults.sshNotificationExplained,
+            keepsCommandHistory = preferences[Keys.keepsCommandHistory] ?: defaults.keepsCommandHistory,
             wakeDevices = preferences[Keys.wakeDevices].orEmpty().split(RANGE_SEPARATOR).mapNotNull { line ->
                 val fields = line.split(FIELD_SEPARATOR)
                 val port = fields.getOrNull(3)?.toIntOrNull() ?: return@mapNotNull null
@@ -310,6 +323,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     private object Keys {
         val themeMode = stringPreferencesKey("theme_mode")
+        val mainScreen = stringPreferencesKey("main_screen")
         val accentColor = intPreferencesKey("accent_color")
         val monochrome = booleanPreferencesKey("monochrome")
         val animationsEnabled = booleanPreferencesKey("animations_enabled")
@@ -340,6 +354,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val knownTabs = stringSetPreferencesKey("known_tabs")
         val speedTestConsent = booleanPreferencesKey("speed_test_consent")
         val sshNotificationExplained = booleanPreferencesKey("ssh_notification_explained")
+        val keepsCommandHistory = booleanPreferencesKey("keeps_command_history")
         val wakeDevices = stringPreferencesKey("wake_devices")
         val terminalTextSize = floatPreferencesKey("terminal_text_size")
     }

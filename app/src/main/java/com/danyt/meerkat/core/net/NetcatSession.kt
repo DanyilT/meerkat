@@ -57,10 +57,13 @@ data class NetcatStatus(
  * Use it once: run [connect] or [listen], and [send] meanwhile. Cancelling either closes everything at once.
  *
  * @param network picks the network each connection leaves through.
+ * @param onReceived gets everything that comes in, for more than the log keeps. It is called on the thread that
+ *   receives, so the other side has to wait for as long as it takes.
  */
 class NetcatSession(
     private val log: NetcatLog,
     private val network: NetworkChoice = NetworkChoice.SystemDefault,
+    private val onReceived: (ByteArray) -> Unit = {},
 ) {
     private val _status = MutableStateFlow(NetcatStatus())
     val status: StateFlow<NetcatStatus> = _status.asStateFlow()
@@ -174,6 +177,11 @@ class NetcatSession(
         }
     }
 
+    private fun received(bytes: ByteArray, length: Int, peer: String?, stream: Boolean) {
+        log.received(bytes, length, peer, stream)
+        onReceived(bytes.copyOf(length))
+    }
+
     /** Receives until the other side has nothing more to send, and stays until this side is done as well. */
     private suspend fun converse(socket: Socket, onFinished: () -> Unit) {
         val peer = socket.peer()
@@ -189,7 +197,7 @@ class NetcatSession(
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
-                log.received(buffer, count, peer, stream = true)
+                received(buffer, count, peer, stream = true)
             }
             log.note(NetcatEvent.TheyFinished, peer)
             _status.update { it.copy(theyFinished = true) }
@@ -296,7 +304,7 @@ class NetcatSession(
         log.note(NetcatEvent.Connected, peer)
         _status.value = NetcatStatus(NetcatStatus.Phase.Open, peer)
         receivePackets(socket, onRefused = { log.note(NetcatEvent.NobodyThere, peer) }) { packet ->
-            log.received(packet.data, packet.length, peer, stream = false)
+            received(packet.data, packet.length, peer, stream = false)
         }
     }
 
@@ -324,7 +332,7 @@ class NetcatSession(
         log.note(NetcatEvent.Connected, peer)
         _status.value = NetcatStatus(NetcatStatus.Phase.Open, peer)
         receivePackets(socket) { packet ->
-            log.received(packet.data, packet.length, label(packet.address, packet.port), stream = false)
+            received(packet.data, packet.length, label(packet.address, packet.port), stream = false)
         }
     }
 
@@ -340,7 +348,7 @@ class NetcatSession(
                 if (admit(from, null)) {
                     val peer = label(from, packet.port)
                     meet(peer, from, packet.port, socket, networks)
-                    log.received(packet.data, packet.length, peer, stream = false)
+                    received(packet.data, packet.length, peer, stream = false)
                 } else if (turnedAway.isNew(NetcatEvent.NotLocal, from)) {
                     log.note(NetcatEvent.NotLocal, from.label())
                 }
