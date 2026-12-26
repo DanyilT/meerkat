@@ -145,7 +145,7 @@ data class FeatureTab(
 )
 
 /**
- * Every tool, in the order of the dashboard and of the All Tools list: the working ones in the order they were
+ * Every tool, in the order of the dashboard and of the list of all tools: the working ones in the order they were
  * finished, then those still to come. So when one is finished, it goes after the other working ones: flip `built`, put
  * it there, and add a destination in [AppNavHost].
  */

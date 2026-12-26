@@ -84,6 +84,7 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.TileSize
 import com.danyt.meerkat.core.design.TitleHint
+import com.danyt.meerkat.core.design.TitleOpening
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.holdMenuSource
 import com.danyt.meerkat.core.design.rememberHoldMenuState
@@ -99,8 +100,9 @@ import kotlinx.coroutines.launch
  * The dashboard: square tiles for the tools the user keeps here, with an edit mode to arrange them.
  *
  * @param intros remembers whether the button for the edit mode, which is out of sight most of the time, was shown once.
- * @param onBack goes back, or null when the dashboard is what the app opens with. Then its title is that of the app,
- *   and leads to the list of all tools.
+ * @param onBack goes back, or null when the dashboard is what the app opens with. Then its title has the name of the
+ *   app in it, and leads to the list of all tools.
+ * @param opening what the title says first, or null.
  */
 @Composable
 fun HomeScreen(
@@ -111,6 +113,7 @@ fun HomeScreen(
     onOpenAllFeatures: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenSettings: () -> Unit,
+    opening: TitleOpening? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -164,6 +167,7 @@ fun HomeScreen(
         isEditNew = editHint.visible,
         selectedTile = selectedTile?.takeIf { route -> state.tiles.any { it.route == route } },
         isMain = onBack == null,
+        opening = opening.takeIf { !editing },
         actions = HomeActions(
             onEditNoticed = editHint.close,
             onStartEditing = {
@@ -217,6 +221,7 @@ private fun HomeContent(
     actions: HomeActions,
     selectedTile: String? = null,
     isMain: Boolean = true,
+    opening: TitleOpening? = null,
     isEditNew: Boolean = false,
 ) {
     val tilesBehind = rememberHazeState()
@@ -280,6 +285,7 @@ private fun HomeContent(
             actions = actions,
             selectedTile = selectedTile,
             isMain = isMain,
+            opening = opening,
             list = list,
             onHold = { isAskedFor = true },
             hazeState = tilesBehind,
@@ -368,6 +374,7 @@ private fun HomeList(
     actions: HomeActions,
     selectedTile: String?,
     isMain: Boolean,
+    opening: TitleOpening?,
     list: LazyListState,
     onHold: () -> Unit,
     hazeState: HazeState,
@@ -377,13 +384,14 @@ private fun HomeList(
     val window = remember(list) { TileWindow(list, TILES) }
     val title = when {
         editing -> R.string.edit_dashboard
-        isMain -> R.string.app_title
+        isMain -> R.string.dashboard_main
         else -> R.string.dashboard
     }
     AppScaffold(
         title = stringResource(title),
         onTitleClick = actions.onTitleClick.takeIf { !editing },
-        titleHint = if (isMain) TitleHint(AppIcons.Grid, stringResource(R.string.all_tools)) else null,
+        titleHint = if (isMain) TitleHint(AppIcons.Bullets, stringResource(R.string.all_tools)) else null,
+        opening = opening,
         actions = { HomeBarButtons(editing, actions) },
         listState = list,
         hazeState = hazeState,

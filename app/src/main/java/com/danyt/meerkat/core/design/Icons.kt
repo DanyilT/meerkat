@@ -35,7 +35,7 @@ object AppIcons {
     val all: List<Pair<String, ImageVector>> by lazy {
         listOf(
             ChevronRight, ChevronLeft, ChevronUp, ChevronDown, Check, Close, Search, Clock, Info, Plus,
-            Edit, Grid,
+            Edit, Grid, Bullets,
             Lan, Ports, Terminal, Traffic, Tools, Reports, Settings, Hotspot, Export, Trash, Wifi, Ethernet,
             Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
             Plug, Send, Key, Eye, EyeOff, Copy, Prompt, Bookmark, SizeSmall, SizeWide, SizeLarge,
@@ -182,6 +182,17 @@ object AppIcons {
             moveTo(13.5f, 7.5f); lineTo(16.5f, 10.5f)
         }
     }
+    /** A list: three lines with a dot in front of each. */
+    val Bullets by lazy {
+        icon("Bullets", 2f) {
+            for (y in listOf(6f, 12f, 18f)) {
+                moveTo(4.5f, y); lineTo(4.6f, y)
+                moveTo(9f, y); lineTo(20f, y)
+            }
+        }
+    }
+
+    /** Tiles: the dashboard. */
     val Grid by lazy {
         icon("Grid") {
             roundRect(4f, 4f, 6.5f, 6.5f, 1.6f)

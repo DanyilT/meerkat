@@ -29,9 +29,7 @@ import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.InfoTextWithIcon
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.help.IntroDialog
-import com.danyt.meerkat.core.help.IntroKeys
-import com.danyt.meerkat.core.help.Intros
-import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.help.IntroHandle
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.ThemeMode
 
@@ -40,9 +38,8 @@ import com.danyt.meerkat.core.settings.ThemeMode
  * should look, and what it should open with. Every choice takes effect at once, also behind this window.
  */
 @Composable
-fun Welcome(viewModel: HomeViewModel, intros: Intros) {
+fun Welcome(viewModel: HomeViewModel, intro: IntroHandle) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val intro = rememberIntro(intros, IntroKeys.HOME)
     IntroDialog(intro, stringResource(R.string.intro_home_title)) {
         WelcomeContent(state, viewModel::setThemeMode, viewModel::setAccent, viewModel::setMainScreen)
     }

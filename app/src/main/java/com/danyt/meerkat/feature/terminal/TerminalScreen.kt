@@ -42,6 +42,7 @@ import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.KeepScreenOn
 import com.danyt.meerkat.core.design.LeaveEffect
 import com.danyt.meerkat.core.design.TitleHint
+import com.danyt.meerkat.core.design.TitleOpening
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
@@ -87,6 +88,7 @@ class TerminalMainActions(
  * @param onBack leaves the terminal, also when the user enters "exit".
  * @param onOpen shows another part of the app, as a command or a selected host asks for.
  * @param main when the app opens with the terminal: what its title and its buttons lead to in place of back.
+ * @param opening what the title says first, or null.
  */
 @OptIn(FlowPreview::class)
 @Composable
@@ -97,6 +99,7 @@ fun TerminalScreen(
     onOpen: (AppPlace) -> Unit,
     onOpenReport: (String) -> Unit,
     main: TerminalMainActions? = null,
+    opening: TitleOpening? = null,
 ) {
     val session = viewModel.session
     val state by session.state.collectAsStateWithLifecycle()
@@ -110,9 +113,10 @@ fun TerminalScreen(
     KeepScreenOn(state.needsScreen)
     Surroundings(viewModel, onOpen, onBack)
     AppPane(
-        title = stringResource(if (main == null) R.string.feature_terminal_title else R.string.app_title),
+        title = stringResource(if (main == null) R.string.feature_terminal_title else R.string.terminal_main),
         onTitleClick = main?.onOpenAllTools ?: onBack,
-        titleHint = main?.let { TitleHint(AppIcons.Grid, stringResource(R.string.all_tools)) },
+        titleHint = main?.let { TitleHint(AppIcons.Bullets, stringResource(R.string.all_tools)) },
+        opening = opening?.run { copy(isReady = isReady && !intro.visible) },
         actions = {
             // The main screen has none, like the dashboard: there would be no room for the name of the app.
             if (intro.enabled && main == null) {

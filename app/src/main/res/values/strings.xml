@@ -3,6 +3,9 @@
     <string name="app_name">Meerkat</string>
     <string name="app_title">Meerkat Toolbox</string>
     <string name="dashboard">Dashboard</string>
+    <!-- Titles of the screen the app opens with. They say app_title first, and what is the same in it stays. -->
+    <string name="dashboard_main">Meerkat Dashboard</string>
+    <string name="terminal_main">Meerkat Terminal</string>
 
     <!-- Shared actions and labels -->
     <string name="action_back">Go back</string>
@@ -58,7 +61,8 @@
     <string name="terminal_key_page_up">PgUp</string>
     <string name="terminal_key_page_down">PgDn</string>
     <string name="settings">Settings</string>
-    <string name="all_tools">All Tools</string>
+    <!-- The list of all tools. It has the name of the app, as that is what the app is. -->
+    <string name="all_tools">Meerkat Toolbox</string>
     <string name="soon">Soon</string>
     <string name="badge_new">New</string>
     <string name="coming_soon">Coming Soon</string>
@@ -861,7 +865,7 @@
     <string name="intro_home_what">A toolkit for looking at networks you own or manage. It has no ads, no tracking, and sends nothing anywhere unless you start a scan or action.</string>
     <string name="intro_home_tools">Tools that work today</string>
     <string name="intro_home_dashboard" formatted="false">To arrange the dashboard, scroll to its end or hold an empty spot, and tap %1$s Edit Dashboard. Tools marked “Soon” are not built yet.</string>
-    <string name="intro_home_all" formatted="false">Tap “Meerkat Toolbox” for the list of all tools. The %1$s opens a terminal with all of them as commands.</string>
+    <string name="intro_home_all" formatted="false">Tap the title of the main screen for the Toolbox, the list of all tools. The %1$s opens a terminal with all of them as commands.</string>
     <string name="intro_home_back">To go back, tap the page title or use the system back gesture. Tap this title, or anywhere outside, to close windows like this one.</string>
     <string name="intro_home_main_screen_title">Main screen</string>
     <string name="intro_home_main_screen">If you would rather type than tap, let the app open with the terminal, which has all tools as commands. A button at the top leads from there to the dashboard, and back.</string>

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,6 +18,7 @@ import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HoldMenu
 import com.danyt.meerkat.core.design.HoldMenuOption
 import com.danyt.meerkat.core.design.IconButton
+import com.danyt.meerkat.core.design.TitleHint
 import com.danyt.meerkat.core.design.holdMenuSource
 import com.danyt.meerkat.core.design.rememberHoldMenuState
 import com.danyt.meerkat.core.settings.MainScreen
@@ -24,20 +26,19 @@ import com.danyt.meerkat.core.settings.MainScreen
 /**
  * Every tool in one list, whether or not it is on the dashboard.
  *
- * @param onBack goes back to the main screen.
- * @param other the one of dashboard and terminal that is not the main screen. It has a button here.
+ * @param before the one of dashboard and terminal that [onBack] goes back to. The other one has a button here.
  */
 @Composable
 fun FeaturesScreen(
     viewModel: FeaturesViewModel,
     onOpenFeature: (String) -> Unit,
     onBack: () -> Unit,
-    other: MainScreen,
-    onOpenOther: () -> Unit,
+    before: MainScreen,
+    onOpenOther: (MainScreen) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    FeaturesContent(state, onOpenFeature, onBack, other, onOpenOther, onOpenSettings)
+    FeaturesContent(state, onOpenFeature, onBack, before, onOpenOther, onOpenSettings)
 }
 
 @Composable
@@ -45,19 +46,17 @@ private fun FeaturesContent(
     state: FeaturesUiState,
     onOpenFeature: (String) -> Unit,
     onBack: () -> Unit,
-    other: MainScreen,
-    onOpenOther: () -> Unit,
+    before: MainScreen,
+    onOpenOther: (MainScreen) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     AppScaffold(
         title = stringResource(R.string.all_tools),
         onTitleClick = onBack,
+        titleHint = TitleHint(before.icon, stringResource(before.title)),
         actions = {
-            when (other) {
-                MainScreen.Dashboard -> IconButton(AppIcons.Grid, stringResource(R.string.dashboard), onOpenOther)
-                MainScreen.Terminal ->
-                    IconButton(AppIcons.Prompt, stringResource(R.string.feature_terminal_title), onOpenOther)
-            }
+            val other = MainScreen.entries.first { it != before }
+            IconButton(other.icon, stringResource(other.title), onClick = { onOpenOther(other) })
             IconButton(AppIcons.Settings, stringResource(R.string.settings), onOpenSettings)
         },
     ) {
@@ -93,6 +92,18 @@ private fun FeaturesContent(
     }
 }
 
+private val MainScreen.icon: ImageVector
+    get() = when (this) {
+        MainScreen.Dashboard -> AppIcons.Grid
+        MainScreen.Terminal -> AppIcons.Prompt
+    }
+
+private val MainScreen.title: Int
+    get() = when (this) {
+        MainScreen.Dashboard -> R.string.dashboard
+        MainScreen.Terminal -> R.string.feature_terminal_title
+    }
+
 @Preview
 @Composable
 private fun FeaturesScreenPreview() {
@@ -112,7 +123,7 @@ private fun FeaturesScreenPreview() {
             ),
             onOpenFeature = {},
             onBack = {},
-            other = MainScreen.Terminal,
+            before = MainScreen.Dashboard,
             onOpenOther = {},
             onOpenSettings = {},
         )

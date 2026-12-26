@@ -99,8 +99,9 @@ private val TitleAutoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontS
  * @param title shown large on the left. Shrinks to fit when it would collide with [actions].
  * @param onTitleClick when not null, tapping the title slides a back chevron in from the left and calls
  * this. Screens use it to go back, alongside the system back gesture.
- * @param titleHint what the title leads to where that is not back: the icon that slides in instead of the chevron, and
- * the name of the place for screen readers.
+ * @param titleHint where the title leads, for a place with an icon of its own: that slides in instead of the chevron,
+ * and screen readers say the name of the place instead of "Back".
+ * @param opening what the title says first, or null.
  * @param actions buttons on the right of the title, for example [IconButton]s.
  * @param listState scroll state, hoist it to control or observe scrolling.
  * @param hazeState what the top row blurs: the list. Hoist it for something else that floats above the list.
@@ -112,6 +113,7 @@ fun AppScaffold(
     modifier: Modifier = Modifier,
     onTitleClick: (() -> Unit)? = null,
     titleHint: TitleHint? = null,
+    opening: TitleOpening? = null,
     actions: @Composable RowScope.() -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     hazeState: HazeState = rememberHazeState(),
@@ -149,7 +151,7 @@ fun AppScaffold(
             content = content,
         )
 
-        TopRow(title, onTitleClick, titleHint, actions, collapsed = { collapsed }, hazeState)
+        TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = { collapsed }, hazeState)
     }
 }
 
@@ -161,7 +163,8 @@ fun AppScaffold(
  *
  * @param title shown on the left.
  * @param onTitleClick called when the title is tapped; screens use it to go back.
- * @param titleHint where a tap on the title leads, when it is not back.
+ * @param titleHint where a tap on the title leads, for a place with an icon of its own.
+ * @param opening what the title says first, or null.
  * @param actions buttons on the right of the title.
  */
 @Composable
@@ -170,6 +173,7 @@ fun AppPane(
     modifier: Modifier = Modifier,
     onTitleClick: (() -> Unit)? = null,
     titleHint: TitleHint? = null,
+    opening: TitleOpening? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -191,11 +195,11 @@ fun AppPane(
                 .padding(top = if (tight) 0.dp else BarHeight),
             content = content,
         )
-        if (!tight) TopRow(title, onTitleClick, titleHint, actions, collapsed = { 1f }, hazeState = null)
+        if (!tight) TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = { 1f }, hazeState = null)
     }
 }
 
-/** Where tapping a title leads, when it is not back; see [AppScaffold]. */
+/** Where tapping a title leads, for a place with an icon of its own; see [AppScaffold]. */
 @Immutable
 data class TitleHint(val icon: ImageVector, val label: String)
 
@@ -210,6 +214,7 @@ private fun TopRow(
     title: String,
     onTitleClick: (() -> Unit)?,
     titleHint: TitleHint?,
+    opening: TitleOpening?,
     actions: @Composable RowScope.() -> Unit,
     collapsed: () -> Float,
     hazeState: HazeState?,
@@ -326,6 +331,7 @@ private fun TopRow(
                         },
                         label = "title",
                     ) { text ->
+                        val wipe = rememberTitleWipe(opening, colors.label)
                         Text(
                             text = text,
                             style = AppTheme.typography.largeTitle,
@@ -333,7 +339,8 @@ private fun TopRow(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             autoSize = TitleAutoSize,
-                            modifier = Modifier.semantics { heading() },
+                            onTextLayout = wipe?.let { { layout -> it.title = layout } },
+                            modifier = Modifier.semantics { heading() }.then(wipe?.modifier ?: Modifier),
                         )
                     }
                 }

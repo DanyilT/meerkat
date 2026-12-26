@@ -20,9 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
@@ -46,8 +49,12 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ComingSoonScreen
+import com.danyt.meerkat.core.design.TitleOpening
+import com.danyt.meerkat.core.help.IntroKeys
+import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.permission.openAndroidPage
@@ -207,6 +214,9 @@ fun AppNavHost(
             link is ToolLink.Web -> runCatching { uriHandler.openUri(link.url) }
         }
     }
+    // The title of the main screen says the name of the app first. Only when the app opens with it, not when the user
+    // comes back to it.
+    var isOpening by rememberSaveable { mutableStateOf(true) }
     // The keyboard goes together with the screen it was open for. By itself it would stay until that is taken apart.
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -217,6 +227,7 @@ fun AppNavHost(
             if (current != null && entry != current) {
                 focus.clearFocus()
                 keyboard?.hide()
+                isOpening = false
             }
             current = entry
         }
@@ -303,19 +314,21 @@ fun AppNavHost(
         fun screen(route: String, content: @Composable (NavBackStackEntry) -> Unit) =
             revealedScreen(route, gesture, content)
 
-        val dashboard: @Composable (HomeViewModel, onBack: (() -> Unit)?) -> Unit = { viewModel, onBack ->
-            HomeScreen(
-                viewModel = viewModel,
-                intros = container.intros,
-                onBack = onBack,
-                onOpenFeature = openTool,
-                onOpenAllFeatures = { open(Routes.FEATURES) },
-                onOpenTerminal = { openTool(Routes.TERMINAL) },
-                onOpenSettings = { open(Routes.SETTINGS) },
-            )
-        }
-        val terminal: @Composable (NavBackStackEntry, TerminalMainActions?, onBack: () -> Unit) -> Unit =
-            { entry, main, onBack ->
+        val dashboard: @Composable (HomeViewModel, TitleOpening?, onBack: (() -> Unit)?) -> Unit =
+            { viewModel, opening, onBack ->
+                HomeScreen(
+                    viewModel = viewModel,
+                    intros = container.intros,
+                    onBack = onBack,
+                    onOpenFeature = openTool,
+                    onOpenAllFeatures = { open(Routes.FEATURES) },
+                    onOpenTerminal = { openTool(Routes.TERMINAL) },
+                    onOpenSettings = { open(Routes.SETTINGS) },
+                    opening = opening,
+                )
+            }
+        val terminal: @Composable (NavBackStackEntry, TerminalMainActions?, TitleOpening?, onBack: () -> Unit) -> Unit =
+            { entry, main, opening, onBack ->
                 val viewModel: TerminalViewModel = viewModel(
                     factory = viewModelFactory {
                         initializer {
@@ -348,13 +361,21 @@ fun AppNavHost(
                     },
                     onOpenReport = { open(Routes.report(it)) },
                     main = main,
+                    opening = opening,
                 )
             }
         // The one the user wants the app to open with.
         screen(Routes.HOME) { entry ->
             val viewModel = homeViewModel(container)
+            val welcome = rememberIntro(container.intros, IntroKeys.HOME)
+            val appName = stringResource(R.string.app_title)
+            val opening = if (isOpening && animate) {
+                TitleOpening(appName, isReady = !welcome.visible, onEnd = { isOpening = false })
+            } else {
+                null
+            }
             when (settings.mainScreen) {
-                MainScreen.Dashboard -> dashboard(viewModel, null)
+                MainScreen.Dashboard -> dashboard(viewModel, opening, null)
                 MainScreen.Terminal -> {
                     // It is not new any more to someone who starts with it.
                     LaunchedEffect(Unit) { markOpened(Routes.TERMINAL) }
@@ -367,20 +388,20 @@ fun AppNavHost(
                         )
                     }
                     // Like the back gesture here: the app stays, with everything that goes on in it.
-                    terminal(entry, main) { activity?.moveTaskToBack(true) }
+                    terminal(entry, main, opening) { activity?.moveTaskToBack(true) }
                 }
             }
             // Over whichever of them it is, as the choice is made in there.
-            Welcome(viewModel, container.intros)
+            Welcome(viewModel, welcome)
         }
         // The other one. When the user has made it the main screen meanwhile, that one takes its place.
         screen(Routes.DASHBOARD) {
             GoWhenInFront(settings.mainScreen == MainScreen.Dashboard) { openMain(MainScreen.Dashboard) }
-            dashboard(homeViewModel(container), back)
+            dashboard(homeViewModel(container), null, back)
         }
         screen(Routes.TERMINAL) { entry ->
             GoWhenInFront(settings.mainScreen == MainScreen.Terminal) { openMain(MainScreen.Terminal) }
-            terminal(entry, null, back)
+            terminal(entry, null, null, back)
         }
         screen(Routes.FEATURES) {
             val viewModel: FeaturesViewModel = viewModel(
@@ -388,14 +409,16 @@ fun AppNavHost(
                     initializer { FeaturesViewModel(homeItems, container.settingsRepository) }
                 },
             )
-            // Back leads to the main screen already.
-            val other = MainScreen.entries.first { it != settings.mainScreen }
+            // Usually that is the main screen, but the terminal can open this one too when it is the other one.
+            // It is kept, because during the back gesture from a tool the previous entry is this one itself.
+            val cameFrom = rememberSaveable { navController.previousBackStackEntry?.destination?.route.orEmpty() }
+            val before = MainScreen.entries.firstOrNull { it.route == cameFrom } ?: settings.mainScreen
             FeaturesScreen(
                 viewModel = viewModel,
                 onOpenFeature = openTool,
                 onBack = back,
-                other = other,
-                onOpenOther = { openTool(other.route) },
+                before = before,
+                onOpenOther = { openTool(it.route) },
                 onOpenSettings = { open(Routes.SETTINGS) },
             )
         }

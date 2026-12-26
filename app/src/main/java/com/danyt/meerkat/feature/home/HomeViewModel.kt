@@ -161,7 +161,7 @@ class HomeViewModel(
         }
     }
 
-    /** Removes a tool or tab from the dashboard. It stays available under All Tools. */
+    /** Removes a tool or tab from the dashboard. It stays available in the list of all tools. */
     fun removeTile(route: String) = setTileOrder(uiState.value.tiles.map { it.route } - route)
 
     /** Changes how much of the grid tiles take, by their routes. */
