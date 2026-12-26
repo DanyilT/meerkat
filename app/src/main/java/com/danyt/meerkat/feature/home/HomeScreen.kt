@@ -15,33 +15,57 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
@@ -49,28 +73,39 @@ import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.EmptyState
+import com.danyt.meerkat.core.design.FloatingButton
 import com.danyt.meerkat.core.design.GlassSurface
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
+import com.danyt.meerkat.core.design.HoldMenu
+import com.danyt.meerkat.core.design.HoldMenuOption
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
-import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.TileSize
 import com.danyt.meerkat.core.design.TitleHint
 import com.danyt.meerkat.core.design.animated
+import com.danyt.meerkat.core.design.holdMenuSource
+import com.danyt.meerkat.core.design.rememberHoldMenuState
+import com.danyt.meerkat.core.help.IntroKeys
+import com.danyt.meerkat.core.help.Intros
+import com.danyt.meerkat.core.help.rememberIntro
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The dashboard: square tiles for the tools the user keeps here, with an edit mode to arrange them.
  *
+ * @param intros remembers whether the button for the edit mode, which is out of sight most of the time, was shown once.
  * @param onBack goes back, or null when the dashboard is what the app opens with. Then its title is that of the app,
  *   and leads to the list of all tools.
  */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    intros: Intros,
     onBack: (() -> Unit)?,
     onOpenFeature: (String) -> Unit,
     onOpenAllFeatures: () -> Unit,
@@ -82,9 +117,9 @@ fun HomeScreen(
     // The layout and tile sizes as they were when editing started, so Revert can put them back.
     var layoutBeforeEdit by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var sizesBeforeEdit by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    // The tile whose size the bar at the bottom changes.
+    // The tile that shows its sizes.
     var selectedTile by rememberSaveable { mutableStateOf<String?>(null) }
-    fun sizesNow() = (state.tiles + state.hidden + state.hiddenTabs).map { "${it.size.name}=${it.route}" }
+    fun sizeEntry(item: HomeItem) = "${item.size.name}=${item.route}"
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     val revert = {
         viewModel.setTileOrder(layoutBeforeEdit)
@@ -98,7 +133,8 @@ fun HomeScreen(
 
     // Back while editing asks what to do with the changes. With nothing changed it simply leaves edit mode.
     BackHandler(enabled = editing) {
-        val sameSizes = sizesNow().toSet() == sizesBeforeEdit.toSet()
+        // Those that are not on it can have another size too, after they were added and removed again.
+        val sameSizes = state.tiles.all { sizeEntry(it) in sizesBeforeEdit }
         val unchanged = state.tiles.map { it.route } == layoutBeforeEdit && sameSizes
         if (unchanged) editing = false else confirmExit = true
     }
@@ -121,15 +157,19 @@ fun HomeScreen(
         )
     }
 
+    val editHint = rememberIntro(intros, IntroKeys.EDIT_DASHBOARD, after = IntroKeys.HOME)
     HomeContent(
         state = state,
         editing = editing,
+        isEditNew = editHint.visible,
         selectedTile = selectedTile?.takeIf { route -> state.tiles.any { it.route == route } },
         isMain = onBack == null,
         actions = HomeActions(
+            onEditNoticed = editHint.close,
             onStartEditing = {
+                editHint.close()
                 layoutBeforeEdit = state.tiles.map { it.route }
-                sizesBeforeEdit = sizesNow()
+                sizesBeforeEdit = (state.tiles + state.hidden + state.hiddenTabs).map(::sizeEntry)
                 selectedTile = null
                 editing = true
             },
@@ -141,7 +181,11 @@ fun HomeScreen(
             onOpenSettings = onOpenSettings,
             onReorder = viewModel::setTileOrder,
             onAdd = viewModel::addTile,
-            onRemove = viewModel::removeTile,
+            onRemove = { route ->
+                // Or it would be selected again as soon as it is added again.
+                if (route == selectedTile) selectedTile = null
+                viewModel.removeTile(route)
+            },
             onSelect = { route -> selectedTile = route.takeIf { it != selectedTile } },
             onResize = { route, size -> viewModel.setTileSizes(mapOf(route to size)) },
         ),
@@ -150,6 +194,7 @@ fun HomeScreen(
 
 /** Everything the dashboard can ask its owner to do, grouped so the content takes one parameter for them. */
 private class HomeActions(
+    val onEditNoticed: () -> Unit = {},
     val onStartEditing: () -> Unit = {},
     val onDoneEditing: () -> Unit = {},
     val onRevertEditing: () -> Unit = {},
@@ -158,12 +203,13 @@ private class HomeActions(
     val onOpenTerminal: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onReorder: (List<String>) -> Unit = {},
-    val onAdd: (String) -> Unit = {},
+    val onAdd: (String, TileSize?) -> Unit = { _, _ -> },
     val onRemove: (String) -> Unit = {},
-    val onSelect: (String) -> Unit = {},
+    val onSelect: (String?) -> Unit = {},
     val onResize: (String, TileSize) -> Unit = { _, _ -> },
 )
 
+/** @param isEditNew whether the user has yet to notice that there is a button for the edit mode, and where. */
 @Composable
 private fun HomeContent(
     state: HomeUiState,
@@ -171,68 +217,149 @@ private fun HomeContent(
     actions: HomeActions,
     selectedTile: String? = null,
     isMain: Boolean = true,
+    isEditNew: Boolean = false,
 ) {
     val tilesBehind = rememberHazeState()
-    Box(Modifier.fillMaxSize()) {
-        HomeList(state, editing, actions, selectedTile, isMain, tilesBehind)
-        // While editing, a bar at the bottom changes the size of the tile tapped last.
+    val animate = AppTheme.animationsEnabled
+    val haptics = LocalHapticFeedback.current
+    val list = rememberLazyListState()
+    // Kept, so that the button is there at once when the user comes back, and does not come up again.
+    var isAtEnd by rememberSaveable { mutableStateOf(false) }
+    // The user has held an empty place, or a tile that has nothing else to offer.
+    var isAskedFor by remember { mutableStateOf(false) }
+    // The first time the button shows itself for a while, with a word on when it is there.
+    var showsHint by remember { mutableStateOf(false) }
+    val onNoticed by rememberUpdatedState(actions.onEditNoticed)
+    val hide = {
+        isAskedFor = false
+        if (showsHint) onNoticed()
+        showsHint = false
+    }
+
+    val slack = with(LocalDensity.current) { EndSlack.toPx() }
+    LaunchedEffect(list) { snapshotFlow { list.isAtEnd(slack) }.collect { if (it != null) isAtEnd = it } }
+    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (it) hide() } }
+    LaunchedEffect(editing) { if (editing) hide() }
+    if (isEditNew && !editing && state.tiles.isNotEmpty()) {
+        LaunchedEffect(Unit) {
+            showsHint = true
+            // Who opens a tool before that gets to see it again.
+            delay(NOTICED_MILLIS)
+            onNoticed()
+        }
+    }
+    if (showsHint) {
+        LaunchedEffect(Unit) {
+            delay(HINT_MILLIS)
+            showsHint = false
+        }
+    }
+
+    val slideIn = if (animate) slideInVertically { it } + fadeIn() else EnterTransition.None
+    val slideOut = if (animate) slideOutVertically { it } + fadeOut() else ExitTransition.None
+    val onSelect by rememberUpdatedState(actions.onSelect)
+    Box(
+        Modifier.fillMaxSize().pointerInput(editing) {
+            // Tiles and buttons take the touches meant for them, so this only hears of empty places.
+            if (editing) {
+                detectTapGestures { onSelect(null) }
+                return@pointerInput
+            }
+            detectTapGestures(
+                onTap = { hide() },
+                onLongPress = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    isAskedFor = true
+                },
+            )
+        },
+    ) {
+        HomeList(
+            state = state,
+            editing = editing,
+            actions = actions,
+            selectedTile = selectedTile,
+            isMain = isMain,
+            list = list,
+            onHold = { isAskedFor = true },
+            hazeState = tilesBehind,
+        )
         AnimatedVisibility(
-            visible = editing,
-            enter = if (AppTheme.animationsEnabled) slideInVertically { it } + fadeIn() else EnterTransition.None,
-            exit = if (AppTheme.animationsEnabled) slideOutVertically { it } + fadeOut() else ExitTransition.None,
+            visible = !editing && state.tiles.isNotEmpty() && (isAtEnd || isAskedFor || showsHint),
+            enter = slideIn,
+            exit = slideOut,
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            SizeBar(state.tiles.firstOrNull { it.route == selectedTile }, actions.onResize, tilesBehind)
+            EditButton(actions.onStartEditing, showsHint, list, tilesBehind)
         }
     }
 }
 
-/** The size choices for the selected tile, or a hint to select one. Floats above the bottom edge. */
+/**
+ * Whether the list is scrolled to its end, but for [slack] pixels. Null before it was laid out. That its last item is
+ * among the visible ones is not enough: so are those that are only in the room the list keeps free below.
+ */
+private fun LazyListState.isAtEnd(slack: Float): Boolean? {
+    val layout = layoutInfo
+    val last = layout.visibleItemsInfo.lastOrNull() ?: return null
+    if (last.index < layout.totalItemsCount - 1) return false
+    return last.offset + last.size <= layout.viewportEndOffset - layout.afterContentPadding + slack
+}
+
+/** How far before the end of the dashboard the button comes in. Less than there is between it and the last tile. */
+private val EndSlack = 12.dp
+
+/** How long the button for the edit mode shows itself the first time, unless the user scrolls or taps before that. */
+private const val HINT_MILLIS = 9_000L
+
+/** After this time the user has seen it, whatever they do next. */
+private const val NOTICED_MILLIS = 3_000L
+
+/** Starts the edit mode. While it [showsHint], it also says when this button can be seen. */
 @Composable
-private fun SizeBar(tile: HomeItem?, onResize: (String, TileSize) -> Unit, behind: HazeState) {
-    val colors = AppTheme.colors
-    val shape = RoundedCornerShape(28.dp)
-    GlassSurface(
-        modifier = Modifier
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-            .fillMaxWidth()
-            .clip(shape)
-            .border(1.dp, colors.outline, shape),
-        shape = shape,
-        hazeState = behind,
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = if (tile == null) {
-                    stringResource(R.string.edit_size_hint)
-                } else {
-                    stringResource(R.string.edit_size_of, stringResource(tile.title))
-                },
-                style = AppTheme.typography.subhead,
-                color = colors.secondaryLabel,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            if (tile != null) {
-                SegmentedControl(
-                    options = SizeChoices.map { stringResource(it.label) },
-                    selectedIndex = SizeChoices.indexOf(tile.size),
-                    onSelected = { onResize(tile.route, SizeChoices[it]) },
+private fun EditButton(onClick: () -> Unit, showsHint: Boolean, list: LazyListState, behind: HazeState) {
+    Column(Modifier.floatingOver(list), horizontalAlignment = Alignment.CenterHorizontally) {
+        AnimatedVisibility(
+            visible = showsHint,
+            enter = EnterTransition.None,
+            exit = if (AppTheme.animationsEnabled) fadeOut() else ExitTransition.None,
+        ) {
+            val shape = RoundedCornerShape(20.dp)
+            GlassSurface(
+                modifier = Modifier
+                    .padding(bottom = 10.dp)
+                    .widthIn(max = 420.dp)
+                    .clip(shape)
+                    .border(1.dp, AppTheme.colors.outline, shape),
+                shape = shape,
+                hazeState = behind,
+            ) {
+                Text(
+                    text = stringResource(R.string.edit_button_hint),
+                    style = AppTheme.typography.subhead,
+                    color = AppTheme.colors.label,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
         }
+        FloatingButton(stringResource(R.string.edit_dashboard), AppIcons.Edit, onClick, hazeState = behind)
     }
 }
 
-/** The size choices, smallest first. */
-private val SizeChoices = listOf(TileSize.Small, TileSize.Wide, TileSize.Large)
-
-private val TileSize.label: Int
-    get() = when (this) {
-        TileSize.Large -> R.string.edit_size_large
-        TileSize.Wide -> R.string.edit_size_wide
-        TileSize.Small -> R.string.edit_size_small
-    }
+/**
+ * For what floats over the end of the dashboard. It stays away from the edges, the navigation bar, and the camera. A
+ * finger on it scrolls the [list] like one beside it, and a tap on it does not reach the tiles below.
+ */
+@Composable
+private fun Modifier.floatingOver(list: LazyListState) = this
+    // Without the keyboard, which can still be on its way out when the user comes back from a tool.
+    .windowInsetsPadding(
+        WindowInsets.systemBars.union(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+    )
+    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+    .scrollable(list, Orientation.Vertical, reverseDirection = true)
 
 @Composable
 private fun HomeList(
@@ -241,9 +368,13 @@ private fun HomeList(
     actions: HomeActions,
     selectedTile: String?,
     isMain: Boolean,
+    list: LazyListState,
+    onHold: () -> Unit,
     hazeState: HazeState,
 ) {
     val animate = AppTheme.animationsEnabled
+    val scope = rememberCoroutineScope()
+    val window = remember(list) { TileWindow(list, TILES) }
     val title = when {
         editing -> R.string.edit_dashboard
         isMain -> R.string.app_title
@@ -254,6 +385,7 @@ private fun HomeList(
         onTitleClick = actions.onTitleClick.takeIf { !editing },
         titleHint = if (isMain) TitleHint(AppIcons.Grid, stringResource(R.string.all_tools)) else null,
         actions = { HomeBarButtons(editing, actions) },
+        listState = list,
         hazeState = hazeState,
     ) {
         if (state.tiles.isEmpty() && !editing) {
@@ -270,19 +402,19 @@ private fun HomeList(
             }
         } else {
             // Keys plus animateItem make the note fade in and out, and the tiles glide down and up to make room.
-            if (editing) {
+            if (state.tiles.isEmpty()) {
                 item(key = "note") {
-                    val hint = if (state.tiles.isEmpty()) R.string.edit_empty_hint else R.string.edit_drag_hint
                     Note(
-                        text = stringResource(hint),
+                        text = stringResource(R.string.edit_empty_hint),
                         modifier = Modifier
                             .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
                             .animated(this, animate),
                     )
                 }
             }
-            item(key = "tiles") {
-                Box(Modifier.animated(this, animate)) {
+            item(key = TILES) {
+                // A tile that is moved lies over what comes after the tiles.
+                Box(Modifier.zIndex(1f).animated(this, animate)) {
                     TileGrid(
                         tiles = state.tiles,
                         editing = editing,
@@ -291,11 +423,34 @@ private fun HomeList(
                         onReorder = actions.onReorder,
                         selected = selectedTile,
                         onSelect = actions.onSelect,
+                        onResize = actions.onResize,
+                        window = window,
+                        onHold = onHold,
+                        onEdit = actions.onStartEditing,
                     )
+                }
+            }
+            // The room for the button. With a keyboard the way there leads through here, as that brings it out.
+            if (!editing) {
+                item(key = "button") {
+                    val toEnd = Modifier.onFocusChanged {
+                        if (it.isFocused) scope.launch { list.scrollToItem(list.layoutInfo.totalItemsCount - 1) }
+                    }
+                    Spacer(Modifier.height(44.dp).clearAndSetSemantics {}.then(toEnd).focusable())
                 }
             }
         }
         if (editing) {
+            if (state.tiles.isNotEmpty()) {
+                item(key = "hint") {
+                    Text(
+                        text = stringResource(R.string.edit_drag_hint),
+                        style = AppTheme.typography.caption,
+                        color = AppTheme.colors.secondaryLabel,
+                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 10.dp).animated(this, animate),
+                    )
+                }
+            }
             item(key = "gap") { Spacer(Modifier.height(26.dp)) }
             if (state.hidden.isNotEmpty()) {
                 item(key = "add") {
@@ -315,19 +470,8 @@ private fun HomeList(
                                         visibleState = shown,
                                         enter = fadeIn(tween(220)) + expandVertically(tween(220)),
                                     ) {
-                                        GroupedRow(
-                                            title = stringResource(item.title),
-                                            icon = item.icon,
-                                            onClick = { actions.onAdd(item.route) },
-                                            trailing = {
-                                                Icon(
-                                                    imageVector = AppIcons.Plus,
-                                                    contentDescription = stringResource(R.string.action_add),
-                                                    tint = AppTheme.colors.accent,
-                                                    modifier = Modifier.size(22.dp),
-                                                )
-                                            },
-                                        )
+                                        // It comes back in the size it had.
+                                        AddRow(item, onAdd = { size -> actions.onAdd(item.route, size) })
                                     }
                                 }
                             }
@@ -340,24 +484,14 @@ private fun HomeList(
                     GroupedSection(
                         modifier = Modifier.animated(this, animate),
                         header = stringResource(R.string.edit_add_tabs_header),
-                        footer = stringResource(R.string.edit_add_tabs_footer),
                     ) {
                         Column(if (animate) Modifier.animateContentSize(tween(220)) else Modifier) {
                             state.hiddenTabs.forEach { item ->
                                 key(item.route) {
-                                    GroupedRow(
-                                        title = stringResource(item.title),
+                                    AddRow(
+                                        item = item,
                                         subtitle = item.parent?.let { stringResource(it.title) },
-                                        icon = item.icon,
-                                        onClick = { actions.onAdd(item.route) },
-                                        trailing = {
-                                            Icon(
-                                                imageVector = AppIcons.Plus,
-                                                contentDescription = stringResource(R.string.action_add),
-                                                tint = AppTheme.colors.accent,
-                                                modifier = Modifier.size(22.dp),
-                                            )
-                                        },
+                                        onAdd = { size -> actions.onAdd(item.route, size ?: TileSize.Small) },
                                     )
                                 }
                             }
@@ -365,11 +499,49 @@ private fun HomeList(
                     }
                 }
             }
-            // Room to scroll the last row above the size bar.
-            item(key = "bar-space") { Spacer(Modifier.navigationBarsPadding().height(120.dp)) }
         }
     }
 }
+
+/** The tiles among the items of the list. */
+private const val TILES = "tiles"
+
+/**
+ * Something that can be put on the dashboard. A tap adds it. Holding it shows the sizes, and lifting the finger on one
+ * of them adds it like that. [onAdd] gets that size, or null after a tap.
+ */
+@Composable
+private fun AddRow(item: HomeItem, onAdd: (TileSize?) -> Unit, subtitle: String? = null) {
+    val sizes = rememberHoldMenuState()
+    val addIn = { index: Int -> onAdd(SizeChoices[index]) }
+    Box {
+        GroupedRow(
+            title = stringResource(item.title),
+            modifier = Modifier.holdMenuSource(sizes, addIn),
+            subtitle = subtitle,
+            icon = item.icon,
+            onClick = { onAdd(null) },
+            onLongClick = sizes::open,
+            longClickLabel = stringResource(R.string.edit_add_size),
+            trailing = {
+                Icon(
+                    imageVector = AppIcons.Plus,
+                    contentDescription = stringResource(R.string.action_add),
+                    tint = AppTheme.colors.accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            },
+        )
+        HoldMenu(sizes, SizeChoices.map { HoldMenuOption(stringResource(it.label), it.icon) }, addIn)
+    }
+}
+
+private val TileSize.icon: ImageVector
+    get() = when (this) {
+        TileSize.Large -> AppIcons.SizeLarge
+        TileSize.Wide -> AppIcons.SizeWide
+        TileSize.Small -> AppIcons.SizeSmall
+    }
 
 /** The top-right buttons. The normal set and the edit-mode set cross-fade when edit mode starts or ends. */
 @Composable
@@ -392,7 +564,6 @@ private fun HomeBarButtons(editing: Boolean, actions: HomeActions) {
                 IconButton(AppIcons.Close, stringResource(R.string.edit_revert), actions.onRevertEditing)
                 IconButton(AppIcons.Check, stringResource(R.string.edit_done), actions.onDoneEditing)
             } else {
-                IconButton(AppIcons.Edit, stringResource(R.string.edit_dashboard), actions.onStartEditing)
                 IconButton(AppIcons.Prompt, stringResource(R.string.feature_terminal_title), actions.onOpenTerminal)
                 IconButton(AppIcons.Settings, stringResource(R.string.settings), actions.onOpenSettings)
             }

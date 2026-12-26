@@ -57,7 +57,7 @@ fun SegmentedControl(
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(SegmentedControlHeight)
             .border(1.dp, colors.outline, CircleShape)
             .padding(3.dp),
     ) {
@@ -109,6 +109,9 @@ fun SegmentedControl(
         }
     }
 }
+
+/** For what has to keep room for one. */
+internal val SegmentedControlHeight = 40.dp
 
 @Preview
 @Composable

@@ -43,7 +43,7 @@ data class HomeItem(
     }
 }
 
-/** The tool a tab tile belongs to, shown in its corner while editing. */
+/** The tool that a tab or sub-tool belongs to. Its icon is in the corner of that one's. */
 @Immutable
 data class HomeParent(val route: String, @param:StringRes val title: Int, val icon: ImageVector)
 
@@ -152,16 +152,24 @@ class HomeViewModel(
         viewModelScope.launch { settingsRepository.setAccent(argb, monochrome = false) }
     }
 
-    /** Adds a tool or tab to the end of the dashboard. */
-    fun addTile(route: String) = setTileOrder(uiState.value.tiles.map { it.route } - route + route)
+    /** Adds a tool or tab to the end of the dashboard, in the given [size], or else in the one it had. */
+    fun addTile(route: String, size: TileSize? = null) {
+        viewModelScope.launch {
+            // First, so that it does not come in large and shrink.
+            if (size != null) settingsRepository.setTileSizes(stored(mapOf(route to size)))
+            settingsRepository.setDashboardTiles(uiState.value.tiles.map { it.route } - route + route)
+        }
+    }
 
     /** Removes a tool or tab from the dashboard. It stays available under All Tools. */
     fun removeTile(route: String) = setTileOrder(uiState.value.tiles.map { it.route } - route)
 
     /** Changes how much of the grid tiles take, by their routes. */
     fun setTileSizes(sizes: Map<String, TileSize>) {
-        // Large is what a tile is without a stored size.
-        val stored = sizes.mapValues { (_, size) -> size.name.takeIf { size != TileSize.Large } }
-        viewModelScope.launch { settingsRepository.setTileSizes(stored) }
+        viewModelScope.launch { settingsRepository.setTileSizes(stored(sizes)) }
     }
+
+    /** Large is what a tile is without a stored size. */
+    private fun stored(sizes: Map<String, TileSize>) =
+        sizes.mapValues { (_, size) -> size.name.takeIf { size != TileSize.Large } }
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
 
 /** Filled button in the accent color, for the main action on a screen or sheet. */
 @Composable
@@ -123,6 +124,40 @@ fun IconButton(
     }
 }
 
+/**
+ * A button that floats over the end of a screen, on a glass pill with an icon in front of its [text]. Place it above
+ * the bottom edge, and leave room below the content, so that it covers nothing.
+ *
+ * @param hazeState what it blurs, on devices that can.
+ */
+@Composable
+fun FloatingButton(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null,
+) {
+    val colors = AppTheme.colors
+    GlassSurface(
+        modifier = modifier
+            .clip(CircleShape)
+            .border(1.dp, colors.outline, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = CircleShape,
+        hazeState = hazeState,
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 48.dp).padding(start = 18.dp, end = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            Text(text, style = AppTheme.typography.headline, color = colors.accent, maxLines = 1)
+        }
+    }
+}
+
 @Composable
 private fun BaseButton(
     text: String,
@@ -180,6 +215,7 @@ private fun ButtonsPreview() {
                 PrimaryButton("Wi-Fi Settings", onClick = {}, modifier = Modifier.width(140.dp))
             }
             TextButton("Learn More", onClick = {})
+            FloatingButton("Edit Dashboard", AppIcons.Edit, onClick = {})
             IconButton(AppIcons.Settings, contentDescription = "Settings", onClick = {})
         }
     }

@@ -306,6 +306,7 @@ fun AppNavHost(
         val dashboard: @Composable (HomeViewModel, onBack: (() -> Unit)?) -> Unit = { viewModel, onBack ->
             HomeScreen(
                 viewModel = viewModel,
+                intros = container.intros,
                 onBack = onBack,
                 onOpenFeature = openTool,
                 onOpenAllFeatures = { open(Routes.FEATURES) },

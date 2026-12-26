@@ -3,8 +3,10 @@ package com.danyt.meerkat.feature.home
 import com.danyt.meerkat.core.design.TileSize.Large
 import com.danyt.meerkat.core.design.TileSize.Small
 import com.danyt.meerkat.core.design.TileSize.Wide
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TileGridMathTest {
@@ -41,6 +43,19 @@ class TileGridMathTest {
         assertEquals(GridCell(0, 2, 2, 1), cells[2])
         // The unit at column 3, row 0 is free, so the last small tile goes there.
         assertEquals(GridCell(3, 0, 1, 1), cells[3])
+    }
+
+    @Test
+    fun `something above a tile is centered over it, but stays within the grid`() {
+        val (first, second, third, last) = grid.place(listOf(Small, Small, Small, Small))
+        assertEquals("the middle of 60 to 110 is that of 30 to 140", 30, grid.xOver(second, 2))
+        assertEquals(90, grid.xOver(third, 2))
+        assertEquals("not past the left edge", 0, grid.xOver(first, 2))
+        assertEquals("nor past the right one", 120, grid.xOver(last, 2))
+        val (left, right) = grid.place(listOf(Large, Wide))
+        assertEquals("in line with a tile of the same width", 0, grid.xOver(left, 2))
+        assertEquals(120, grid.xOver(right, 2))
+        assertEquals("wider than the grid", 0, grid.xOver(right, 6))
     }
 
     @Test
@@ -117,5 +132,31 @@ class TileGridMathTest {
         assertSame(list, list.moved(1, 1))
         assertSame(list, list.moved(-1, 2))
         assertSame(list, list.moved(0, 3))
+    }
+
+    @Test
+    fun `a small tile that has come far finds a place among large ones, wherever it is`() {
+        // Three rows of large tiles, 120 px each, and below them four small ones.
+        val sizes = List(6) { Large } + List(4) { Small }
+        for (from in 6..9) for (dragY in -360..-60 step 7) for (dragX in listOf(-40, 0, 25)) {
+            val cell = grid.place(sizes)[from]
+            val to = grid.targetIndex(sizes, from, dragX, dragY)
+            val place = grid.place(sizes.moved(from, to))[to]
+            val away = abs(grid.y(place) - (grid.y(cell) + dragY))
+            assertTrue("$from by $dragX, $dragY goes to $to, $away px away", away <= 110)
+        }
+    }
+
+    @Test
+    fun `and stays there until it is taken further`() {
+        val sizes = List(6) { Large } + List(4) { Small }
+        // The second small one, straight up: over the right half of a large tile, where no place would hold it.
+        val to = grid.targetIndex(sizes, 7, 0, -360)
+        val now = sizes.moved(7, to)
+        val (before, after) = grid.place(sizes)[7] to grid.place(now)[to]
+        val dragX = grid.x(before) - grid.x(after)
+        val dragY = grid.y(before) - 360 - grid.y(after)
+        assertEquals(to, grid.targetIndex(now, to, dragX, dragY))
+        assertEquals("not far from where it was, it goes back there", 7, grid.targetIndex(sizes, 7, 20, -40))
     }
 }

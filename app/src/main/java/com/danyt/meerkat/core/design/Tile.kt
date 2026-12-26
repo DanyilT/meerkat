@@ -23,8 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +68,7 @@ enum class TileSize(val columns: Int, val rows: Int) {
  * @param action optional slot in the top right corner, shown instead of [badge], for example a remove button.
  * @param onLongClick called on a long press, when [onClick] is set too.
  * @param onLongClickLabel what the long press does, for accessibility services.
+ * @param actions what else accessibility services offer for the tile.
  * @param selected outlines the tile in the accent color, for the tile being changed in edit mode.
  * @param cornerIcon optional small icon in the bottom right corner, such as the tool a tab tile belongs to.
  */
@@ -81,6 +84,7 @@ fun Tile(
     action: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    actions: List<CustomAccessibilityAction> = emptyList(),
     size: TileSize = TileSize.Large,
     selected: Boolean = false,
     cornerIcon: ImageVector? = null,
@@ -106,6 +110,7 @@ fun Tile(
                 .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.outline, shape)
                 // A small tile shows no text, so its name is given to accessibility services instead.
                 .then(if (size == TileSize.Small) Modifier.semantics { contentDescription = title } else Modifier)
+                .then(if (actions.isEmpty()) Modifier else Modifier.semantics { customActions = actions })
                 .then(click),
         ) {
             val boxWidth = maxWidth

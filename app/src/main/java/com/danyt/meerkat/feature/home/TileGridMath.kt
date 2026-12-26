@@ -2,6 +2,7 @@ package com.danyt.meerkat.feature.home
 
 import com.danyt.meerkat.core.design.TileSize
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /** Where a tile sits in the grid, in units: its top-left unit and how many units it spans. */
 internal data class GridCell(val column: Int, val row: Int, val columns: Int, val rows: Int)
@@ -26,6 +27,12 @@ internal class TileGridMath(val columns: Int, val unitPx: Int, val gapPx: Int) {
 
     /** Top edge of [cell]. */
     fun y(cell: GridCell): Int = cell.row * stepPx
+
+    /** Left edge of something [columns] units wide that is centered over [cell], as far as the grid's edges let it. */
+    fun xOver(cell: GridCell, columns: Int): Int {
+        val room = spanPx(this.columns) - spanPx(columns)
+        return (x(cell) + (spanPx(cell.columns) - spanPx(columns)) / 2).coerceIn(0, room.coerceAtLeast(0))
+    }
 
     /** Places tiles of [sizes], in order. A tile wider than the grid is narrowed to fit. */
     fun place(sizes: List<TileSize>): List<GridCell> {
@@ -72,7 +79,7 @@ internal class TileGridMath(val columns: Int, val unitPx: Int, val gapPx: Int) {
      * @param dragX how far the tile has been dragged right of its place.
      * @param dragY how far it has been dragged below its place.
      * @return the new position; when no place holds the center, the last one if the center is below the grid,
-     *   the first if above it, and otherwise [from].
+     *   the first if above it, the one with the nearest place if the tile has come far, and otherwise [from].
      */
     fun targetIndex(sizes: List<TileSize>, from: Int, dragX: Int, dragY: Int): Int {
         val cells = place(sizes)
@@ -93,6 +100,15 @@ internal class TileGridMath(val columns: Int, val unitPx: Int, val gapPx: Int) {
             to != null -> to
             centerY >= heightPx(cells) || afterEveryTile -> sizes.size - 1
             centerY < 0 -> 0
+            // Between large tiles there are few places for a small one. It does not have to go back to where it was,
+            // which can be out of sight by now.
+            abs(dragY) > spanPx(cell.rows) -> sizes.indices.minBy { to ->
+                val place = place(sizes.moved(from, to))[to]
+                hypot(
+                    (x(place) + spanPx(place.columns) / 2 - centerX).toFloat(),
+                    (y(place) + spanPx(place.rows) / 2 - centerY).toFloat(),
+                )
+            }
             else -> from
         }
     }

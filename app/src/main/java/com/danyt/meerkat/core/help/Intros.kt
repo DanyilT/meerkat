@@ -93,6 +93,9 @@ fun IntroDialog(handle: IntroHandle, title: String, content: @Composable ColumnS
 /** Keys under which each screen's introduction is remembered. They are stored, so they must not change. */
 object IntroKeys {
     const val HOME = "home"
+
+    /** Where the button to edit the dashboard is. */
+    const val EDIT_DASHBOARD = "home.edit"
     const val LAN = "lan"
     const val PORTS = "ports"
     const val REPORTS = "reports"

@@ -860,7 +860,7 @@
     <string name="intro_home_title">Welcome to Meerkat Toolbox</string>
     <string name="intro_home_what">A toolkit for looking at networks you own or manage. It has no ads, no tracking, and sends nothing anywhere unless you start a scan or action.</string>
     <string name="intro_home_tools">Tools that work today</string>
-    <string name="intro_home_dashboard" formatted="false">The %1$s at the top lets you arrange the dashboard. Tools marked “Soon” are not built yet.</string>
+    <string name="intro_home_dashboard" formatted="false">To arrange the dashboard, scroll to its end or hold an empty spot, and tap %1$s Edit Dashboard. Tools marked “Soon” are not built yet.</string>
     <string name="intro_home_all" formatted="false">Tap “Meerkat Toolbox” for the list of all tools. The %1$s opens a terminal with all of them as commands.</string>
     <string name="intro_home_back">To go back, tap the page title or use the system back gesture. Tap this title, or anywhere outside, to close windows like this one.</string>
     <string name="intro_home_main_screen_title">Main screen</string>
@@ -954,14 +954,15 @@
 
     <!-- Dashboard -->
     <string name="edit_dashboard">Edit Dashboard</string>
+    <string name="edit_button_hint">Arrange your tiles here. This button shows at the end of the dashboard, or when you hold an empty spot.</string>
+    <string name="edit_button_show">Show the edit button</string>
     <string name="edit_revert">Revert changes</string>
     <string name="edit_done">Done editing</string>
-    <string name="edit_drag_hint">Drag tiles to rearrange them. Tap one to change its size.</string>
+    <string name="edit_drag_hint">Hold a tile to move it. Tap one to change its size.</string>
     <string name="edit_empty_hint">Your dashboard is empty. Add tools below.</string>
     <string name="edit_add_header">Add to dashboard</string>
     <string name="edit_add_tabs_header">Add a tab or tool inside a tool</string>
-    <string name="edit_add_tabs_footer">Opens straight to it. While editing, its tile shows the icon of the tool it belongs to.</string>
-    <string name="edit_size_hint">Tap a tile to change its size.</string>
+    <string name="edit_add_size">Choose its size</string>
     <string name="edit_size_of">Size of %1$s</string>
     <string name="edit_size_large">2×2</string>
     <string name="edit_size_wide">2×1</string>
