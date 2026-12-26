@@ -21,16 +21,11 @@ import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.settings.SettingsRepository
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 
 /** Which of the Tools' tools carry a "New" badge, by route. */
 class ToolsViewModel(settingsRepository: SettingsRepository) : ViewModel() {
-    val newTools: StateFlow<Set<String>> = settingsRepository.settings
-        .map { it.newTools }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    val newTools: StateFlow<Set<String>> = settingsRepository.state(viewModelScope) { it.newTools }
 }
 
 /**

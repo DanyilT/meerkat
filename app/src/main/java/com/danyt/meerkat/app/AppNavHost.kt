@@ -5,10 +5,10 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +17,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,6 +28,8 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -37,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -47,7 +51,6 @@ import com.danyt.meerkat.core.design.ComingSoonScreen
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.permission.openAndroidPage
-import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.shell.AppPlace
 import com.danyt.meerkat.feature.home.FeaturesScreen
@@ -116,11 +119,17 @@ import com.danyt.meerkat.feature.tools.WhoisScreen
 import com.danyt.meerkat.feature.tools.WhoisViewModel
 import kotlinx.coroutines.launch
 
-/** Opening and closing a screen by a tap. Up to about a tenth of a second feels immediate. */
-private const val TAP_MILLIS = 100
+/** How long a screen that was opened or gone back to by a tap takes to be all there. This much feels immediate. */
+private const val APPEAR_MILLIS = 90
 
-/** A tapped screen fades and moves by this part of its width: enough to show the direction. */
-private const val TAP_TRAVEL = 16
+/** How long it then glides on into its place, always slower. Nobody waits for that, but it makes the change smooth. */
+private const val GLIDE_MILLIS = 260
+
+/** The part of its width that it glides: enough to show the direction. */
+private const val GLIDE_PART = 14
+
+/** Fast at first, and then slower and slower. */
+private val Glide = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 
 private const val GESTURE_FINISH_MILLIS = 120
 
@@ -137,15 +146,12 @@ private val homeItems = Features.map { feature ->
 /**
  * The app's single navigation graph.
  *
- * @param initialSettings the user's settings when the app starts. One of them says what the main screen is, and that
- *   has to be known for the first frame.
  * @param requestedSession the SSH session to show, asked for by tapping its notification, or null.
  * @param onSessionShown called once that has been done.
  */
 @Composable
 fun AppNavHost(
     container: AppContainer,
-    initialSettings: AppSettings,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     requestedSession: String? = null,
@@ -163,7 +169,7 @@ fun AppNavHost(
         }
     }
     // Read only where it is used, so that the graph below is not built anew with every setting that changes.
-    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialSettings)
+    val settings by container.settingsRepository.run { settings.collectAsStateWithLifecycle(latest) }
     // Of the dashboard and the terminal, one is the main screen. There is only one of that, so opening it means going
     // back to it.
     val openMain: (MainScreen) -> Unit = { wanted ->
@@ -199,20 +205,57 @@ fun AppNavHost(
             link is ToolLink.Web -> runCatching { uriHandler.openUri(link.url) }
         }
     }
+    // The keyboard goes together with the screen it was open for. By itself it would stay until that is taken apart.
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    DisposableEffect(navController, focus, keyboard) {
+        var current: String? = null
+        val listener = NavController.OnDestinationChangedListener { controller, _, _ ->
+            val entry = controller.currentBackStackEntry?.id
+            if (current != null && entry != current) {
+                focus.clearFocus()
+                keyboard?.hide()
+            }
+            current = entry
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
     val gesture = remember { BackGesture() }
     val back: () -> Unit = {
         gesture.forget()
         if (navController.previousBackStackEntry != null) navController.popBackStack()
     }
-    val tapFade = tween<Float>(TAP_MILLIS)
+    // Half there from its first frame on, or a slow device would show nothing at all for a moment.
+    val appear = fadeIn(tween(APPEAR_MILLIS, easing = LinearEasing), initialAlpha = 0.45f)
+    val glide = tween<IntOffset>(GLIDE_MILLIS, easing = Glide)
     val gestureSlide = tween<IntOffset>(GESTURE_FINISH_MILLIS, easing = LinearEasing)
+
+    /**
+     * For the screen that another one opens on top of. It is out of sight at once: two screens that shine through each
+     * other are a mess, and look like a stutter. It is only taken apart after the change, which is one thing less to do
+     * in the frame that has to build the new one.
+     */
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.vanish() =
+        fadeOut(snap()) + ExitTransition.KeepUntilTransitionsFinished
+
+    /**
+     * The same for a screen that is left by going back. That one lies on top until the change is over, so it moves
+     * beside the screen, or it would take the touches meant for the one that comes back.
+     */
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.stepAside() =
+        slideOutHorizontally(snap()) { it } + ExitTransition.KeepUntilTransitionsFinished
+
+    /** Whether the main screen takes the place of the same one, which the user has just made the main one. */
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.becomesMain() =
+        initialState.destination.route == settings.mainScreen.route
 
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
         modifier = modifier,
-        // By a tap, forward: the new screen fades in over the old one, nearly in place already. Back: the current
-        // screen fades away to the right, and the previous one is there at once.
+        // By a tap, there is only ever one screen to see. Forward, the new one appears coming from the right, and back,
+        // the previous one coming from the left.
         // By the back gesture, from either screen edge: the current screen follows the finger to the right. Once a
         // gesture has started between two screens, every transition below answers with the gesture's slide for that
         // pair (see BackGesture), so it always finishes the way it started.
@@ -220,28 +263,28 @@ fun AppNavHost(
             when {
                 !animate -> EnterTransition.None
                 gesture.isFor(this) -> slideInHorizontally(gestureSlide) { -it / 4 }
-                else -> fadeIn(tapFade) +
-                    slideInHorizontally(tween(TAP_MILLIS, easing = LinearOutSlowInEasing)) { it / TAP_TRAVEL }
+                else -> appear + slideInHorizontally(glide) { it / GLIDE_PART }
             }
         },
         exitTransition = {
             when {
                 !animate -> ExitTransition.None
                 gesture.isFor(this) -> slideOutHorizontally(gestureSlide) { it }
-                else -> ExitTransition.KeepUntilTransitionsFinished
+                else -> vanish()
             }
         },
         popEnterTransition = {
-            if (animate && gesture.isFor(this)) slideInHorizontally(gestureSlide) { -it / 4 } else EnterTransition.None
+            when {
+                !animate || becomesMain() -> EnterTransition.None
+                gesture.isFor(this) -> slideInHorizontally(gestureSlide) { -it / 4 }
+                else -> appear + slideInHorizontally(glide) { -it / GLIDE_PART }
+            }
         },
         popExitTransition = {
             when {
-                !animate -> ExitTransition.None
+                !animate || becomesMain() -> ExitTransition.None
                 gesture.isFor(this) -> slideOutHorizontally(gestureSlide) { it }
-                // From one to the main screen, which has just become the same.
-                initialState.destination.route == settings.mainScreen.route -> ExitTransition.None
-                else -> fadeOut(tapFade) +
-                    slideOutHorizontally(tween(TAP_MILLIS, easing = FastOutLinearInEasing)) { it / TAP_TRAVEL }
+                else -> stepAside()
             }
         },
         // While the finger is down the screen follows it and previews the previous screen. These are linear
@@ -453,7 +496,6 @@ fun AppNavHost(
                             nfcReader = container.nfcReader,
                             reportStore = container.reportStore,
                             settingsRepository = container.settingsRepository,
-                            initial = settings,
                             makerList = container.makerList,
                         )
                     }
@@ -842,7 +884,8 @@ private fun NavGraphBuilder.revealedScreen(
         val revealed = remember { gesture.isTo(entry) }
         val enabled = AppTheme.animationsEnabled && AppTheme.blurEnabled && revealed
         val blur by transition.animateDp(
-            transitionSpec = { tween(GESTURE_FINISH_MILLIS, easing = LinearEasing) },
+            // The longest animation is how long the change takes, even one from nothing to nothing.
+            transitionSpec = { if (enabled) tween(GESTURE_FINISH_MILLIS, easing = LinearEasing) else snap() },
             label = "revealBlur",
         ) { state ->
             if (enabled && state == EnterExitState.PreEnter) RevealBlur else 0.dp

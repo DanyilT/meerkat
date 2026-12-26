@@ -256,7 +256,7 @@ private fun HomeList(
         actions = { HomeBarButtons(editing, actions) },
         hazeState = hazeState,
     ) {
-        if (state.loaded && state.tiles.isEmpty() && !editing) {
+        if (state.tiles.isEmpty() && !editing) {
             item {
                 EmptyState(
                     title = stringResource(R.string.dashboard_empty_title),
@@ -410,7 +410,7 @@ private val PreviewTiles = listOf(
 @Composable
 private fun HomeScreenPreview() {
     AppTheme {
-        HomeContent(HomeUiState(PreviewTiles, loaded = true), editing = false, actions = HomeActions())
+        HomeContent(HomeUiState(PreviewTiles), editing = false, actions = HomeActions())
     }
 }
 
@@ -418,7 +418,7 @@ private fun HomeScreenPreview() {
 @Composable
 private fun HomeScreenEditingPreview() {
     AppTheme {
-        val state = HomeUiState(PreviewTiles.take(2), PreviewTiles.drop(2), loaded = true)
+        val state = HomeUiState(PreviewTiles.take(2), PreviewTiles.drop(2))
         HomeContent(state, editing = true, actions = HomeActions())
     }
 }

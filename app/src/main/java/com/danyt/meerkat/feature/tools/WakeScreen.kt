@@ -58,11 +58,8 @@ import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.WakeDevice
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The outcome of the last wake: sent to whom, or why it failed. */
@@ -74,9 +71,7 @@ class WakeViewModel(
     private val settingsRepository: SettingsRepository,
     private val localNetwork: LocalNetwork,
 ) : ViewModel() {
-    val devices: StateFlow<List<WakeDevice>> = settingsRepository.settings
-        .map { it.wakeDevices }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val devices: StateFlow<List<WakeDevice>> = settingsRepository.state(viewModelScope) { it.wakeDevices }
 
     private val _result = MutableStateFlow<WakeResult?>(null)
     val result: StateFlow<WakeResult?> = _result.asStateFlow()

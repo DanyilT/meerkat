@@ -12,12 +12,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 /**
  * Centered placeholder for a screen or list with nothing to show.
@@ -57,14 +65,22 @@ fun EmptyState(
 }
 
 /**
- * Indeterminate spinner for work in progress.
+ * Indeterminate spinner for work in progress. Its place is there at once, but it is not seen before a moment has
+ * passed: most of what an app waits for is done by then, and a spinner that only flashes makes it look slower than it
+ * is.
  *
  * @param label optional text below the spinner, for example "Scanning".
  */
 @Composable
 fun LoadingIndicator(modifier: Modifier = Modifier, label: String? = null) {
     val colors = AppTheme.colors
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val isPreview = LocalInspectionMode.current
+    var isShown by remember { mutableStateOf(isPreview) }
+    LaunchedEffect(Unit) {
+        delay(SPINNER_AFTER_MILLIS)
+        isShown = true
+    }
+    Column(modifier.alpha(if (isShown) 1f else 0f), horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator(
             modifier = Modifier.size(26.dp),
             color = colors.secondaryLabel,
@@ -77,6 +93,8 @@ fun LoadingIndicator(modifier: Modifier = Modifier, label: String? = null) {
         }
     }
 }
+
+private const val SPINNER_AFTER_MILLIS = 250L
 
 @Preview
 @Composable

@@ -18,9 +18,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 
 /** Opens the settings kept in [file]. A damaged file is replaced by an empty one, so they are back at the defaults. */
 fun openSettings(
@@ -39,11 +43,24 @@ fun openSettings(
  */
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
+    /** The settings as they were read last. The defaults before that, which is before there is a first screen. */
+    @Volatile
+    var latest: AppSettings = AppSettings()
+        private set
+
     /** Current settings, re-emitted on every change. Falls back to defaults if the file cannot be read. */
     val settings: Flow<AppSettings> = dataStore.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map(::toSettings)
         .distinctUntilChanged()
+        .onEach { latest = it }
+
+    /**
+     * What [part] takes from the settings, while [scope] lives. It has the right value from the start, so nothing on a
+     * new screen has to change, or moves by itself, once it is there.
+     */
+    fun <T> state(scope: CoroutineScope, part: (AppSettings) -> T): StateFlow<T> =
+        settings.map(part).stateIn(scope, SharingStarted.Eagerly, part(latest))
 
     /**
      * Changes the settings. Where that is not possible, as on a full disk, the change is lost, and nothing else: no

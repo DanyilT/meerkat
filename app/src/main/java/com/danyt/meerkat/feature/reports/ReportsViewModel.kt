@@ -101,13 +101,17 @@ data class ReportUiState(
 class ReportViewModel(private val store: ReportStore, private val id: String) : ViewModel() {
     private val deleted = MutableStateFlow(false)
 
-    val uiState: StateFlow<ReportUiState> = combine(store.reports, deleted, store.hashes) { reports, deleted, hashes ->
-        ReportUiState(
-            report = reports?.firstOrNull { it.id == id }.takeIf { !deleted },
-            loaded = reports != null,
-            hashes = hashes,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportUiState())
+    val uiState: StateFlow<ReportUiState> = combine(store.reports, deleted, store.hashes, ::state).stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        state(store.reports.value, false, store.hashes.value),
+    )
+
+    private fun state(reports: List<Report>?, deleted: Boolean, hashes: ReportHashes) = ReportUiState(
+        report = reports?.firstOrNull { it.id == id }.takeIf { !deleted },
+        loaded = reports != null,
+        hashes = hashes,
+    )
 
     init {
         viewModelScope.launch { store.load() }

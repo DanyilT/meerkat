@@ -22,8 +22,8 @@ android {
         applicationId = "com.danyt.meerkat"
         minSdk = 24
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -55,7 +55,17 @@ android {
             )
             signingConfig = signingConfigs.findByName("release")
         }
+        create("preview") {
+            // To try things out: shrunk and as fast as the release, but it installs in place of the debug build and
+            // needs no release key. A debug build is several times slower, so it does not show how smooth the app is.
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
+    sourceSets.getByName("preview").res.directories += "src/debug/res"
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

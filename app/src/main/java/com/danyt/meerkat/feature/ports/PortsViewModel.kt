@@ -63,9 +63,7 @@ class PortsViewModel(
     private val initialHost: String?,
 ) : ViewModel() {
 
-    /** Null until the saved settings have been read. */
-    private val settings: StateFlow<AppSettings?> =
-        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val settings: StateFlow<AppSettings> = settingsRepository.state(viewModelScope) { it }
 
     private val form = MutableStateFlow(
         session.state.value.let { last ->
@@ -115,7 +113,7 @@ class PortsViewModel(
      * True when the MAC address tip should be shown before this scan: the host is on a local network, where
      * the scan exposes the phone's MAC address, and the user has not turned the tip off.
      */
-    fun shouldShowMacTip(): Boolean = !macTipClosed && settings.value?.macTipDismissed == false && hostIsLocal()
+    fun shouldShowMacTip(): Boolean = !macTipClosed && !settings.value.macTipDismissed && hostIsLocal()
 
     /** Hides the MAC address tip. With [forever], it is not offered again; Settings can still show it. */
     fun closeMacTip(forever: Boolean) {
@@ -151,7 +149,7 @@ class PortsViewModel(
         val range = hostRange() ?: return false
         // Loopback never leaves this phone, so it is always the user's own.
         if (range.isLoopback()) return false
-        return !isInScope(range, settings.value?.authorizedRanges.orEmpty(), localNetwork.ownRanges())
+        return !isInScope(range, settings.value.authorizedRanges, localNetwork.ownRanges())
     }
 
     /** Off Wi-Fi and Ethernet, the phone can still check itself through the loopback address. */

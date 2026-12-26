@@ -155,10 +155,9 @@ private fun SessionTerminal(
             )
         },
     ) {
-        val size = textSize ?: return@AppPane
         val terminal = state.terminal
         // A new connection has a new terminal, and starts at its end.
-        val view = remember(terminal) { TerminalViewState(size) }
+        val view = remember(terminal) { TerminalViewState(textSize) }
         LaunchedEffect(view) {
             snapshotFlow { view.textSize }.drop(1).debounce(SAVE_SIZE_AFTER_MILLIS).collect(viewModel::setTextSize)
         }

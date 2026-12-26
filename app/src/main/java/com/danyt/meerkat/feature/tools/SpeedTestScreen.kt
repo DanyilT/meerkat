@@ -88,12 +88,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,10 +135,8 @@ class SpeedTestViewModel(
     private val _state = MutableStateFlow(SpeedUiState(mobileData = localNetwork.isOnMobileData()))
     val state: StateFlow<SpeedUiState> = _state.asStateFlow()
 
-    /** Whether the user agreed to the internet test contacting Cloudflare. Null until the settings are read. */
-    val consent: StateFlow<Boolean?> = settingsRepository.settings
-        .map { it.speedTestConsent }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Whether the user agreed to the internet test contacting Cloudflare. */
+    val consent: StateFlow<Boolean> = settingsRepository.state(viewModelScope) { it.speedTestConsent }
 
     private var job: Job? = null
 
@@ -173,7 +168,7 @@ class SpeedTestViewModel(
 
     /** Runs the internet test, only after the user agreed to it. */
     fun startInternet() {
-        if (consent.value != true) return
+        if (!consent.value) return
         run(internet.run(), server = null)
     }
 
@@ -293,10 +288,10 @@ fun SpeedTestScreen(
             )
         }
         when {
-            state.mode == SpeedMode.Internet && consent == false -> item(key = "consent") {
+            state.mode == SpeedMode.Internet && !consent -> item(key = "consent") {
                 Column { ConsentCard(onAgree = { viewModel.setConsent(true) }) }
             }
-            state.mode == SpeedMode.Internet && consent == true -> item(key = "internet") {
+            state.mode == SpeedMode.Internet -> item(key = "internet") {
                 Column(ToolInset, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     SpeedResults(state.progress, state.running)
                     if (state.running) {

@@ -10,10 +10,7 @@ import com.danyt.meerkat.core.shell.ShellHistory
 import com.danyt.meerkat.core.ssh.SshStore
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -30,8 +27,7 @@ class TerminalNames(
     @Volatile
     private var scanned: List<Device> = emptyList()
 
-    private val computers: StateFlow<List<WakeDevice>> =
-        settings.settings.map { it.wakeDevices }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    private val computers: StateFlow<List<WakeDevice>> = settings.state(scope) { it.wakeDevices }
 
     /** Takes the devices that "scan" has found. */
     fun found(devices: List<Device>) {

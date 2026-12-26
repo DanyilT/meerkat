@@ -11,10 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.core.design.InfoDialog
 import com.danyt.meerkat.core.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -31,10 +28,8 @@ data class IntroState(val enabled: Boolean, val seen: Set<String>)
  * It lives for the whole app, so every screen reads the same state.
  */
 class Intros(private val repository: SettingsRepository, private val scope: CoroutineScope) {
-    /** The current state, or null until the saved settings have been read. */
-    val state: StateFlow<IntroState?> = repository.settings
-        .map { IntroState(it.introsEnabled, it.seenIntros) }
-        .stateIn(scope, SharingStarted.Eagerly, null)
+    /** The current state. */
+    val state: StateFlow<IntroState> = repository.state(scope) { IntroState(it.introsEnabled, it.seenIntros) }
 
     /** Records that the introduction with [key] was shown and acknowledged, so it does not open by itself again. */
     fun markSeen(key: String) {
@@ -70,9 +65,9 @@ fun rememberIntro(intros: Intros, key: String, after: String? = null): IntroHand
     var opened by rememberSaveable { mutableStateOf(false) }
     // Set on close, so the dialog goes away at once instead of waiting for the "seen" mark to be saved.
     var dismissed by rememberSaveable { mutableStateOf(false) }
-    val firstTime = !dismissed && state?.run { enabled && key !in seen && (after == null || after in seen) } == true
+    val firstTime = !dismissed && state.run { enabled && key !in seen && (after == null || after in seen) }
     return IntroHandle(
-        enabled = state?.enabled == true,
+        enabled = state.enabled,
         visible = firstTime || opened,
         firstTime = firstTime,
         open = { opened = true },

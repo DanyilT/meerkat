@@ -52,12 +52,15 @@ class MakerListTest {
         val dir = folder.newFolder()
         File(dir, "makers.txt").writeText("002272\tAmerican Micro-Fuel Device Corp.\n3C5AB4\tGoogle, Inc.\nbad line\n")
         val list = MakerList(dir, source = "http://localhost:1/none")
+        assertTrue("known before it is read", list.status.value.isThere)
+        assertNull(list.status.value.count)
         list.load()
         assertEquals("Google, Inc.", list.lookup.value?.of("3C:5A:B4:00:00:00"))
         assertEquals(2, list.status.value.count)
         list.delete()
         assertNull(list.lookup.value)
         assertNull(list.status.value.count)
+        assertFalse(list.status.value.isThere)
         assertFalse(File(dir, "makers.txt").exists())
     }
 

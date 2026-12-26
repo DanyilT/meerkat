@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 /**
  * The state of the downloaded maker list.
  *
- * @property count how many address prefixes it names, or null when it is not downloaded.
+ * @property count how many address prefixes it names, or null as long as it has not been read.
  * @property downloadedAt when it was downloaded, in milliseconds since the epoch.
  * @property sizeBytes how much space it takes on the device.
  * @property downloading true while a download runs.
@@ -31,7 +31,10 @@ data class MakerListStatus(
     val sizeBytes: Long? = null,
     val downloading: Boolean = false,
     val failed: Boolean = false,
-)
+) {
+    /** Whether the list is on the device. */
+    val isThere: Boolean get() = sizeBytes != null
+}
 
 /** Answers who registered a MAC address prefix. Built from the downloaded list. */
 class MakerLookup internal constructor(private val makers: Map<Int, String>) {
@@ -58,12 +61,14 @@ class MakerLookup internal constructor(private val makers: Map<Int, String>) {
  */
 class MakerList(private val dir: File, private val source: String = IEEE_REGISTRY) {
     private val file = File(dir, "makers.txt")
-    private val _status = MutableStateFlow(MakerListStatus())
-    val status: StateFlow<MakerListStatus> = _status.asStateFlow()
     private val _lookup = MutableStateFlow<MakerLookup?>(null)
 
     /** The loaded list, or null until [load] has read it (or when it is not downloaded). */
     val lookup: StateFlow<MakerLookup?> = _lookup.asStateFlow()
+    private val _status = MutableStateFlow(MakerListStatus().ofFile())
+
+    /** From the start it says whether the list is there. How many names it has is only known once it was read. */
+    val status: StateFlow<MakerListStatus> = _status.asStateFlow()
 
     /** Reads the downloaded list into memory, if there is one and it is not loaded yet. */
     suspend fun load() = withContext(Dispatchers.IO) {
@@ -121,15 +126,16 @@ class MakerList(private val dir: File, private val source: String = IEEE_REGISTR
         refreshStatus()
     }
 
-    private fun refreshStatus() {
+    private fun refreshStatus() = _status.update { it.ofFile() }
+
+    /** This status, with what there is to say about the file. That does not read it, and takes no time. */
+    private fun MakerListStatus.ofFile(): MakerListStatus {
         val exists = file.exists()
-        _status.update {
-            it.copy(
-                count = if (exists) _lookup.value?.size ?: it.count else null,
-                downloadedAt = if (exists) file.lastModified() else null,
-                sizeBytes = if (exists) file.length() else null,
-            )
-        }
+        return copy(
+            count = if (exists) _lookup.value?.size ?: count else null,
+            downloadedAt = if (exists) file.lastModified() else null,
+            sizeBytes = if (exists) file.length() else null,
+        )
     }
 
     private fun fetch(): Map<Int, String> {

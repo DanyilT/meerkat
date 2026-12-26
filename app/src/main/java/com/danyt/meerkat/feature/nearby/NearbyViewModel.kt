@@ -34,13 +34,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,7 +55,6 @@ class NearbyViewModel(
     nfcReader: NfcReader,
     private val reportStore: ReportStore,
     private val settingsRepository: SettingsRepository,
-    initial: AppSettings? = null,
     makerList: MakerList? = null,
 ) : ViewModel() {
     private val appContext = context.applicationContext
@@ -68,13 +65,10 @@ class NearbyViewModel(
     val nfc = NfcController(nfcReader)
 
     /** The channel chart's remembered choices: the band the user picked (null for none) and whether it is open. */
-    val chartBand: StateFlow<WifiBand?> = settingsRepository.settings
-        .map { settings -> chartBandOf(settings) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, initial?.let(::chartBandOf))
+    val chartBand: StateFlow<WifiBand?> = settingsRepository.state(viewModelScope, ::chartBandOf)
+
     /** Keys of the sections folded away (see [NearbySections]). */
-    val folded: StateFlow<Set<String>> = settingsRepository.settings
-        .map { it.foldedSections }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, initial?.foldedSections.orEmpty())
+    val folded: StateFlow<Set<String>> = settingsRepository.state(viewModelScope) { it.foldedSections }
 
     private fun chartBandOf(settings: AppSettings) =
         WifiBand.entries.firstOrNull { it.name == settings.channelChartBand }
@@ -114,8 +108,8 @@ class NearbyViewModel(
     val reportHashes: StateFlow<ReportHashes> = reportStore.hashes
 
     init {
-        // The settings as they were when the screen opened, so the first frame already has the saved choices.
-        initial?.let {
+        // As they were when the screen opened, so the first frame already has them. Later the filter only changes here.
+        settingsRepository.latest.let {
             wifi.setFilter(WifiFilter.decode(it.wifiFilter))
             bluetooth.setHideUnnamed(it.hideUnnamedBluetooth)
             bluetooth.setFilterOnMap(it.bluetoothFilterOnMap)
@@ -124,15 +118,7 @@ class NearbyViewModel(
         viewModelScope.launch { reportStore.load() }
         makerList?.let { viewModelScope.launch { it.load() } }
         viewModelScope.launch {
-            var first = initial == null
             settingsRepository.settings.collect {
-                // Opened before the settings were read (such as after Android restored the app): the saved
-                // filter choices are applied once now. Later they change only through this screen.
-                if (first) {
-                    wifi.setFilter(WifiFilter.decode(it.wifiFilter))
-                    bluetooth.setFilterOnMap(it.bluetoothFilterOnMap)
-                    first = false
-                }
                 bluetooth.setHideUnnamed(it.hideUnnamedBluetooth)
                 nfc.setCardDetailsAllowed(it.showCardDetails)
             }

@@ -1,0 +1,5 @@
+# What Android compiles ahead of time, instead of interpreting it the first times: the app's own code. The libraries
+# bring lists of their own. Google Play has it done while the app is installed, and elsewhere Android does it when the
+# device is next idle. Without this, every screen stutters the first time it is opened.
+HSPLcom/danyt/meerkat/**->**(**)**
+Lcom/danyt/meerkat/**;

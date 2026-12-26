@@ -6,14 +6,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.design.TileSize
+import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.ThemeMode
 import com.danyt.meerkat.core.settings.defaultDashboard
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -69,14 +67,12 @@ data class HomeTab(
  * @property themeMode the current theme choice, for the appearance part of the introduction.
  * @property accentColor the current accent as an ARGB integer, or null in monochrome.
  * @property mainScreen what the app opens with, for the introduction as well.
- * @property loaded false until the saved layout has been read, so the empty state does not flash.
  */
 @Immutable
 data class HomeUiState(
     val tiles: List<HomeItem> = emptyList(),
     val hidden: List<HomeItem> = emptyList(),
     val hiddenTabs: List<HomeItem> = emptyList(),
-    val loaded: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.System,
     val accentColor: Int? = null,
     val mainScreen: MainScreen = MainScreen.Dashboard,
@@ -87,44 +83,43 @@ class HomeViewModel(
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
-    val uiState: StateFlow<HomeUiState> = settingsRepository.settings
-        .map { settings ->
-            fun sizeOf(route: String) = TileSize.entries.firstOrNull { it.name == settings.tileSizes[route] }
-                ?: TileSize.Large
-            val tools = items.map { it.withBadges(settings.newTools).copy(size = sizeOf(it.route)) }
-            val tabItems = tools.filter { it.built }.flatMap { tool ->
-                tool.tabs.map { tab ->
-                    HomeItem(
-                        route = tab.route,
-                        title = tab.title,
-                        subtitle = tab.description ?: tool.title,
-                        icon = tab.icon,
-                        built = true,
-                        isNew = tab.isNew,
-                        size = sizeOf(tab.route),
-                        parent = HomeParent(tool.route, tool.title, tool.icon),
-                    )
-                }
+    val uiState: StateFlow<HomeUiState> = settingsRepository.state(viewModelScope, ::stateOf)
+
+    private fun stateOf(settings: AppSettings): HomeUiState {
+        fun sizeOf(route: String) = TileSize.entries.firstOrNull { it.name == settings.tileSizes[route] }
+            ?: TileSize.Large
+        val tools = items.map { it.withBadges(settings.newTools).copy(size = sizeOf(it.route)) }
+        val tabItems = tools.filter { it.built }.flatMap { tool ->
+            tool.tabs.map { tab ->
+                HomeItem(
+                    route = tab.route,
+                    title = tab.title,
+                    subtitle = tab.description ?: tool.title,
+                    icon = tab.icon,
+                    built = true,
+                    isNew = tab.isNew,
+                    size = sizeOf(tab.route),
+                    parent = HomeParent(tool.route, tool.title, tool.icon),
+                )
             }
-            // Until the user customizes the dashboard, every tool is shown: the working ones first, then "Soon".
-            val byRoute = (tools + tabItems).associateBy { it.route }
-            val defaultTiles = defaultDashboard(
-                built = tools.filter { it.built }.map { it.route },
-                soon = tools.filterNot { it.built }.map { it.route },
-            )
-            val tiles = (settings.dashboardTiles ?: defaultTiles).mapNotNull(byRoute::get)
-            val onDashboard = tiles.map { it.route }.toSet()
-            HomeUiState(
-                tiles = tiles,
-                hidden = tools.filter { it.route !in onDashboard },
-                hiddenTabs = tabItems.filter { it.route !in onDashboard },
-                loaded = true,
-                themeMode = settings.themeMode,
-                accentColor = settings.accentColor.takeIf { !settings.monochrome },
-                mainScreen = settings.mainScreen,
-            )
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+        // Until the user customizes the dashboard, every tool is shown: the working ones first, then "Soon".
+        val byRoute = (tools + tabItems).associateBy { it.route }
+        val defaultTiles = defaultDashboard(
+            built = tools.filter { it.built }.map { it.route },
+            soon = tools.filterNot { it.built }.map { it.route },
+        )
+        val tiles = (settings.dashboardTiles ?: defaultTiles).mapNotNull(byRoute::get)
+        val onDashboard = tiles.map { it.route }.toSet()
+        return HomeUiState(
+            tiles = tiles,
+            hidden = tools.filter { it.route !in onDashboard },
+            hiddenTabs = tabItems.filter { it.route !in onDashboard },
+            themeMode = settings.themeMode,
+            accentColor = settings.accentColor.takeIf { !settings.monochrome },
+            mainScreen = settings.mainScreen,
+        )
+    }
 
     /** Saves a new tile order, given as routes. */
     fun setTileOrder(routes: List<String>) {

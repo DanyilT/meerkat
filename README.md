@@ -106,11 +106,12 @@ The commands in the terminal ask for the same ones as the tools. Wi-Fi and Bluet
 Needs Android Studio (its bundled JDK is enough) or JDK 17 or newer with the Android SDK.
 
 ```sh
-./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
-./gradlew test            # unit tests
+./gradlew assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assemblePreview   # app/build/outputs/apk/preview/app-preview.apk
+./gradlew test              # unit tests
 ```
 
-Debug builds have an app ID of their own, so they install next to the released app, as "Meerkat Debug".
+The two share an app ID of their own: either one installs next to the released app, as "Meerkat Debug", and replaces the other. Debug builds are several times slower than released ones. The preview build is as fast as a release and needs no key, so take that one to see how the app feels.
 
 Release builds are shrunk with R8 and signed with the key named in `keystore.properties`, which is never committed. Copy `keystore.properties.example`, fill it in, then run `./gradlew assembleRelease` (APK) or `./gradlew bundleRelease` (Play bundle). Without that file, release builds come out unsigned.
 

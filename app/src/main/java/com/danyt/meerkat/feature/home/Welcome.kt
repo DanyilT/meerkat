@@ -53,11 +53,8 @@ import com.danyt.meerkat.core.settings.ThemeMode
 fun Welcome(viewModel: HomeViewModel, intros: Intros) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val intro = rememberIntro(intros, IntroKeys.HOME)
-    // Wait for the saved layout, so the window lists the right tools from its first frame.
-    if (state.loaded) {
-        IntroDialog(intro, stringResource(R.string.intro_home_title)) {
-            WelcomeContent(state, viewModel::setThemeMode, viewModel::setAccent, viewModel::setMainScreen)
-        }
+    IntroDialog(intro, stringResource(R.string.intro_home_title)) {
+        WelcomeContent(state, viewModel::setThemeMode, viewModel::setAccent, viewModel::setMainScreen)
     }
 }
 
@@ -147,7 +144,7 @@ private fun WelcomePreview() {
     AppTheme {
         val tool = HomeItem("lan", R.string.feature_lan_title, R.string.feature_lan_description, AppIcons.Lan, true)
         Column(Modifier.background(AppTheme.colors.background).padding(16.dp), Arrangement.spacedBy(10.dp)) {
-            WelcomeContent(HomeUiState(listOf(tool), loaded = true), {}, {}, {})
+            WelcomeContent(HomeUiState(listOf(tool)), {}, {}, {})
         }
     }
 }

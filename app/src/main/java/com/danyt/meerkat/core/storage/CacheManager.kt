@@ -22,9 +22,14 @@ class CacheManager(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
+    /** The size as it was measured last, or null before the first time. */
+    @Volatile
+    var lastSizeBytes: Long? = null
+        private set
+
     /** Returns the cache size in bytes: the system's figure when there is one, else the files counted here. */
     suspend fun sizeBytes(): Long = withContext(ioDispatcher) {
-        systemSize?.invoke() ?: cacheDirs.sumOf { dir -> children(dir).sumOf(::sizeOf) }
+        (systemSize?.invoke() ?: cacheDirs.sumOf { dir -> children(dir).sumOf(::sizeOf) }).also { lastSizeBytes = it }
     }
 
     /**

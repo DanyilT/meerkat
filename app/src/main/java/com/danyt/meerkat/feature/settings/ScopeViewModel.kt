@@ -33,7 +33,9 @@ class ScopeViewModel(
     private val localNetwork: LocalNetwork,
 ) : ViewModel() {
 
-    private val form = MutableStateFlow(ScopeUiState(own = ownNetworks()))
+    private val form = MutableStateFlow(
+        ScopeUiState(ranges = settingsRepository.latest.authorizedRanges, own = ownNetworks()),
+    )
 
     val uiState: StateFlow<ScopeUiState> = combine(form, settingsRepository.settings) { form, settings ->
         form.copy(ranges = settings.authorizedRanges)

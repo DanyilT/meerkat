@@ -215,7 +215,11 @@ fun NearbyScreen(
                     onSelect = { selected = it },
                     onDismiss = close,
                     maker = makers?.of(network.bssid),
-                    onScanNetwork = onScanNetwork,
+                    // The window would stay over the scanner until this screen is taken apart.
+                    onScanNetwork = {
+                        close()
+                        onScanNetwork()
+                    },
                 )
             }
             NearbyTab.Bluetooth ->

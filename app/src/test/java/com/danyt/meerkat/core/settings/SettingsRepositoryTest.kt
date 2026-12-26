@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +97,22 @@ class SettingsRepositoryTest {
             assertEquals(ThemeMode.Light, settings.themeMode)
             assertEquals(0xFFFF9500.toInt(), settings.accentColor)
         }
+    }
+
+    @Test
+    fun `what is known already is there from the start`() = withStore(newFile()) { store ->
+        val repository = SettingsRepository(store)
+        repository.setThemeMode(ThemeMode.Dark)
+        assertEquals("nothing has been read yet", ThemeMode.System, repository.latest.themeMode)
+        repository.settings.first()
+        assertEquals(ThemeMode.Dark, repository.latest.themeMode)
+        // As a view model has it, whose screen opens later.
+        val job = Job()
+        val theme = repository.state(CoroutineScope(Dispatchers.Default + job)) { it.themeMode }
+        assertEquals("not the default first", ThemeMode.Dark, theme.value)
+        repository.setThemeMode(ThemeMode.Light)
+        assertEquals("and it follows", ThemeMode.Light, withTimeout(5_000) { theme.first { it == ThemeMode.Light } })
+        job.cancelAndJoin()
     }
 
     @Test

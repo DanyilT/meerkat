@@ -82,6 +82,7 @@ class LanViewModel(
                 currentNetworkWired = snapshot.current?.wired == true,
                 hotspotNetwork = snapshot.hotspot?.cidr,
                 ownAddresses = snapshot.ownAddresses,
+                custom = CustomOptions.from(settingsRepository.latest.customScan),
             )
         },
     )
@@ -90,9 +91,7 @@ class LanViewModel(
     @Volatile
     private var autoFilled = form.value.target.isNotEmpty()
 
-    /** Null until the saved settings have been read. */
-    private val settings: StateFlow<AppSettings?> =
-        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val settings: StateFlow<AppSettings> = settingsRepository.state(viewModelScope) { it }
 
     /** The tip is offered once per visit to the screen, until the user says not to show it again. */
     private val macTipClosed = MutableStateFlow(false)
@@ -101,17 +100,13 @@ class LanViewModel(
         combine(form, session.state, settings, macTipClosed, reportStore.hashes) { form, scan, settings, tip, hashes ->
             form.copy(
                 scan = scan,
-                showMacTip = settings?.macTipDismissed == false && !tip,
+                showMacTip = !settings.macTipDismissed && !tip,
                 reportHashes = hashes,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value.copy(scan = session.state.value))
 
     init {
         viewModelScope.launch { reportStore.load() }
-        viewModelScope.launch {
-            val saved = settingsRepository.settings.first().customScan
-            form.update { it.copy(custom = CustomOptions.from(saved)) }
-        }
     }
 
     /** Reads the current network and hotspot again. Fills in the target when the user has not typed one. */
@@ -175,7 +170,7 @@ class LanViewModel(
      */
     fun targetIsOutsideScope(): Boolean {
         val range = targetRange() ?: return false
-        return !isInScope(range, settings.value?.authorizedRanges.orEmpty(), localNetwork.ownRanges())
+        return !isInScope(range, settings.value.authorizedRanges, localNetwork.ownRanges())
     }
 
     /** True when the typed target includes local addresses, which need the user's permission on Android 17. */

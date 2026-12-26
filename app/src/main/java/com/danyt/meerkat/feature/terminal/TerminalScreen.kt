@@ -130,8 +130,7 @@ fun TerminalScreen(
             }
         },
     ) {
-        val size = textSize ?: return@AppPane
-        val view = remember { TerminalViewState(size) }
+        val view = remember { TerminalViewState(textSize) }
         LaunchedEffect(view) {
             snapshotFlow { view.textSize }.drop(1).debounce(SAVE_SIZE_AFTER_MILLIS).collect(viewModel::setTextSize)
         }

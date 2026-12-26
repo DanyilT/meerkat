@@ -45,7 +45,11 @@ data class SshUiState(
 class SshViewModel(private val store: SshStore, private val sessions: SshSessions) : ViewModel() {
     private val unreadable = MutableStateFlow(false)
     val state: StateFlow<SshUiState> = combine(store.book, sessions.states, unreadable, ::SshUiState)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SshUiState())
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            SshUiState(store.book.value, sessions.all.value.map { it to it.state.value }),
+        )
 
     init {
         load()
@@ -223,15 +227,13 @@ class SshSessionViewModel(
     /** Null when there is no such session any more, as after Android has ended the app. */
     val state: StateFlow<SshState>? = session?.state
 
-    /** The size of the text, or null until it has been read. */
-    val textSize: StateFlow<Float?> = settingsRepository.settings
-        .map { it.terminalTextSize ?: TerminalViewState.DEFAULT_TEXT_SIZE }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** The size of the text. */
+    val textSize: StateFlow<Float> =
+        settingsRepository.state(viewModelScope) { it.terminalTextSize ?: TerminalViewState.DEFAULT_TEXT_SIZE }
 
     /** Whether the user has never been told what the notification is for. */
-    val explainsNotification: StateFlow<Boolean> = settingsRepository.settings
-        .map { !it.sshNotificationExplained }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val explainsNotification: StateFlow<Boolean> =
+        settingsRepository.state(viewModelScope) { !it.sshNotificationExplained }
 
     fun type(text: String) {
         session?.type(text)

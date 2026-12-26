@@ -18,12 +18,9 @@ import com.danyt.meerkat.core.terminal.TerminalViewState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The app's command line on the screen. The [session] is there before the screen and after it. */
@@ -34,10 +31,9 @@ class TerminalViewModel(
     private val settingsRepository: SettingsRepository,
     reportStore: ReportStore,
 ) : ReportingViewModel(reportStore) {
-    /** The size of the text, or null until it has been read. */
-    val textSize: StateFlow<Float?> = settingsRepository.settings
-        .map { it.terminalTextSize ?: TerminalViewState.DEFAULT_TEXT_SIZE }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** The size of the text. */
+    val textSize: StateFlow<Float> =
+        settingsRepository.state(viewModelScope) { it.terminalTextSize ?: TerminalViewState.DEFAULT_TEXT_SIZE }
 
     init {
         session.start()

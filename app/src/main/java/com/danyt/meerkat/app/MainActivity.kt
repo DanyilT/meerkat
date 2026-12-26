@@ -7,7 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
@@ -60,7 +59,6 @@ class MainActivity : ComponentActivity() {
                     GlassBackdrop {
                         AppNavHost(
                             container = container,
-                            initialSettings = remember { current },
                             requestedSession = requestedSession,
                             onSessionShown = { requestedSession = null },
                         )
