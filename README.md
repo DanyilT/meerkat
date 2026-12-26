@@ -4,6 +4,7 @@ Pictures of the app, with a folder for each version. [The app itself](https://gi
 
 | Folder | What is in it |
 |---|---|
+| [`v0.1.2`](v0.1.2) | What is new or changed since 0.1.1, and the main screens on six devices |
 | [`v0.1.1`](v0.1.1) | What is new or changed since 0.1.0, and the main screens on six devices |
 | [`v0.1.0`](v0.1.0) | Every screen |
 
@@ -21,6 +22,24 @@ To clone the repository without these pictures:
 ```sh
 git clone --single-branch https://github.com/DanyilT/meerkat.git
 ```
+
+## v0.1.2
+
+Each picture leads to the large one.
+
+[![The app on four phones, a foldable, and a tablet, at the same scale](v0.1.2/overview/small/devices.webp)](v0.1.2/overview/devices.webp)
+
+| Terminal | Dashboard, reports, settings | From 0.1.1 to 0.1.2 |
+|---|---|---|
+| [![The terminal, with ten of its commands and keys](v0.1.2/overview/small/terminal.webp)](v0.1.2/overview/terminal.webp) | [![Dashboard, reports, and settings](v0.1.2/overview/small/dashboard.webp)](v0.1.2/overview/dashboard.webp) | [![Screens before and after](v0.1.2/overview/small/before-and-after.webp)](v0.1.2/overview/before-and-after.webp) |
+
+| New or changed, light | New or changed, dark | Sideways |
+|---|---|---|
+| [![New and changed screens in the light theme](v0.1.2/overview/small/new-and-changed-light.webp)](v0.1.2/overview/new-and-changed-light.webp) | [![New and changed screens in the dark theme](v0.1.2/overview/small/new-and-changed-dark.webp)](v0.1.2/overview/new-and-changed-dark.webp) | [![Screens held sideways](v0.1.2/overview/small/sideways.webp)](v0.1.2/overview/sideways.webp) |
+
+| Six devices, light | Six devices, dark |
+|---|---|
+| [![Phones, a foldable, and a tablet in the light theme](v0.1.2/overview/small/phones-light.webp)](v0.1.2/overview/phones-light.webp) | [![Phones, a foldable, and a tablet in the dark theme](v0.1.2/overview/small/phones-dark.webp)](v0.1.2/overview/phones-dark.webp) |
 
 ## v0.1.1
 
