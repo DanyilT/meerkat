@@ -2,21 +2,30 @@ package com.danyt.meerkat.core.design
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +39,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -180,6 +190,54 @@ private fun DrawScope.drawThumb(center: Offset, fill: Color) {
     drawCircle(Color.Black.copy(alpha = 0.25f), radius + 1.dp.toPx(), clamped, style = Stroke(1.dp.toPx()))
     drawCircle(fill, radius, clamped)
     drawCircle(Color.White, radius, clamped, style = Stroke(3.dp.toPx()))
+}
+
+/**
+ * The app's own accent colors in a row. Each has an equal share of it, 48dp tall, so it is easy to hit although the
+ * circle is small. On a narrow screen the circles get smaller, and stay round.
+ *
+ * @param selected the color that is marked, or null for none of them.
+ */
+@Composable
+fun AccentSwatches(selected: Color?, onPick: (Color) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Row(modifier.fillMaxWidth().selectableGroup()) {
+        AccentPresets.forEach { preset ->
+            val isSelected = preset.toArgb() == selected?.toArgb()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .selectable(
+                        selected = isSelected,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onPick(preset) },
+                    )
+                    .semantics { contentDescription = preset.toHexString() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .sizeIn(maxWidth = 34.dp, maxHeight = 34.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .border(2.dp, if (isSelected) AppTheme.colors.label else Color.Transparent, CircleShape)
+                        .padding(5.dp)
+                        .background(preset, CircleShape),
+                )
+            }
+        }
+    }
+}
+
+@Preview(widthDp = 260)
+@Composable
+private fun AccentSwatchesPreview() {
+    AppTheme {
+        Box(Modifier.background(AppTheme.colors.background)) { AccentSwatches(AccentPresets.first(), onPick = {}) }
+    }
 }
 
 @Preview

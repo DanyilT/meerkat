@@ -446,9 +446,19 @@ fun FieldButton(
     }
 }
 
-/** A small "?" button that opens an explanation. Sits next to a label or a line of text. */
+/**
+ * A small "?" button that opens an explanation. Sits next to a label or a line of text.
+ *
+ * @param about what it explains, for screen readers.
+ * @param quiet draws it like secondary text, for a list in which many rows have one.
+ */
 @Composable
-fun HelpButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun HelpButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    about: String? = null,
+    quiet: Boolean = false,
+) {
     Box(
         modifier = modifier
             .size(32.dp)
@@ -458,9 +468,13 @@ fun HelpButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Icon(
             imageVector = AppIcons.Help,
-            contentDescription = stringResource(R.string.action_help),
-            tint = AppTheme.colors.accent,
-            modifier = Modifier.size(20.dp),
+            contentDescription = if (about == null) {
+                stringResource(R.string.action_help)
+            } else {
+                stringResource(R.string.action_help_about, about)
+            },
+            tint = if (quiet) AppTheme.colors.secondaryLabel else AppTheme.colors.accent,
+            modifier = Modifier.size(if (quiet) 18.dp else 20.dp),
         )
     }
 }

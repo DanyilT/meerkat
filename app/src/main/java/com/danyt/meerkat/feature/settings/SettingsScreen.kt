@@ -3,7 +3,9 @@ package com.danyt.meerkat.feature.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -13,247 +15,99 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.BuildConfig
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
-import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.Explanation
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
-import com.danyt.meerkat.core.design.LoadingIndicator
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.deviceSupportsBlur
 import com.danyt.meerkat.core.design.toHexString
+import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.ThemeMode
-import com.danyt.meerkat.core.storage.formatBytes
 
+/** How the app looks, the ways to the other settings, and what it is. */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    onOpenTools: () -> Unit,
+    onOpenStorage: () -> Unit,
     onOpenCredits: () -> Unit,
     onOpenLicense: () -> Unit,
-    onOpenTools: () -> Unit,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var confirmDeleteReports by rememberSaveable { mutableStateOf(false) }
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     var showAccentSheet by rememberSaveable { mutableStateOf(false) }
-    var confirmClear by rememberSaveable { mutableStateOf(false) }
-
-    // The cache can change while the app is in the background, so measure again on every return.
-    LifecycleResumeEffect(viewModel) {
-        viewModel.refreshCacheSize()
-        onPauseOrDispose {}
-    }
 
     SettingsContent(
-        state = state,
-        onBack = onBack,
-        onThemeMode = viewModel::setThemeMode,
-        onMainScreen = viewModel::setMainScreen,
-        onAccentClick = { showAccentSheet = true },
-        onAnimations = viewModel::setAnimationsEnabled,
-        onBlur = viewModel::setBlurEnabled,
-        onClearCacheClick = { confirmClear = true },
-        onOpenCredits = onOpenCredits,
-        onOpenLicense = onOpenLicense,
-        onDeleteReportsClick = { confirmDeleteReports = true },
-        onIntros = viewModel::setIntrosEnabled,
-        onResetIntros = viewModel::resetIntros,
-        onOpenTools = onOpenTools,
+        settings = settings,
+        actions = SettingsActions(
+            onBack = onBack,
+            onThemeMode = viewModel::setThemeMode,
+            onMainScreen = viewModel::setMainScreen,
+            onAccentClick = { showAccentSheet = true },
+            onAnimations = viewModel::setAnimationsEnabled,
+            onBlur = viewModel::setBlurEnabled,
+            onOpenTools = onOpenTools,
+            onOpenStorage = onOpenStorage,
+            onOpenCredits = onOpenCredits,
+            onOpenLicense = onOpenLicense,
+        ),
     )
-
-    if (confirmDeleteReports) {
-        val count = state.reportCount ?: 0
-        ConfirmDialog(
-            title = stringResource(R.string.reports_delete_all_title),
-            message = pluralStringResource(R.plurals.reports_delete_all_message, count, count),
-            confirmLabel = stringResource(R.string.action_delete),
-            destructive = true,
-            onConfirm = {
-                confirmDeleteReports = false
-                viewModel.deleteAllReports()
-            },
-            onDismiss = { confirmDeleteReports = false },
-        )
-    }
-
 
     if (showAccentSheet) {
         AccentColorSheet(
-            initialColor = Color(state.settings.accentColor),
-            initialMonochrome = state.settings.monochrome,
+            initialColor = Color(settings.accentColor),
+            initialMonochrome = settings.monochrome,
             onChange = viewModel::setAccent,
             onDismiss = { showAccentSheet = false },
         )
     }
-
-    if (confirmClear) {
-        ConfirmDialog(
-            title = stringResource(R.string.clear_cache_title),
-            message = stringResource(R.string.clear_cache_message, formatBytes(state.cacheSizeBytes ?: 0)),
-            confirmLabel = stringResource(R.string.action_clear),
-            destructive = true,
-            onConfirm = {
-                confirmClear = false
-                viewModel.clearCache()
-            },
-            onDismiss = { confirmClear = false },
-        )
-    }
-
-    state.freedBytes?.let { freed ->
-        ConfirmDialog(
-            title = stringResource(R.string.cache_cleared_title),
-            message = stringResource(R.string.cache_cleared_message, formatBytes(freed)),
-            confirmLabel = stringResource(R.string.action_ok),
-            dismissLabel = null,
-            onConfirm = viewModel::onFreedMessageShown,
-            onDismiss = viewModel::onFreedMessageShown,
-        )
-    }
 }
 
+/** Everything the screen can ask its owner to do, grouped so the content takes one parameter for them. */
+private class SettingsActions(
+    val onBack: () -> Unit = {},
+    val onThemeMode: (ThemeMode) -> Unit = {},
+    val onMainScreen: (MainScreen) -> Unit = {},
+    val onAccentClick: () -> Unit = {},
+    val onAnimations: (Boolean) -> Unit = {},
+    val onBlur: (Boolean) -> Unit = {},
+    val onOpenTools: () -> Unit = {},
+    val onOpenStorage: () -> Unit = {},
+    val onOpenCredits: () -> Unit = {},
+    val onOpenLicense: () -> Unit = {},
+)
+
 @Composable
-private fun SettingsContent(
-    state: SettingsUiState,
-    onBack: () -> Unit,
-    onThemeMode: (ThemeMode) -> Unit,
-    onMainScreen: (MainScreen) -> Unit,
-    onAccentClick: () -> Unit,
-    onAnimations: (Boolean) -> Unit,
-    onBlur: (Boolean) -> Unit,
-    onClearCacheClick: () -> Unit,
-    onOpenCredits: () -> Unit,
-    onOpenLicense: () -> Unit,
-    onDeleteReportsClick: () -> Unit,
-    onIntros: (Boolean) -> Unit,
-    onResetIntros: () -> Unit,
-    onOpenTools: () -> Unit = {},
-) {
-    val colors = AppTheme.colors
-    val settings = state.settings
-    AppScaffold(title = stringResource(R.string.settings), onTitleClick = onBack) {
+private fun SettingsContent(settings: AppSettings, actions: SettingsActions) {
+    AppScaffold(title = stringResource(R.string.settings), onTitleClick = actions.onBack) {
+        item { AppearanceSection(settings, actions) }
         item {
-            GroupedSection(
-                header = stringResource(R.string.settings_appearance),
-                footer = stringResource(
-                    if (deviceSupportsBlur) {
-                        R.string.settings_appearance_footer
-                    } else {
-                        R.string.settings_appearance_footer_no_blur
-                    },
-                ),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_theme),
-                        style = AppTheme.typography.body,
-                        color = colors.label,
-                    )
-                    SegmentedControl(
-                        options = ThemeMode.entries.map { stringResource(it.label) },
-                        selectedIndex = settings.themeMode.ordinal,
-                        onSelected = { onThemeMode(ThemeMode.entries[it]) },
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                }
+            GroupedSection(header = stringResource(R.string.settings_more)) {
                 GroupedRow(
-                    title = stringResource(R.string.settings_accent),
-                    value = if (settings.monochrome) {
-                        stringResource(R.string.accent_monochrome)
-                    } else {
-                        Color(settings.accentColor).toHexString()
-                    },
+                    title = stringResource(R.string.settings_tools_row),
+                    subtitle = stringResource(R.string.settings_tools_about),
                     chevron = true,
-                    onClick = onAccentClick,
-                    trailing = { Box(Modifier.size(22.dp).background(colors.accent, CircleShape)) },
-                )
-                GroupedSwitchRow(
-                    title = stringResource(R.string.settings_animations),
-                    checked = settings.animationsEnabled,
-                    onCheckedChange = onAnimations,
-                )
-                GroupedSwitchRow(
-                    title = stringResource(R.string.settings_blur),
-                    checked = settings.blurEnabled && deviceSupportsBlur,
-                    onCheckedChange = onBlur,
-                    enabled = deviceSupportsBlur,
-                )
-            }
-        }
-        item {
-            GroupedSection(
-                header = stringResource(R.string.settings_main_screen),
-                footer = stringResource(R.string.settings_main_screen_about),
-            ) {
-                SegmentedControl(
-                    options = MainScreen.entries.map { stringResource(it.label) },
-                    selectedIndex = settings.mainScreen.ordinal,
-                    onSelected = { onMainScreen(MainScreen.entries[it]) },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
-            }
-        }
-        item {
-            GroupedSection(
-                header = stringResource(R.string.settings_tools),
-                footer = stringResource(R.string.settings_tools_footer),
-            ) {
-                GroupedRow(title = stringResource(R.string.settings_tools_row), chevron = true, onClick = onOpenTools)
-            }
-        }
-        item {
-            val size = state.cacheSizeBytes
-            val canClear = !state.clearingCache && size != null && size > 0
-            GroupedSection(
-                header = stringResource(R.string.settings_storage),
-                footer = stringResource(R.string.settings_storage_footer),
-            ) {
-                GroupedRow(
-                    title = stringResource(R.string.settings_clear_cache),
-                    titleColor = colors.accent,
-                    value = size?.let(::formatBytes),
-                    enabled = canClear,
-                    onClick = onClearCacheClick,
-                    trailing = if (state.clearingCache || size == null) ({ LoadingIndicator() }) else null,
-                )
-                val reports = state.reportCount ?: 0
-                GroupedRow(
-                    title = stringResource(R.string.reports_delete_all),
-                    titleColor = colors.destructive,
-                    value = reports.toString(),
-                    enabled = reports > 0,
-                    onClick = onDeleteReportsClick,
-                )
-            }
-        }
-        item {
-            GroupedSection(
-                header = stringResource(R.string.settings_help),
-                footer = stringResource(R.string.settings_help_footer),
-            ) {
-                GroupedSwitchRow(
-                    title = stringResource(R.string.settings_intros),
-                    checked = settings.introsEnabled,
-                    onCheckedChange = onIntros,
+                    onClick = actions.onOpenTools,
                 )
                 GroupedRow(
-                    title = stringResource(R.string.settings_intros_reset),
-                    titleColor = colors.accent,
-                    enabled = settings.introsEnabled && settings.seenIntros.isNotEmpty(),
-                    onClick = onResetIntros,
+                    title = stringResource(R.string.settings_storage_help),
+                    subtitle = stringResource(R.string.settings_storage_help_about),
+                    chevron = true,
+                    onClick = actions.onOpenStorage,
                 )
             }
         }
@@ -267,13 +121,13 @@ private fun SettingsContent(
                         BuildConfig.VERSION_CODE,
                     ),
                 )
-                GroupedRow(title = stringResource(R.string.credits), chevron = true, onClick = onOpenCredits)
                 GroupedRow(
                     title = stringResource(R.string.license),
                     value = LICENSE_NAME,
                     chevron = true,
-                    onClick = onOpenLicense,
+                    onClick = actions.onOpenLicense,
                 )
+                GroupedRow(title = stringResource(R.string.credits), chevron = true, onClick = actions.onOpenCredits)
                 // The legal pages open in the browser; nothing is loaded until tapped.
                 val uriHandler = LocalUriHandler.current
                 GroupedRow(
@@ -291,25 +145,65 @@ private fun SettingsContent(
     }
 }
 
-@Preview
 @Composable
-private fun SettingsScreenPreview() {
-    AppTheme {
-        SettingsContent(
-            state = SettingsUiState(cacheSizeBytes = 1_300_000),
-            onBack = {},
-            onThemeMode = {},
-            onMainScreen = {},
-            onAccentClick = {},
-            onAnimations = {},
-            onBlur = {},
-            onClearCacheClick = {},
-            onOpenCredits = {},
-            onOpenLicense = {},
-            onDeleteReportsClick = {},
-            onIntros = {},
-            onResetIntros = {},
+private fun AppearanceSection(settings: AppSettings, actions: SettingsActions) {
+    GroupedSection(header = stringResource(R.string.settings_appearance)) {
+        ChoiceRow(
+            title = stringResource(R.string.settings_theme),
+            options = ThemeMode.entries.map { stringResource(it.label) },
+            selectedIndex = settings.themeMode.ordinal,
+            onSelected = { actions.onThemeMode(ThemeMode.entries[it]) },
         )
+        ChoiceRow(
+            title = stringResource(R.string.settings_main_screen),
+            help = stringResource(R.string.settings_main_screen_about),
+            options = MainScreen.entries.map { stringResource(it.label) },
+            selectedIndex = settings.mainScreen.ordinal,
+            onSelected = { actions.onMainScreen(MainScreen.entries[it]) },
+        )
+        GroupedRow(
+            title = stringResource(R.string.settings_accent),
+            value = if (settings.monochrome) {
+                stringResource(R.string.accent_monochrome)
+            } else {
+                Color(settings.accentColor).toHexString()
+            },
+            chevron = true,
+            onClick = actions.onAccentClick,
+            trailing = { Box(Modifier.size(22.dp).background(AppTheme.colors.accent, CircleShape)) },
+        )
+        GroupedSwitchRow(
+            title = stringResource(R.string.settings_animations),
+            checked = settings.animationsEnabled,
+            onCheckedChange = actions.onAnimations,
+            help = stringResource(R.string.settings_animations_about),
+        )
+        GroupedSwitchRow(
+            title = stringResource(R.string.settings_blur),
+            subtitle = if (deviceSupportsBlur) null else stringResource(R.string.settings_blur_needs),
+            checked = settings.blurEnabled && deviceSupportsBlur,
+            onCheckedChange = actions.onBlur,
+            enabled = deviceSupportsBlur,
+            help = stringResource(R.string.settings_blur_about),
+        )
+    }
+}
+
+/** A setting with a few choices, which are all there to be seen below its [title]. */
+@Composable
+private fun ChoiceRow(
+    title: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelected: (Int) -> Unit,
+    help: String? = null,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 10.dp)) {
+        Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = AppTheme.typography.body, color = AppTheme.colors.label)
+            if (help != null) Explanation(title, help)
+        }
+        SegmentedControl(options, selectedIndex, onSelected, Modifier.padding(top = 2.dp))
     }
 }
 
@@ -326,3 +220,9 @@ private val MainScreen.label: Int
         MainScreen.Dashboard -> R.string.dashboard
         MainScreen.Terminal -> R.string.feature_terminal_title
     }
+
+@Preview
+@Composable
+private fun SettingsScreenPreview() {
+    AppTheme { SettingsContent(AppSettings(), SettingsActions()) }
+}

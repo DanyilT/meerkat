@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +34,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -64,6 +68,7 @@ private val RowInset = 16.dp
  * bottom spacing so sections can simply be stacked.
  *
  * @param header optional label above the card, in sentence case.
+ * @param help an explanation of the section, behind a "?" next to [header].
  * @param footer optional explanatory text below the card.
  * @param headerAction optional small control at the right end of the header line, such as a [HeaderButton].
  * @param expanded false folds the card and footer away, leaving the header line, for a section the user can hide.
@@ -72,6 +77,7 @@ private val RowInset = 16.dp
 fun GroupedSection(
     modifier: Modifier = Modifier,
     header: String? = null,
+    help: String? = null,
     footer: String? = null,
     headerAction: (@Composable () -> Unit)? = null,
     expanded: Boolean = true,
@@ -85,12 +91,18 @@ fun GroupedSection(
                 modifier = Modifier.fillMaxWidth().padding(start = RowInset, end = RowInset, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = header.orEmpty(),
-                    style = AppTheme.typography.subhead.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.secondaryLabel,
-                    modifier = Modifier.weight(1f),
-                )
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = header.orEmpty(),
+                        style = AppTheme.typography.subhead.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.secondaryLabel,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    // Its room to tap reaches over the line, which stays as low as others.
+                    if (help != null) {
+                        Explanation(header.orEmpty(), help, Modifier.height(20.dp).wrapContentHeight(unbounded = true))
+                    }
+                }
                 headerAction?.invoke()
             }
         }
@@ -137,6 +149,7 @@ fun GroupedSection(
  * @param onLongClick called on a long press, for example to copy the value.
  * @param clickLabel what a tap does and [longClickLabel] what a long press does, for screen readers: "copy".
  * @param titleAccessory optional small content right after the title, such as a help button.
+ * @param help an explanation of the row, behind a "?" right after the title. Instead of [titleAccessory].
  * @param trailing optional slot placed after [value] and before the chevron.
  */
 @Composable
@@ -154,6 +167,7 @@ fun GroupedRow(
     titleNote: String? = null,
     onLongClick: (() -> Unit)? = null,
     titleAccessory: (@Composable () -> Unit)? = null,
+    help: String? = null,
     clickLabel: String? = null,
     longClickLabel: String? = null,
 ) {
@@ -172,17 +186,21 @@ fun GroupedRow(
             Modifier.clickable(enabled = enabled, onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
         else -> Modifier
     }
+    // Not the row as a whole: its explanation may say why it is disabled, and works all the same.
+    val dim = if (enabled) Modifier else Modifier.alpha(0.4f)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(click)
             .heightIn(min = 44.dp)
-            .padding(horizontal = RowInset, vertical = 6.dp)
-            .alpha(if (enabled) 1f else 0.4f),
+            .padding(horizontal = RowInset, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Box(Modifier.size(32.dp).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = dim.size(32.dp).background(colors.accent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(icon, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(19.dp))
             }
             Spacer(Modifier.width(12.dp))
@@ -198,21 +216,21 @@ fun GroupedRow(
                     color = titleColor.takeOrElse { colors.label },
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).then(dim),
                 )
-                titleAccessory?.invoke()
+                if (help != null) Explanation(title, help) else titleAccessory?.invoke()
             }
             if (subtitle != null) {
-                Text(subtitle, style = AppTheme.typography.subhead, color = colors.secondaryLabel)
+                Text(subtitle, style = AppTheme.typography.subhead, color = colors.secondaryLabel, modifier = dim)
             }
         }
         if (value != null) {
             Spacer(Modifier.width(12.dp))
-            Text(value, style = AppTheme.typography.body, color = colors.secondaryLabel, maxLines = 1)
+            Text(value, style = AppTheme.typography.body, color = colors.secondaryLabel, maxLines = 1, modifier = dim)
         }
         if (trailing != null) {
             Spacer(Modifier.width(10.dp))
-            trailing()
+            Row(dim, verticalAlignment = Alignment.CenterVertically) { trailing() }
         }
         if (chevron) {
             Spacer(Modifier.width(8.dp))
@@ -220,7 +238,7 @@ fun GroupedRow(
                 imageVector = AppIcons.ChevronRight,
                 contentDescription = null,
                 tint = colors.tertiaryLabel,
-                modifier = Modifier.size(15.dp),
+                modifier = dim.size(15.dp),
             )
         }
     }
@@ -262,6 +280,16 @@ fun HeaderIconButton(icon: ImageVector, contentDescription: String, onClick: () 
     }
 }
 
+/** A "?" that unfolds a hint with [text] right next to it. It is about [title], the label that stands before it. */
+@Composable
+fun Explanation(title: String, text: String, modifier: Modifier = Modifier) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box(modifier) {
+        HelpButton(onClick = { isOpen = true }, about = title, quiet = true)
+        Hint(isOpen, about = title, text = text, onDismiss = { isOpen = false })
+    }
+}
+
 /** A [GroupedRow] with a trailing switch. Tapping anywhere on the row toggles it. */
 @Composable
 fun GroupedSwitchRow(
@@ -273,6 +301,7 @@ fun GroupedSwitchRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     titleAccessory: (@Composable () -> Unit)? = null,
+    help: String? = null,
 ) {
     GroupedRow(
         title = title,
@@ -281,6 +310,7 @@ fun GroupedSwitchRow(
         icon = icon,
         enabled = enabled,
         titleAccessory = titleAccessory,
+        help = help,
         trailing = { AppSwitch(checked = checked, onCheckedChange = null, enabled = enabled) },
     )
 }
@@ -341,7 +371,7 @@ fun AppSwitch(
 private fun GroupedSectionPreview() {
     AppTheme {
         Box(Modifier.background(AppTheme.colors.background).padding(top = 16.dp)) {
-            GroupedSection(header = "Appearance", footer = "Changes apply right away.") {
+            GroupedSection(header = "Appearance", help = "How it looks.", footer = "Changes apply right away.") {
                 GroupedRow(title = "Theme", value = "System", chevron = true, onClick = {})
                 GroupedRow(
                     title = "LAN Scanner",
@@ -349,7 +379,7 @@ private fun GroupedSectionPreview() {
                     icon = AppIcons.Lan,
                     trailing = { Badge("Soon") },
                 )
-                GroupedSwitchRow(title = "Animations", checked = true, onCheckedChange = {})
+                GroupedSwitchRow(title = "Animations", checked = true, onCheckedChange = {}, help = "Movement.")
                 GroupedSwitchRow(title = "Monochrome", checked = false, onCheckedChange = {})
                 GroupedRow(title = "Clear Cache", titleColor = AppTheme.colors.accent, onClick = {})
             }

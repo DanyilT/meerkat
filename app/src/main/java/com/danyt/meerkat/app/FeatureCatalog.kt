@@ -105,6 +105,9 @@ object Routes {
     const val LICENSE = "settings/license"
     const val SCOPE = "settings/scope"
     const val TOOL_SETTINGS = "settings/tools"
+
+    /** What the app keeps, and the help it gives. */
+    const val STORAGE = "settings/storage"
 }
 
 /**
@@ -213,5 +216,6 @@ val ShellPages: Map<String, String> = buildMap {
     put("keys", Routes.SSH_KEYS)
     put("settings", Routes.SETTINGS)
     put("ranges", Routes.SCOPE)
+    put("storage", Routes.STORAGE)
     put("credits", Routes.CREDITS)
 }

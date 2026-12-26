@@ -29,9 +29,7 @@ import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.shell.ShellHistory
 import com.danyt.meerkat.core.storage.formatBytes
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ToolSettingsViewModel(
@@ -63,9 +61,7 @@ class ToolSettingsViewModel(
         }
     }
 
-    /** The saved settings, or null until they have been read, so the switches never flash a wrong state. */
-    val settings: StateFlow<AppSettings?> =
-        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val settings: StateFlow<AppSettings> = settingsRepository.state(viewModelScope) { it }
 
     /** Whether the NFC reader reads and shows bank card numbers and expiry dates. */
     fun setShowCardDetails(show: Boolean) {
@@ -92,6 +88,8 @@ fun ToolSettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val makers by viewModel.makers.collectAsStateWithLifecycle()
     var showMacTip by rememberSaveable { mutableStateOf(false) }
+    var confirmCards by rememberSaveable { mutableStateOf(false) }
+    var confirmForget by rememberSaveable { mutableStateOf(false) }
     ToolSettingsContent(
         settings = settings,
         tabbedTools = tabbedTools,
@@ -99,18 +97,45 @@ fun ToolSettingsScreen(
         onOpenScope = onOpenScope,
         onMacTipClick = { showMacTip = true },
         onStartTab = viewModel::setStartTab,
-        onShowCardDetails = viewModel::setShowCardDetails,
-        onKeepHistory = viewModel::setKeepsCommandHistory,
+        // Nobody turns that on without having read what it means.
+        onShowCardDetails = { show -> if (show) confirmCards = true else viewModel.setShowCardDetails(false) },
+        // That deletes them, and they cannot be brought back.
+        onKeepHistory = { keep -> if (keep) viewModel.setKeepsCommandHistory(true) else confirmForget = true },
         makers = makers,
         onDownloadMakers = viewModel::downloadMakers,
         onDeleteMakers = viewModel::deleteMakers,
     )
     if (showMacTip) MacPrivacyDialog(onDismiss = { showMacTip = false })
+    if (confirmCards) {
+        ConfirmDialog(
+            title = stringResource(R.string.settings_card_details_title),
+            message = stringResource(R.string.settings_card_details_footer),
+            confirmLabel = stringResource(R.string.action_turn_on),
+            onConfirm = {
+                confirmCards = false
+                viewModel.setShowCardDetails(true)
+            },
+            onDismiss = { confirmCards = false },
+        )
+    }
+    if (confirmForget) {
+        ConfirmDialog(
+            title = stringResource(R.string.settings_history_off_title),
+            message = stringResource(R.string.settings_history_off_message),
+            confirmLabel = stringResource(R.string.action_turn_off),
+            destructive = true,
+            onConfirm = {
+                confirmForget = false
+                viewModel.setKeepsCommandHistory(false)
+            },
+            onDismiss = { confirmForget = false },
+        )
+    }
 }
 
 @Composable
 private fun ToolSettingsContent(
-    settings: AppSettings?,
+    settings: AppSettings,
     tabbedTools: List<TabbedTool>,
     onBack: () -> Unit,
     onOpenScope: () -> Unit,
@@ -123,49 +148,41 @@ private fun ToolSettingsContent(
     onKeepHistory: (Boolean) -> Unit = {},
 ) {
     AppScaffold(title = stringResource(R.string.tool_settings_title), onTitleClick = onBack) {
-        if (settings != null) {
-            item(key = "scanning") {
-                val ranges = settings.authorizedRanges.size
-                GroupedSection(
-                    header = stringResource(R.string.settings_scanning),
-                    footer = stringResource(R.string.settings_scanning_footer),
-                ) {
-                    GroupedRow(
-                        title = stringResource(R.string.scope_title),
-                        value = if (ranges == 0) stringResource(R.string.scope_none) else ranges.toString(),
-                        chevron = true,
-                        onClick = onOpenScope,
-                    )
-                    GroupedRow(title = stringResource(R.string.mac_tip_row), chevron = true, onClick = onMacTipClick)
-                }
+        item(key = "scanning") {
+            val ranges = settings.authorizedRanges.size
+            GroupedSection(header = stringResource(R.string.settings_scanning)) {
+                GroupedRow(
+                    title = stringResource(R.string.scope_title),
+                    help = stringResource(R.string.settings_scanning_footer),
+                    value = if (ranges == 0) stringResource(R.string.scope_none) else ranges.toString(),
+                    chevron = true,
+                    onClick = onOpenScope,
+                )
+                GroupedRow(title = stringResource(R.string.mac_tip_row), chevron = true, onClick = onMacTipClick)
             }
-            tabbedTools.forEach { tool ->
-                item(key = tool.route) { ToolTabsSection(tool, settings, onStartTab) }
+        }
+        tabbedTools.forEach { tool ->
+            item(key = tool.route) { ToolTabsSection(tool, settings, onStartTab) }
+        }
+        item(key = "nfc") {
+            GroupedSection(header = stringResource(R.string.settings_nfc)) {
+                GroupedSwitchRow(
+                    title = stringResource(R.string.settings_card_details),
+                    checked = settings.showCardDetails,
+                    onCheckedChange = onShowCardDetails,
+                    help = stringResource(R.string.settings_card_details_footer),
+                )
             }
-            item(key = "makers") { MakerListSection(makers, onDownloadMakers, onDeleteMakers) }
-            item(key = "terminal") {
-                GroupedSection(
-                    header = stringResource(R.string.feature_terminal_title),
-                    footer = stringResource(R.string.settings_history_footer),
-                ) {
-                    GroupedSwitchRow(
-                        title = stringResource(R.string.settings_history),
-                        checked = settings.keepsCommandHistory,
-                        onCheckedChange = onKeepHistory,
-                    )
-                }
-            }
-            item(key = "nfc") {
-                GroupedSection(
-                    header = stringResource(R.string.settings_nfc),
-                    footer = stringResource(R.string.settings_card_details_footer),
-                ) {
-                    GroupedSwitchRow(
-                        title = stringResource(R.string.settings_card_details),
-                        checked = settings.showCardDetails,
-                        onCheckedChange = onShowCardDetails,
-                    )
-                }
+        }
+        item(key = "makers") { MakerListSection(makers, onDownloadMakers, onDeleteMakers) }
+        item(key = "terminal") {
+            GroupedSection(header = stringResource(R.string.feature_terminal_title)) {
+                GroupedSwitchRow(
+                    title = stringResource(R.string.settings_history),
+                    checked = settings.keepsCommandHistory,
+                    onCheckedChange = onKeepHistory,
+                    help = stringResource(R.string.settings_history_footer),
+                )
             }
         }
     }
@@ -205,14 +222,13 @@ private fun MakerListSection(status: MakerListStatus, onDownload: () -> Unit, on
     val resources = LocalResources.current
     var confirmDelete by remember { mutableStateOf(false) }
     val count = status.count
-    GroupedSection(
-        header = stringResource(R.string.maker_list),
-        footer = stringResource(R.string.maker_list_footer),
-    ) {
+    GroupedSection(header = stringResource(R.string.maker_list), help = stringResource(R.string.maker_list_footer)) {
         GroupedRow(
             title = stringResource(R.string.maker_list_title),
             subtitle = when {
-                count == null -> stringResource(R.string.maker_list_none)
+                !status.isThere -> stringResource(R.string.maker_list_none)
+                // The line is kept free while the list is being read.
+                count == null -> ""
                 else -> stringResource(
                     R.string.maker_list_info,
                     resources.getQuantityString(R.plurals.maker_list_count, count, count),
@@ -228,12 +244,14 @@ private fun MakerListSection(status: MakerListStatus, onDownload: () -> Unit, on
                 trailing = { LoadingIndicator() },
             )
             else -> GroupedRow(
-                title = stringResource(if (count == null) R.string.maker_list_download else R.string.maker_list_update),
+                title = stringResource(
+                    if (status.isThere) R.string.maker_list_update else R.string.maker_list_download,
+                ),
                 titleColor = colors.accent,
                 onClick = onDownload,
             )
         }
-        if (count != null && !status.downloading) {
+        if (status.isThere && !status.downloading) {
             GroupedRow(
                 title = stringResource(R.string.maker_list_delete),
                 titleColor = colors.destructive,

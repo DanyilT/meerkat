@@ -13,6 +13,9 @@
     <string name="action_ok">OK</string>
     <string name="action_close">Close</string>
     <string name="action_help">Help</string>
+    <string name="action_help_about">Explain %1$s</string>
+    <string name="action_turn_on">Turn On</string>
+    <string name="action_turn_off">Turn Off</string>
     <string name="action_expand">Show</string>
     <string name="action_collapse">Hide</string>
     <string name="action_delete">Delete</string>
@@ -85,10 +88,9 @@
     <string name="feature_nearby_title">Nearby</string>
     <string name="feature_nearby_description">Wi-Fi, Bluetooth, cells, and NFC in range.</string>
     <string name="tool_tabs_open">Choose a tab</string>
-    <string name="settings_tools">Tools</string>
     <string name="tool_settings_title">Tools Settings</string>
     <string name="maker_list">Device makers</string>
-    <string name="maker_list_title">IEEE maker list</string>
+    <string name="maker_list_title">IEEE Maker List</string>
     <string name="maker_list_none">Not downloaded</string>
     <string name="maker_list_info">%1$s · %2$s · %3$s</string>
     <plurals name="maker_list_count">
@@ -105,12 +107,13 @@
     <string name="maker_list_footer">Shows who registered a device\'s address block in Wi-Fi, Bluetooth, and LAN details. Downloaded from the IEEE (standards-oui.ieee.org) only when you ask for it; nothing about you or your networks is sent. Random (private) addresses have no maker.</string>
     <string name="maker_registered_to">Registered to</string>
     <string name="settings_nfc">Nearby: NFC</string>
-    <string name="settings_card_details">Show bank card number and expiry</string>
+    <string name="settings_card_details">Show Bank Card Number and Expiry</string>
+    <string name="settings_card_details_title">Read Bank Cards?</string>
     <string name="settings_card_details_footer">Reads a bank card held to the device the way a payment terminal does, without a payment, to show its number and expiry date. Some cards answer only when an amount is named, so as a last try the app names one cent; the card is only asked, nothing is sent to a bank, and no payment can be made. Read only your own cards. The details stay on screen, are never saved or reported, and are hidden from screenshots.</string>
     <string name="settings_tools_row">Tools Settings</string>
-    <string name="settings_tools_footer">Authorized ranges, MAC address privacy, and options of individual tools.</string>
-    <string name="settings_start_tab_last">Open the last used tab</string>
-    <string name="settings_start_tab">Opens on</string>
+    <string name="settings_tools_about">Scanning, maker list, terminal, and more</string>
+    <string name="settings_start_tab_last">Open the Last Used Tab</string>
+    <string name="settings_start_tab">Opens On</string>
     <string name="settings_start_tab_footer">Hold the tool\'s tile on the dashboard to open any tab directly.</string>
     <string name="feature_ssh_title">SSH</string>
     <string name="feature_ssh_description">Log in to a server and use its command line.</string>
@@ -860,6 +863,7 @@
     <string name="intro_home_dashboard" formatted="false">The %1$s at the top lets you arrange the dashboard. Tools marked “Soon” are not built yet.</string>
     <string name="intro_home_all" formatted="false">Tap “Meerkat Toolbox” for the list of all tools. The %1$s opens a terminal with all of them as commands.</string>
     <string name="intro_home_back">To go back, tap the page title or use the system back gesture. Tap this title, or anywhere outside, to close windows like this one.</string>
+    <string name="intro_home_main_screen_title">Main screen</string>
     <string name="intro_home_main_screen">If you would rather type than tap, let the app open with the terminal, which has all tools as commands. A button at the top leads from there to the dashboard, and back.</string>
     <string name="intro_home_more">More choices, including any accent color, are in Settings.</string>
     <string name="intro_lan_what">Finds the devices on a network. Type an address, a range, or a network such as 192.168.1.0/24, or use the buttons in the field to fill in your Wi-Fi network or hotspot.</string>
@@ -970,17 +974,21 @@
 
     <!-- Settings -->
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_appearance_footer">Turn animations or blur off for better performance on slower devices.</string>
-    <string name="settings_appearance_footer_no_blur">Turn animations off for better performance. Blur needs Android 12 or newer.</string>
     <string name="settings_theme">Theme</string>
-    <string name="settings_main_screen">Main screen</string>
+    <string name="settings_main_screen">Main Screen</string>
     <string name="settings_main_screen_about">What the app opens with. The terminal has all tools as commands. The other one opens with a button at the top.</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="settings_accent">Accent Color</string>
     <string name="settings_animations">Animations</string>
+    <string name="settings_animations_about">Movement when something opens, closes, or changes. Off is easier for slow devices.</string>
     <string name="settings_blur">Blur Effects</string>
+    <string name="settings_blur_about">The glass effect of bars and windows. Off is easier for slow devices. Needs Android 12 or newer.</string>
+    <string name="settings_blur_needs">Needs Android 12 or newer</string>
+    <string name="settings_more">More</string>
+    <string name="settings_storage_help">Storage and Help</string>
+    <string name="settings_storage_help_about">Cache, saved reports, and introductions</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_storage_footer">The cache holds temporary files that can be safely removed.</string>
     <string name="settings_clear_cache">Clear Cache</string>
@@ -1757,8 +1765,6 @@
     <string name="shell_settings_none">none</string>
     <string name="shell_settings_theme">Light or dark colors, or what the device is set to.</string>
     <string name="shell_settings_accent">The color of buttons, links, and the prompt: six characters from 0 to 9 and A to F, such as 7C5CFC, or mono for black and white.</string>
-    <string name="shell_settings_animations">Movement when something opens or closes. Off is easier for slow devices.</string>
-    <string name="shell_settings_blur">The glass effect of bars and windows. Off is easier for slow devices. Needs Android 12 or newer.</string>
     <string name="shell_settings_no_blur">Blur needs Android 12 or newer.</string>
     <string name="shell_settings_nearby">The tab that the Nearby tool opens on. With last, it is the one you used last.</string>
     <string name="shell_settings_no_range">“%1$s” is not among them.</string>
@@ -1776,7 +1782,7 @@
     <string name="shell_help_not_ours">“%1$s” is not one of the app\'s own commands. For those of Android, try “%1$s --help”.</string>
     <string name="shell_help_aliases">Also as: %1$s</string>
     <string name="shell_history">The lines entered before</string>
-    <string name="shell_history_about">They are stored encrypted on this device. A line that begins with a blank is not kept.</string>
+    <string name="shell_history_about">They are stored encrypted on this device. A line that begins with a space is not kept.</string>
     <string name="shell_history_clear">forget all of them</string>
     <string name="shell_history_cleared">Forgotten.</string>
     <string name="shell_clear">Empty the terminal</string>
@@ -1808,7 +1814,9 @@
     <string name="intro_terminal_touch">Hold a word to select it. If it is a host, Open In goes on with it in another tool. Two fingers change the size of the text. The first key in the row holds commands you have saved.</string>
     <string name="intro_terminal_android_heading">Android\'s own commands</string>
     <string name="intro_terminal_android">Everything else goes to the shell that comes with Android: ls, cat, grep, ps, uname, and more. It runs as this app and without root, so it sees only this app\'s files. Programs that fill the whole screen, such as vi and top, do not work in it.</string>
-    <string name="intro_terminal_privacy">The lines you enter are kept on this device, encrypted, so that they can be brought back. Tools Settings turns that off, and a line that begins with a blank is never kept.</string>
-    <string name="settings_history">Remember entered commands</string>
-    <string name="settings_history_footer">For the up arrow in the terminal, stored encrypted on this device. Turning this off deletes them. A line that begins with a blank is never remembered.</string>
+    <string name="intro_terminal_privacy">The lines you enter are kept on this device, encrypted, so that they can be brought back. Tools Settings turns that off, and a line that begins with a space is never kept.</string>
+    <string name="settings_history">Remember Entered Commands</string>
+    <string name="settings_history_footer">For the up arrow in the terminal, stored encrypted on this device. Turning this off deletes them. A line that begins with a space is never remembered.</string>
+    <string name="settings_history_off_title">Stop Remembering Commands?</string>
+    <string name="settings_history_off_message">The commands remembered so far are deleted from this device.</string>
 </resources>

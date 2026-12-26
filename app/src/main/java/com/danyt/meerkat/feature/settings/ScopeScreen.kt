@@ -50,7 +50,7 @@ private fun ScopeContent(
         item {
             GroupedSection(
                 header = stringResource(R.string.scope_header),
-                footer = stringResource(R.string.scope_footer),
+                help = stringResource(R.string.scope_footer),
             ) {
                 if (state.ranges.isEmpty()) GroupedRow(stringResource(R.string.scope_empty), enabled = false)
                 state.ranges.forEach { range ->
@@ -93,7 +93,7 @@ private fun ScopeContent(
         item {
             GroupedSection(
                 header = stringResource(R.string.scope_own_header),
-                footer = stringResource(R.string.scope_own_footer),
+                help = stringResource(R.string.scope_own_footer),
             ) {
                 if (state.own.isEmpty()) GroupedRow(stringResource(R.string.scope_own_none), enabled = false)
                 state.own.forEach { GroupedRow(it) }

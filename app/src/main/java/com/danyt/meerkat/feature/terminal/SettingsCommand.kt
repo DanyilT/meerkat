@@ -101,10 +101,10 @@ class SettingsCommand(
             show = { if (it.monochrome) MONO else hex(it.accentColor) },
             change = { words -> setAccent(words) },
         ),
-        toggle("animations", R.string.shell_settings_animations, { it.animationsEnabled }) {
+        toggle("animations", R.string.settings_animations_about, { it.animationsEnabled }) {
             settings.setAnimationsEnabled(it)
         },
-        toggle("blur", R.string.shell_settings_blur, { it.blurEnabled && deviceSupportsBlur }) { on ->
+        toggle("blur", R.string.settings_blur_about, { it.blurEnabled && deviceSupportsBlur }) { on ->
             if (on && !deviceSupportsBlur) throw ShellException(R.string.shell_settings_no_blur)
             settings.setBlurEnabled(on)
         },
@@ -130,6 +130,10 @@ class SettingsCommand(
             change = { words -> changeMakers(words) },
         ),
         toggle("history", R.string.settings_history_footer, { it.keepsCommandHistory }) { on ->
+            if (!on && settings.latest.keepsCommandHistory) {
+                say(text(R.string.settings_history_off_message))
+                if (!agrees(text(R.string.settings_history_off_title))) return@toggle
+            }
             settings.setKeepsCommandHistory(on)
             if (!on) desk.history.forgetStored()
         },

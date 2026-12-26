@@ -81,6 +81,8 @@ import com.danyt.meerkat.feature.settings.ScopeScreen
 import com.danyt.meerkat.feature.settings.ScopeViewModel
 import com.danyt.meerkat.feature.settings.SettingsScreen
 import com.danyt.meerkat.feature.settings.SettingsViewModel
+import com.danyt.meerkat.feature.settings.StorageScreen
+import com.danyt.meerkat.feature.settings.StorageViewModel
 import com.danyt.meerkat.feature.settings.TabbedTool
 import com.danyt.meerkat.feature.settings.ToolSettingsScreen
 import com.danyt.meerkat.feature.settings.ToolSettingsViewModel
@@ -812,19 +814,26 @@ fun AppNavHost(
 
         screen(Routes.SETTINGS) {
             val viewModel: SettingsViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        SettingsViewModel(container.settingsRepository, container.cacheManager, container.reportStore)
-                    }
-                },
+                factory = viewModelFactory { initializer { SettingsViewModel(container.settingsRepository) } },
             )
             SettingsScreen(
                 viewModel = viewModel,
                 onBack = back,
+                onOpenTools = { open(Routes.TOOL_SETTINGS) },
+                onOpenStorage = { open(Routes.STORAGE) },
                 onOpenCredits = { open(Routes.CREDITS) },
                 onOpenLicense = { open(Routes.LICENSE) },
-                onOpenTools = { open(Routes.TOOL_SETTINGS) },
             )
+        }
+        screen(Routes.STORAGE) {
+            val viewModel: StorageViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        StorageViewModel(container.settingsRepository, container.cacheManager, container.reportStore)
+                    }
+                },
+            )
+            StorageScreen(viewModel = viewModel, onBack = back)
         }
         screen(Routes.TOOL_SETTINGS) {
             val viewModel: ToolSettingsViewModel = viewModel(

@@ -56,7 +56,7 @@ internal fun ToolTabsSection(
     val animate = AppTheme.animationsEnabled
     GroupedSection(
         header = stringResource(tool.title),
-        footer = stringResource(R.string.settings_start_tab_footer),
+        help = stringResource(R.string.settings_start_tab_footer),
     ) {
         GroupedSwitchRow(
             title = stringResource(R.string.settings_start_tab_last),

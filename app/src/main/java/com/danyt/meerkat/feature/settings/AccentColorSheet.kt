@@ -4,18 +4,15 @@ import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,7 +57,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
-import com.danyt.meerkat.core.design.AccentPresets
+import com.danyt.meerkat.core.design.AccentSwatches
 import com.danyt.meerkat.core.design.AppSwitch
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
@@ -124,36 +121,7 @@ private fun AccentColorContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(Modifier.alpha(if (monochrome) 0.35f else 1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                // Each swatch sits in an equal share of the row, 48dp tall, so the touch target is full size
-                // even though the circle is small.
-                Row(Modifier.fillMaxWidth()) {
-                    AccentPresets.forEach { preset ->
-                        val selected = !monochrome && preset.toArgb() == color.toArgb()
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .clickable(
-                                    enabled = !monochrome,
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClickLabel = preset.toHexString(),
-                                ) {
-                                    onColorChange(preset)
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(34.dp)
-                                    .border(2.dp, if (selected) colors.label else Color.Transparent, CircleShape)
-                                    .padding(5.dp)
-                                    .background(preset, CircleShape),
-                            )
-                        }
-                    }
-                }
+                AccentSwatches(color.takeIf { !monochrome }, onColorChange, enabled = !monochrome)
                 if (monochrome) {
                     // Block touches while keeping the picker visible but dimmed.
                     Box {
