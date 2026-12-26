@@ -31,8 +31,8 @@ face, or the screen lock. Private keys never leave the app. If you remove the sc
 and saved passwords and private keys with it.</li>
 <li><strong>Commands</strong>: the lines you enter in the terminal, so that you can bring them back, and the commands
 you save. They are encrypted like the reports. You can turn remembering off in Tools Settings, which deletes what
-was remembered, and a line that begins with a blank is never remembered. Files that your commands write stay in the
-app's private storage. They are not encrypted.</li>
+was remembered, and a line that begins with a space is never remembered. Files that your commands write go to the
+app's private storage, unless you name another folder. They are not encrypted.</li>
 <li><strong>Maker list</strong>: the public IEEE list of hardware makers, only if you download it.</li>
 <li>App data is excluded from Android backup and device-to-device transfer. Uninstalling the app or clearing
 its data deletes all of it.</li>
@@ -66,7 +66,7 @@ Device info tool.</li>
 <li><strong>Internet, network state, Wi-Fi state, local network access</strong>: to run the scans and tests
 you start.</li>
 <li><strong>Nearby devices (Wi-Fi and Bluetooth scanning)</strong>: to list Wi-Fi networks and Bluetooth
-devices in range. Declared as never used to determine your location.</li>
+devices in range, and to start a hotspot from the app. Declared as never used to determine your location.</li>
 <li><strong>Location</strong>: Android requires it to start Wi-Fi scans and to read mobile cell details, and
 on older Android versions to list Wi-Fi and Bluetooth results. The app never reads your position.</li>
 <li><strong>NFC</strong>: to read tags and cards you hold to the device.</li>
@@ -93,7 +93,8 @@ enter. These protocols have no encryption, so others on the way can read it.</li
 tools they belong to, listed here. Commands of Android's own shell run as this app and go where you send them.</li>
 <li><strong>Devices that connect to yours</strong>: only while you let Netcat or the LAN speed test wait for a
 connection. Only devices on your local network are let in, and it ends when you stop it or leave the
-screen.</li>
+screen. Android's own programs do not keep to this: if you have one of them wait for a connection in the terminal,
+any device that can reach yours can connect.</li>
 <li><strong>DNS servers</strong>: your network's DNS server, or one you pick (such as Google, Cloudflare,
 or Quad9), to look up names.</li>
 <li><strong>IEEE</strong> (standards-oui.ieee.org): only when you ask the app to download or update the maker
@@ -105,7 +106,8 @@ it in the app. Test data is downloaded from and uploaded to Cloudflare, which se
 website does. Its <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a> applies. The app
 does not send your results to Cloudflare or anyone else. You can withdraw your agreement in the app at any
 time.</li>
-<li><strong>GitHub</strong>: only when you open the source code link, in your browser.</li>
+<li><strong>GitHub</strong>: only when you open the source code, this policy, or the terms of use from the app, in your
+browser.</li>
 </ul>
 
 <h2>Google Play</h2>
