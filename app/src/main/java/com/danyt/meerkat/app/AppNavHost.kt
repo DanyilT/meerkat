@@ -54,6 +54,7 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ComingSoonScreen
 import com.danyt.meerkat.core.design.TitleOpening
 import com.danyt.meerkat.core.help.IntroKeys
+import com.danyt.meerkat.core.help.WhatsNewSheet
 import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.net.Protocol
@@ -86,6 +87,7 @@ import com.danyt.meerkat.feature.settings.DnsServersScreen
 import com.danyt.meerkat.feature.settings.DnsServersViewModel
 import com.danyt.meerkat.feature.settings.LicenseScreen
 import com.danyt.meerkat.feature.settings.NoticesScreen
+import com.danyt.meerkat.feature.settings.RELEASES_URL
 import com.danyt.meerkat.feature.settings.ScopeScreen
 import com.danyt.meerkat.feature.settings.ScopeViewModel
 import com.danyt.meerkat.feature.settings.SettingsScreen
@@ -393,16 +395,17 @@ fun AppNavHost(
         // The one the user wants the app to open with.
         screen(Routes.HOME) { entry ->
             val viewModel = homeViewModel(container)
-            val welcome = rememberIntro(container.intros, IntroKeys.HOME)
+            val welcome = rememberIntro(container.intros, IntroKeys.HOME, instead = IntroKeys.NEWS)
+            val news = rememberIntro(container.intros, IntroKeys.NEWS, after = IntroKeys.HOME)
             val appName = stringResource(R.string.app_title)
             val opening = if (isOpening && animate) {
-                TitleOpening(appName, isReady = !welcome.visible, onEnd = { isOpening = false })
+                TitleOpening(appName, isReady = !welcome.visible && !news.visible, onEnd = { isOpening = false })
             } else {
                 null
             }
             when (settings.mainScreen) {
                 MainScreen.Dashboard -> {
-                    dashboard(entry, viewModel, MainOpening(opening, welcome.visible), null)
+                    dashboard(entry, viewModel, MainOpening(opening, welcome.visible || news.visible), null)
                 }
                 MainScreen.Terminal -> {
                     // It is not new any more to someone who starts with it.
@@ -421,6 +424,23 @@ fun AppNavHost(
             }
             // Over whichever of them it is, as the choice is made in there.
             Welcome(viewModel, welcome)
+            if (news.visible) {
+                WhatsNewSheet(
+                    versions = Versions,
+                    changesUrl = RELEASES_URL,
+                    onOpen = { route ->
+                        if (route == settings.mainScreen.route) {
+                            // It is right below.
+                            news.close()
+                        } else {
+                            // Whoever does not come back from there has seen it all the same.
+                            news.notice()
+                            openTool(route)
+                        }
+                    },
+                    onDismiss = news.close,
+                )
+            }
         }
         // The other one. When the user has made it the main screen meanwhile, that one takes its place.
         screen(Routes.DASHBOARD) { entry ->
@@ -907,6 +927,7 @@ fun AppNavHost(
             StorageScreen(
                 viewModel = viewModel,
                 onBack = back,
+                news = { onDismiss -> WhatsNewSheet(Versions, RELEASES_URL, openTool, onDismiss) },
             )
         }
         screen(Routes.TOOL_SETTINGS) {

@@ -287,6 +287,7 @@ class AppContainer(context: Context) {
                     R.string.settings_privacy_policy to PRIVACY_URL,
                     R.string.settings_terms to TERMS_URL,
                 ),
+                versions = Versions,
             ),
             HelpCommand(),
             HistoryCommand(),

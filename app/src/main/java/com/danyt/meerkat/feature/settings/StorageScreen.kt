@@ -151,13 +151,20 @@ class StorageViewModel(
 
 /**
  * Settings for what the app keeps and remembers, and for the help it gives.
+ *
+ * @param news the sheet with what this version and the earlier ones have brought.
  */
 @Composable
-fun StorageScreen(viewModel: StorageViewModel, onBack: () -> Unit) {
+fun StorageScreen(
+    viewModel: StorageViewModel,
+    onBack: () -> Unit,
+    news: @Composable (onDismiss: () -> Unit) -> Unit,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteReports by rememberSaveable { mutableStateOf(false) }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
+    var showNews by rememberSaveable { mutableStateOf(false) }
 
     // The cache can change while the app is in the background, so measure again on every return.
     LifecycleResumeEffect(viewModel) {
@@ -175,8 +182,10 @@ fun StorageScreen(viewModel: StorageViewModel, onBack: () -> Unit) {
         onKeepCommands = { keep -> if (keep) viewModel.setKeepsCommands(true) else confirmForget = true },
         onIntros = viewModel::setIntrosEnabled,
         onResetIntros = viewModel::resetIntros,
+        onNewsClick = { showNews = true },
     )
 
+    if (showNews) news { showNews = false }
     if (confirmDeleteReports) {
         val count = state.reportCount ?: 0
         ConfirmDialog(
@@ -239,6 +248,7 @@ private fun StorageContent(
     onKeepCommands: (Boolean) -> Unit,
     onIntros: (Boolean) -> Unit,
     onResetIntros: () -> Unit,
+    onNewsClick: () -> Unit,
 ) {
     val colors = AppTheme.colors
     AppScaffold(title = stringResource(R.string.settings_storage_help), onTitleClick = onBack) {
@@ -282,6 +292,7 @@ private fun StorageContent(
         }
         item {
             GroupedSection(header = stringResource(R.string.settings_help)) {
+                GroupedRow(title = stringResource(R.string.news_title), chevron = true, onClick = onNewsClick)
                 GroupedSwitchRow(
                     title = stringResource(R.string.settings_intros),
                     checked = state.introsEnabled,
@@ -312,6 +323,7 @@ private fun StorageScreenPreview() {
             onKeepCommands = {},
             onIntros = {},
             onResetIntros = {},
+            onNewsClick = {},
         )
     }
 }

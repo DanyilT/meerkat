@@ -10,5 +10,8 @@ const val TERMS_URL = "https://danyilt.github.io/meerkat/terms.html"
 /** The project page with the source code, opened from the License screen. */
 const val PROJECT_URL = "https://github.com/DanyilT/meerkat"
 
+/** All versions with their changes, opened from the sheet about what is new. */
+const val RELEASES_URL = "$PROJECT_URL/releases"
+
 /** Copyright holder shown on the License screen. */
 const val COPYRIGHT_HOLDER = "Danyil Tymchuk"

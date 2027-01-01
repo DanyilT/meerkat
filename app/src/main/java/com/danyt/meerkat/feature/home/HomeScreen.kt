@@ -164,7 +164,7 @@ fun HomeScreen(
         )
     }
 
-    val editHint = rememberIntro(intros, IntroKeys.EDIT_DASHBOARD, after = IntroKeys.HOME)
+    val editHint = rememberIntro(intros, IntroKeys.EDIT_DASHBOARD, after = IntroKeys.NEWS)
     val searchModel = if (state.searchBar != null) search() else null
     val sources = searchModel?.sources?.collectAsStateWithLifecycle()?.value
     HomeContent(

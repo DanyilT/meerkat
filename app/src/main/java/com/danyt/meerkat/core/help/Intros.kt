@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.danyt.meerkat.BuildConfig
 import com.danyt.meerkat.core.design.InfoDialog
 import com.danyt.meerkat.core.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -101,6 +102,9 @@ fun IntroDialog(handle: IntroHandle, title: String, content: @Composable ColumnS
 /** Keys under which each screen's introduction is remembered. They are stored, so they must not change. */
 object IntroKeys {
     const val HOME = "home"
+
+    /** What this version has brought. Only for those who had an earlier one: the welcome window counts for both. */
+    const val NEWS = "news.${BuildConfig.VERSION_CODE}"
 
     /** Where the button to edit the dashboard is. */
     const val EDIT_DASHBOARD = "home.edit"

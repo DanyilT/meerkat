@@ -74,6 +74,7 @@ val SearchPlaces: List<SearchPlace> = Features.filter { it.built }.flatMap { fea
     setting(Routes.STORAGE, R.string.reports_delete_all, R.string.settings_storage_help, R.string.search_delete),
     setting(Routes.STORAGE, R.string.settings_recent, R.string.settings_storage_help, R.string.search_recent),
     setting(Routes.STORAGE, R.string.settings_history, R.string.settings_storage_help, R.string.search_history),
+    setting(Routes.STORAGE, R.string.news_title, R.string.settings_storage_help, R.string.search_news),
     setting(Routes.STORAGE, R.string.settings_intros, R.string.settings_storage_help, R.string.search_intros),
     setting(Routes.SETTINGS, R.string.settings_version, R.string.settings, R.string.search_version),
     setting(Routes.LICENSE, R.string.license, R.string.settings, R.string.search_license),

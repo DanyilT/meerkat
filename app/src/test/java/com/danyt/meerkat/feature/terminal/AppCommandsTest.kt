@@ -1,6 +1,9 @@
 package com.danyt.meerkat.feature.terminal
 
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AppIcons
+import com.danyt.meerkat.core.help.News
+import com.danyt.meerkat.core.help.Version
 import com.danyt.meerkat.core.links.RecentHosts
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.makers.MakerList
@@ -378,11 +381,20 @@ class AppCommandsTest {
     }
 
     @Test
-    fun `about says what the app is`() {
+    fun `about says what the app is, and what its versions have brought`() {
+        val news = News(AppIcons.Eye, R.string.news_fonts, R.string.news_fonts_text)
         val about = AboutCommand(
-            facts = listOf(R.string.settings_version to "1.0"),
+            facts = listOf(R.string.settings_version to "1.1"),
             links = listOf(R.string.license_source to "https://example.com"),
+            versions = listOf(
+                Version("1.1", code = 2, about = R.string.news_012, news = listOf(news)),
+                Version("1.0", code = 1, about = R.string.news_010, news = listOf(news, news)),
+            ),
         )
-        assertEquals(listOf("Meerkat Toolbox", "Version  1.0", "Source Code", "https://example.com"), run(about))
+        assertEquals(listOf("Meerkat Toolbox", "Version  1.1", "Source Code", "https://example.com"), run(about))
+        val fonts = "- Fonts for Easier Reading: OpenDyslexic and Lexend, next to the font of your device."
+        val expected = listOf("1.1  The terminal", fonts, "1.0  The first version", fonts, fonts)
+        assertEquals(expected, run(about, "News"))
+        assertTrue(run(about, "nothing").first().startsWith("There is no “nothing” here."))
     }
 }

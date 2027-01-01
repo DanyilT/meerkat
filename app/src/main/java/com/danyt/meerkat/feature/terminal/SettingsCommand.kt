@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AccentPresets
 import com.danyt.meerkat.core.design.deviceSupportsBlur
+import com.danyt.meerkat.core.help.Version
 import com.danyt.meerkat.core.links.RecentHosts
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.net.addressOf
@@ -361,16 +362,36 @@ class SettingsCommand(
 class AboutCommand(
     private val facts: List<Pair<Int, String>>,
     private val links: List<Pair<Int, String>>,
+    private val versions: List<Version>,
 ) : ShellCommand(
     name = "about",
     group = CommandGroup.Device,
     summary = R.string.shell_about,
-    usage = listOf("about"),
+    usage = listOf("about", "about news"),
+    about = R.string.shell_about_news,
 ) {
     override val isRepeated: Boolean get() = false
 
     override suspend fun run(call: ShellCall): Int {
-        call.arguments().atMost(0)
+        val what = call.arguments().apply { atMost(1) }.rest.firstOrNull()
+        when (what?.lowercase()) {
+            null -> facts(call)
+            NEWS -> news(call)
+            else -> throw misused(R.string.shell_about_unknown, what)
+        }
+        return ShellStatus.OK
+    }
+
+    override fun suggest(words: List<String>, known: KnownNames): List<String> =
+        if (words.size == 1) listOf(NEWS) else emptyList()
+
+    private suspend fun news(call: ShellCall) = versions.forEachIndexed { index, version ->
+        if (index > 0) call.line()
+        call.line(call.bold(version.name) + "  " + call.dim(call.text(version.about)))
+        version.news.forEach { call.line("- ${call.text(it.title)}: ${call.text(it.text)}") }
+    }
+
+    private suspend fun facts(call: ShellCall) {
         call.line(call.bold(call.text(R.string.app_title)))
         call.facts(facts.map { (label, value) -> call.text(label) to value })
         links.forEach { (label, address) ->
@@ -379,6 +400,9 @@ class AboutCommand(
             // On a line of its own, where it can be selected in one piece.
             call.line(address)
         }
-        return ShellStatus.OK
+    }
+
+    private companion object {
+        const val NEWS = "news"
     }
 }

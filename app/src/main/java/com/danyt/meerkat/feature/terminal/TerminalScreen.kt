@@ -106,7 +106,7 @@ fun TerminalScreen(
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     // A new user is welcomed to the app first.
-    val intro = rememberIntro(intros, IntroKeys.TERMINAL, after = IntroKeys.HOME.takeIf { main != null })
+    val intro = rememberIntro(intros, IntroKeys.TERMINAL, after = IntroKeys.NEWS.takeIf { main != null })
     var showReport by remember { mutableStateOf(false) }
     HideFromScreenshots(active = state.hidden)
     // What ends with this screen would end when the display goes dark.
