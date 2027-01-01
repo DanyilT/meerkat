@@ -22,8 +22,8 @@ import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.LoadingIndicator
 import com.danyt.meerkat.core.links.RecentHosts
-import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.SavedReport
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.shell.ShellHistory
@@ -84,7 +84,7 @@ class StorageViewModel(
         refreshCacheSize()
     }
 
-    private fun state(settings: AppSettings, cache: StorageUiState, reports: List<Report>?) = cache.copy(
+    private fun state(settings: AppSettings, cache: StorageUiState, reports: List<SavedReport>?) = cache.copy(
         reportCount = reports?.size,
         keepsHosts = settings.keepsRecentHosts,
         keepsCommands = settings.keepsCommandHistory,

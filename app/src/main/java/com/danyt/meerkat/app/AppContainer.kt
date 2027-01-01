@@ -36,6 +36,7 @@ import com.danyt.meerkat.core.net.Whois
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.hasPermission
 import com.danyt.meerkat.core.permission.hasScreenLock
+import com.danyt.meerkat.core.reports.ReportImport
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.openSettings
@@ -166,6 +167,7 @@ class AppContainer(context: Context) {
         val key by lazy { keystoreKey("meerkat_reports") }
         ReportStore(File(appContext.filesDir, "reports"), AesGcmSealer { key })
     }
+    val reportImport: ReportImport by lazy { ReportImport(appContext, reportStore, appScope) }
 
     // SSH.
     val sshLibrary: SshLibrary by lazy { JschLibrary() }

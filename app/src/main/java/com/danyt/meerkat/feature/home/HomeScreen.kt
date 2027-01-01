@@ -451,10 +451,11 @@ private fun HomeList(
         isMain -> R.string.dashboard_main
         else -> R.string.dashboard
     }
+    val toAllTools = stringResource(R.string.label_open, stringResource(R.string.all_tools))
     AppScaffold(
         title = stringResource(title),
         onTitleClick = actions.onTitleClick.takeIf { !editing },
-        titleHint = if (isMain) TitleHint(AppIcons.Bullets, stringResource(R.string.all_tools)) else null,
+        titleHint = if (isMain) TitleHint(AppIcons.Bullets, toAllTools) else null,
         opening = opening,
         actions = { HomeBarButtons(editing, actions) },
         listState = list,

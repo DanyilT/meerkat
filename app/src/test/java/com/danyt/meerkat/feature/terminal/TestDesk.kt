@@ -16,7 +16,11 @@ import com.danyt.meerkat.core.storage.ChosenFile
 import com.danyt.meerkat.core.storage.SealedText
 import com.danyt.meerkat.core.storage.Sealer
 import com.danyt.meerkat.core.terminal.LiveTerminal
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -38,6 +42,9 @@ class TestDesk(folder: File) : ShellDesk {
 
     /** The last file that was written, as its name, its type, and its text. */
     var saved: Triple<String, String, String>? = null
+
+    /** What is in that file. */
+    var savedBytes = ByteArray(0)
     var isOwner = true
     var keepsLast = false
     private val resources = TestResources()
@@ -72,8 +79,14 @@ class TestDesk(folder: File) : ShellDesk {
 
     override suspend fun confirmOwner(title: String, message: String) = isOwner
     override suspend fun chooseFile(maxBytes: Int) = chosen
-    override suspend fun saveFile(name: String, type: String, text: String): Boolean? {
-        saved = Triple(name, type, text)
+    override suspend fun <T : Any> readFile(read: suspend (InputStream) -> T): T? {
+        val file = chosen ?: return null
+        return read((file.bytes ?: throw IOException("Cannot open the file")).inputStream())
+    }
+
+    override suspend fun saveFile(name: String, type: String, write: suspend (OutputStream) -> Unit): Boolean? {
+        savedBytes = ByteArrayOutputStream().also { write(it) }.toByteArray()
+        saved = Triple(name, type, savedBytes.decodeToString())
         return true
     }
 

@@ -110,7 +110,7 @@ private fun FeaturesContent(
         AppScaffold(
             title = stringResource(R.string.all_tools),
             onTitleClick = onBack,
-            titleHint = TitleHint(before.icon, stringResource(before.title)),
+            titleHint = TitleHint(before.icon, stringResource(R.string.label_open, stringResource(before.title))),
             actions = {
                 val other = MainScreen.entries.first { it != before }
                 IconButton(other.icon, stringResource(other.title), onClick = { onOpenOther(other) })

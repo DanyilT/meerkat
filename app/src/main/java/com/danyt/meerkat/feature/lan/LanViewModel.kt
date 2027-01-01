@@ -1,7 +1,6 @@
 package com.danyt.meerkat.feature.lan
 
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.makers.MakerLookup
@@ -29,9 +28,9 @@ import com.danyt.meerkat.core.net.isInScope
 import com.danyt.meerkat.core.net.parseMac
 import com.danyt.meerkat.core.net.parseTarget
 import com.danyt.meerkat.core.net.touchesLocalNetwork
-import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportHashes
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.DnsServer
 import com.danyt.meerkat.core.settings.SettingsRepository
@@ -94,12 +93,12 @@ class LanViewModel(
     private val portSession: PortScanSession,
     private val localNetwork: LocalNetwork,
     private val settingsRepository: SettingsRepository,
-    private val reportStore: ReportStore,
+    reportStore: ReportStore,
     private val makerList: MakerList,
     private val wakeOnLan: WakeOnLan,
     private val servers: DnsServers,
     initialTarget: String? = null,
-) : ViewModel() {
+) : ReportingViewModel(reportStore) {
 
     // The network is read before the first frame, so the "no network" note never flashes on a connected phone.
     // The target starts from the last scan, so coming back to the screen shows what the results belong to.
@@ -141,7 +140,7 @@ class LanViewModel(
     private fun shown(scan: LanScanState) = if (leftOut != null && scan.startedAt == leftOut) LanScanState() else scan
 
     val uiState: StateFlow<LanUiState> =
-        combine(form, session.state, settings, macTipClosed, reportStore.hashes) { form, scan, settings, tip, hashes ->
+        combine(form, session.state, settings, macTipClosed, reportHashes) { form, scan, settings, tip, hashes ->
             form.copy(
                 scan = shown(scan),
                 showMacTip = !settings.macTipDismissed && !tip,
@@ -165,7 +164,6 @@ class LanViewModel(
     val woken: StateFlow<Pair<Ipv4, Boolean>?> = _woken
 
     init {
-        viewModelScope.launch { reportStore.load() }
         viewModelScope.launch { makerList.load() }
     }
 
@@ -311,24 +309,6 @@ class LanViewModel(
     fun cancelScan() = session.cancel()
 
     fun clearResults() = session.clear()
-
-    /** Remembers that the report with this fingerprint was exported to a file. */
-    fun markExported(hash: String) {
-        viewModelScope.launch { reportStore.markExported(hash) }
-    }
-
-    /** Saves [report] in the app, then gives [onResult] the stored copy, or null when storing failed. */
-    fun saveReport(report: Report, onResult: (stored: Report?) -> Unit) {
-        viewModelScope.launch {
-            onResult(
-                try {
-                    reportStore.save(report)
-                } catch (_: IOException) {
-                    null
-                },
-            )
-        }
-    }
 
     private fun targetRange(): IpRange? = (parseTarget(form.value.target) as? TargetResult.Valid)?.range
 

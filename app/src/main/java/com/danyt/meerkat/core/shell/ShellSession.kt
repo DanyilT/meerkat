@@ -12,6 +12,8 @@ import com.danyt.meerkat.core.terminal.Terminal
 import com.danyt.meerkat.core.text.message
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -67,7 +69,8 @@ interface ShellHost {
     /** See the functions of the same names in [ShellDesk]. */
     suspend fun confirmOwner(title: String, message: String): Boolean
     suspend fun chooseFile(maxBytes: Int): ChosenFile?
-    suspend fun saveFile(name: String, type: String, text: String): Boolean?
+    suspend fun <T : Any> readFile(read: suspend (InputStream) -> T): T?
+    suspend fun saveFile(name: String, type: String, write: suspend (OutputStream) -> Unit): Boolean?
 
     /** Reads NFC tags while someone collects this. */
     fun tags(): Flow<NfcTag>
@@ -772,7 +775,10 @@ class ShellSession(
 
     override suspend fun chooseFile(maxBytes: Int): ChosenFile? = hostNow().chooseFile(maxBytes)
 
-    override suspend fun saveFile(name: String, type: String, text: String) = hostNow().saveFile(name, type, text)
+    override suspend fun <T : Any> readFile(read: suspend (InputStream) -> T): T? = hostNow().readFile(read)
+
+    override suspend fun saveFile(name: String, type: String, write: suspend (OutputStream) -> Unit) =
+        hostNow().saveFile(name, type, write)
 
     private fun hostNow() = host ?: throw ShellException(R.string.shell_needs_screen)
 

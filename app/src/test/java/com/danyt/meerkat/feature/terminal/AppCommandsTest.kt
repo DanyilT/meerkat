@@ -14,6 +14,7 @@ import com.danyt.meerkat.core.permission.AndroidPage
 import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportKind
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.SavedReport
 import com.danyt.meerkat.core.reports.toJson
 import com.danyt.meerkat.core.results.ScanSummary
 import com.danyt.meerkat.core.results.devicesReport
@@ -214,14 +215,16 @@ class AppCommandsTest {
     private val store by lazy { ReportStore(File(folder.root, "reports"), NoSealer()) }
     private val report by lazy { ReportCommand(store) }
 
-    private fun reports(): List<Report> = store.reports.value.orEmpty()
+    private fun reports(): List<SavedReport> = store.reports.value.orEmpty()
+
+    private fun SavedReport.read(): Report = runBlocking { store.read(id)!! }
 
     @Test
     fun `the last output becomes a report, which can be named, noted, and deleted`() {
         assertEquals(listOf("There is no output to save."), run(report, "save"))
         desk.lastOutput = KeptText("one\ntwo")
         assertEquals(listOf("Saved as “ip”."), run(report, "save"))
-        assertEquals(listOf(listOf("one"), listOf("two")), reports().single().rows)
+        assertEquals(listOf(listOf("one"), listOf("two")), reports().single().read().rows)
         assertEquals(listOf("Saved as “My network”."), run(report, "rename", "1", "My", "network"))
         run(report, "note", "1", "At", "home")
         assertEquals("My network" to "At home", reports().single().run { name to description })
@@ -257,8 +260,8 @@ class AppCommandsTest {
         assertEquals(listOf("Saved as “10.0.0.0/30”."), run(report, "save"))
         val saved = reports().single()
         assertEquals(ReportKind.Lan, saved.kind)
-        assertEquals(scan.rows, saved.rows)
-        assertEquals("Command" to "scan 10.0.0.0/30", saved.details.last())
+        assertEquals(scan.rows, saved.read().rows)
+        assertEquals("Command" to "scan 10.0.0.0/30", saved.read().details.last())
         run(report, "export", "csv")
         assertEquals("Address,Name,MAC address,Response (ms),Open ports", desk.saved!!.third.lines().first())
         // The same once more is a copy.
@@ -301,7 +304,31 @@ class AppCommandsTest {
         assertTrue(run(report, "export", "csv", "1").single().startsWith("You exported this report before."))
         run(report, "export", "json", input = "piped")
         assertTrue("piped" in desk.saved!!.third)
-        assertEquals(listOf("“7” does not belong here."), run(report, "export", "1", "7"))
+        assertEquals(listOf("There is no report number 7."), run(report, "export", "1", "7"))
+    }
+
+    @Test
+    fun `several reports go into one file, come back from there, and are deleted together`() {
+        listOf("One", "Two", "Three").forEach {
+            desk.lastOutput = KeptText("output of $it")
+            run(report, "save", it)
+        }
+        val names = reports().map { it.name }
+        run(report, "export", "1", "3", "1", "json")
+        assertTrue(desk.saved!!.first.endsWith(".zip"))
+        desk.chosen = ChosenFile("reports.zip", desk.savedBytes)
+        assertEquals(
+            listOf("0 reports were imported.", "2 were saved already."),
+            run(report, "import"),
+        )
+        desk.answers += "y"
+        assertEquals(listOf(names[0], names[2]), run(report, "delete", "1", "3").map { it.trim() })
+        assertEquals("Delete 2 Reports? (y/N)", desk.asked.last())
+        assertEquals(listOf(names[1]), reports().map { it.name })
+        assertEquals(listOf("2 reports were imported."), run(report, "import"))
+        assertEquals(names.toSet(), reports().map { it.name }.toSet())
+        run(report, "export", "all")
+        assertEquals("application/zip", desk.saved!!.second)
     }
 
     @Test

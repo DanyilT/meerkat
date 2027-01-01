@@ -1,7 +1,6 @@
 package com.danyt.meerkat.feature.ports
 
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.net.DnsServers
@@ -20,14 +19,13 @@ import com.danyt.meerkat.core.net.isInScope
 import com.danyt.meerkat.core.net.isLoopback
 import com.danyt.meerkat.core.net.parsePorts
 import com.danyt.meerkat.core.net.touchesLocalNetwork
-import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportHashes
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.DnsServer
 import com.danyt.meerkat.core.settings.SavedPortScan
 import com.danyt.meerkat.core.settings.SettingsRepository
-import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -62,11 +60,11 @@ class PortsViewModel(
     private val session: PortScanSession,
     private val localNetwork: LocalNetwork,
     private val settingsRepository: SettingsRepository,
-    private val reportStore: ReportStore,
+    reportStore: ReportStore,
     val memory: HostMemory,
     private val servers: DnsServers,
     private val initialHost: String?,
-) : ViewModel() {
+) : ReportingViewModel(reportStore) {
 
     private val settings: StateFlow<AppSettings> = settingsRepository.state(viewModelScope) { it }
 
@@ -105,7 +103,6 @@ class PortsViewModel(
                 }
             }
         }
-        viewModelScope.launch { reportStore.load() }
         refreshOwnAddress()
     }
 
@@ -119,7 +116,7 @@ class PortsViewModel(
     private var macTipClosed = false
 
     val uiState: StateFlow<PortsUiState> =
-        combine(form, shown, reportStore.hashes) { form, scan, hashes ->
+        combine(form, shown, reportHashes) { form, scan, hashes ->
             form.copy(scan = scan, reportHashes = hashes)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value.copy(scan = shown.value))
@@ -241,24 +238,6 @@ class PortsViewModel(
         val isShared = initialHost != null && now == before
         if (now == shown.value.startedAt && !isShared) session.clear() else leftOut = now
         shown.value = PortScanState()
-    }
-
-    /** Remembers that the report with this fingerprint was exported to a file. */
-    fun markExported(hash: String) {
-        viewModelScope.launch { reportStore.markExported(hash) }
-    }
-
-    /** Saves [report] in the app, then gives [onResult] the stored copy, or null when storing failed. */
-    fun saveReport(report: Report, onResult: (stored: Report?) -> Unit) {
-        viewModelScope.launch {
-            onResult(
-                try {
-                    reportStore.save(report)
-                } catch (_: IOException) {
-                    null
-                },
-            )
-        }
     }
 
     private fun portsFor(state: PortsUiState): List<Int>? = when (state.preset) {

@@ -22,7 +22,7 @@ abstract class ReportingViewModel(private val reportStore: ReportStore) : ViewMo
     }
 
     /** Saves [report] in the app, then gives [onResult] the stored copy, or null when storing failed. */
-    fun saveReport(report: Report, onResult: (stored: Report?) -> Unit) {
+    fun saveReport(report: Report, onResult: (stored: SavedReport?) -> Unit) {
         viewModelScope.launch {
             onResult(
                 try {
@@ -34,9 +34,9 @@ abstract class ReportingViewModel(private val reportStore: ReportStore) : ViewMo
         }
     }
 
-    /** Remembers that the report with this fingerprint was exported to a file. */
-    fun markExported(hash: String) {
-        viewModelScope.launch { reportStore.markExported(hash) }
+    /** Remembers that the reports with these fingerprints were exported to a file. */
+    fun markExported(hashes: List<String>) {
+        viewModelScope.launch { reportStore.markExported(hashes) }
     }
 }
 

@@ -88,10 +88,12 @@ object Routes {
     /** The terminal while it is not what the app opens with. */
     const val TERMINAL = "terminal"
     const val REPORTS = "reports"
-    const val REPORT = "reports/{id}"
+    const val REPORT = "reports/{id}?edit={edit}"
     const val ARG_ID = "id"
+    const val ARG_EDIT = "edit"
 
-    fun report(id: String) = "reports/$id"
+    /** A saved report, whose title and notes can be changed right away if it [isEdited]. */
+    fun report(id: String, isEdited: Boolean = false) = "reports/$id" + if (isEdited) "?edit=true" else ""
 
     /** The host that tools can be opened with. */
     const val ARG_HOST = "host"

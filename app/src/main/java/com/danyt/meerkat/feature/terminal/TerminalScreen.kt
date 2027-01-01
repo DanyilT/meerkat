@@ -1,12 +1,8 @@
 package com.danyt.meerkat.feature.terminal
 
-import android.app.Activity
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -58,11 +54,16 @@ import com.danyt.meerkat.core.shell.AppPlace
 import com.danyt.meerkat.core.shell.ShellHost
 import com.danyt.meerkat.core.shell.ShellState
 import com.danyt.meerkat.core.storage.ChosenFile
+import com.danyt.meerkat.core.storage.CreateFile
+import com.danyt.meerkat.core.storage.NewFile
 import com.danyt.meerkat.core.storage.readChosenFile
 import com.danyt.meerkat.core.storage.writeChosenFile
 import com.danyt.meerkat.core.terminal.PillKey
 import com.danyt.meerkat.core.terminal.TerminalPane
 import com.danyt.meerkat.core.terminal.TerminalViewState
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -112,10 +113,11 @@ fun TerminalScreen(
     // What ends with this screen would end when the display goes dark.
     KeepScreenOn(state.needsScreen)
     Surroundings(viewModel, onOpen, onBack)
+    val toAllTools = stringResource(R.string.label_open, stringResource(R.string.all_tools))
     AppPane(
         title = stringResource(if (main == null) R.string.feature_terminal_title else R.string.terminal_main),
         onTitleClick = main?.onOpenAllTools ?: onBack,
-        titleHint = main?.let { TitleHint(AppIcons.Bullets, stringResource(R.string.all_tools)) },
+        titleHint = main?.let { TitleHint(AppIcons.Bullets, toAllTools) },
         opening = opening?.run { copy(isReady = isReady && !intro.visible) },
         actions = {
             // The main screen has none, like the dashboard: there would be no room for the name of the app.
@@ -215,9 +217,18 @@ private fun Surroundings(viewModel: TerminalViewModel, onOpen: (AppPlace) -> Uni
                 return file?.let { stoppable { readChosenFile(context, it, maxBytes) } }
             }
 
-            override suspend fun saveFile(name: String, type: String, text: String): Boolean? {
+            override suspend fun <T : Any> readFile(read: suspend (InputStream) -> T): T? {
+                val file = asking.ask { filePicker.launch(arrayOf("*/*")) } as? Uri ?: return null
+                return stoppable { readChosenFile(context, file, read) } ?: throw IOException("Cannot open the file")
+            }
+
+            override suspend fun saveFile(
+                name: String,
+                type: String,
+                write: suspend (OutputStream) -> Unit,
+            ): Boolean? {
                 val file = asking.ask { newFilePicker.launch(NewFile(name, type)) } as? Uri
-                return file?.let { stoppable { writeChosenFile(context, it, text) } }
+                return file?.let { stoppable { writeChosenFile(context, it, write) } }
             }
 
             override fun tags(): Flow<NfcTag> = activity?.let(viewModel::tags) ?: emptyFlow()
@@ -277,17 +288,6 @@ private class Asking {
     fun answered(with: Any?) {
         answer?.complete(with)
     }
-}
-
-private class NewFile(val name: String, val type: String)
-
-/** Android's file picker for where a new file goes. The one that comes with it only knows one type of file. */
-private class CreateFile : ActivityResultContract<NewFile, Uri?>() {
-    override fun createIntent(context: Context, input: NewFile): Intent =
-        ActivityResultContracts.CreateDocument(input.type).createIntent(context, input.name)
-
-    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-        intent?.takeIf { resultCode == Activity.RESULT_OK }?.data
 }
 
 /** What the word at the cursor could become, for a tap. While a command runs, a key that ends it. */

@@ -9,6 +9,9 @@ import com.danyt.meerkat.core.permission.AndroidPage
 import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.storage.ChosenFile
 import com.danyt.meerkat.core.terminal.LiveTerminal
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.coroutines.flow.Flow
 
 /** How a command ended, as a number: 0 when it worked. The others are those that shells use. */
@@ -225,12 +228,18 @@ interface ShellDesk {
     suspend fun chooseFile(maxBytes: Int): ChosenFile?
 
     /**
-     * Has the user choose where to keep [text] as a file, for which [name] is suggested. Null when they have not, and
-     * otherwise whether it was written.
+     * The same for a file of any size, which [read] goes through from its beginning. Throws [IOException] when it
+     * cannot be opened.
+     */
+    suspend fun <T : Any> readFile(read: suspend (InputStream) -> T): T?
+
+    /**
+     * Has the user choose where to keep a file that [write] fills, for which [name] is suggested. Null when they have
+     * not, and otherwise whether it was written.
      *
      * @param type what kind of file it is, such as "text/csv".
      */
-    suspend fun saveFile(name: String, type: String, text: String): Boolean?
+    suspend fun saveFile(name: String, type: String, write: suspend (OutputStream) -> Unit): Boolean?
 
     /** Shows another part of the app. False when the terminal is not on the screen, and nothing was done. */
     fun open(place: AppPlace): Boolean

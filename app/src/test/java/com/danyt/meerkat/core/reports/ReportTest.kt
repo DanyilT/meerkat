@@ -4,6 +4,7 @@ import com.danyt.meerkat.core.storage.AesGcmSealer
 import com.danyt.meerkat.core.storage.Json
 import com.danyt.meerkat.core.storage.JsonException
 import java.io.File
+import java.io.IOException
 import java.security.GeneralSecurityException
 import javax.crypto.KeyGenerator
 import kotlin.random.Random
@@ -194,10 +195,38 @@ class ReportTest {
         val reopened = ReportStore(directory, sealer).also { it.load() }
         assertEquals(listOf(newer, older), reopened.reports.value)
 
-        reopened.delete(older.id)
-        reopened.delete("../../etc/passwd")
+        reopened.delete(listOf(older.id))
+        reopened.delete(listOf("../../etc/passwd"))
         assertEquals(listOf(newer), reopened.reports.value)
         assertEquals(1, directory.listFiles()!!.size)
+    }
+
+    @Test
+    fun `the table stays in the file, and is there when it is wanted`() = runBlocking {
+        val directory = File(folder.root, "reports")
+        val sealer = newSealer()
+        val store = ReportStore(directory, sealer)
+        val saved = store.save(report)
+        assertEquals(report.copy(id = saved.id), store.read(saved.id))
+        assertEquals(report.contentHash(), saved.hash)
+        assertTrue("${saved.size}", saved.size >= report.toJson().length)
+        assertEquals(report.copy(id = saved.id), store.exportable(saved).read())
+
+        // Another name does not make another report of it.
+        store.describe(saved.id, "Mine", "My notes")
+        val renamed = saved.copy(name = "Mine", description = "My notes", size = store.reports.value!!.single().size)
+        assertEquals(listOf(renamed), store.reports.value)
+        assertEquals(report.copy(id = saved.id, name = "Mine", description = "My notes"), store.read(saved.id))
+        assertEquals(listOf(renamed), ReportStore(directory, sealer).also { it.load() }.reports.value)
+
+        store.describe("no such report", "x", "y")
+        store.delete(listOf(saved.id))
+        store.describe(saved.id, "x", "y")
+        assertNull(store.read(saved.id))
+        assertNull(store.read("../../etc/passwd"))
+        assertEquals(emptyList<SavedReport>(), store.reports.value)
+        assertThrows(IOException::class.java) { runBlocking { store.exportable(saved).read() } }
+        Unit
     }
 
     @Test
@@ -206,9 +235,9 @@ class ReportTest {
         val sealer = newSealer()
         val long = report.copy(title = "t".repeat(3_000), details = listOf("Command" to "c".repeat(5_000)))
         val stored = ReportStore(directory, sealer).save(long)
-        val again = ReportStore(directory, sealer).also { it.load() }.reports.value.orEmpty()
-        assertEquals(listOf(stored), again)
-        assertEquals("c".repeat(1_999) + "…", again.single().details.single().second)
+        val again = ReportStore(directory, sealer).also { it.load() }
+        assertEquals(listOf(stored), again.reports.value)
+        assertEquals("c".repeat(1_999) + "…", again.read(stored.id)!!.details.single().second)
     }
 
     @Test
@@ -220,7 +249,7 @@ class ReportTest {
         File(directory, "notes.txt").writeText("hello")
 
         // A store with another key, as after the Keystore key was lost, reads nothing and does not crash.
-        assertEquals(emptyList<Report>(), ReportStore(directory, newSealer()).also { it.load() }.reports.value)
+        assertEquals(emptyList<SavedReport>(), ReportStore(directory, newSealer()).also { it.load() }.reports.value)
         assertEquals(listOf(kept), ReportStore(directory, sealer).also { it.load() }.reports.value)
     }
 
@@ -245,7 +274,16 @@ class ReportTest {
         val text = report.toText().lines()
         assertEquals("2026-05-28 20:26:40 UTC", text[1])
         assertEquals("SHA-256 ${report.contentHash()}", text[2])
-        assertEquals("meerkat-lan-20260528-202640Z", report.fileName())
+        assertEquals("meerkat-lan-20260528-202640Z", report.exportable().fileName)
+    }
+
+    @Test
+    fun `one wide cell does not make all lines of a text as wide`() {
+        val rows = listOf(listOf("x".repeat(2_000), "1")) + List(1_000) { listOf("$it", "2") }
+        val text = Report("", ReportKind.Lan, "t", 0, emptyList(), listOf("A", "B"), rows).toText()
+        assertTrue("${text.length}", text.length < 150_000)
+        assertTrue(text.lines().contains("x".repeat(2_000) + "  1"))
+        assertTrue(text.lines().contains("7".padEnd(100) + "  2"))
     }
 
     @Test
@@ -258,12 +296,11 @@ class ReportTest {
         assertEquals(ReportHashes(), store.hashes.value)
 
         val saved = store.save(report)
-        store.markExported(hash)
-        store.markExported("not a hash")
+        store.markExported(listOf(hash, "not a hash", hash))
         assertEquals(ReportHashes(saved = setOf(hash), exported = setOf(hash)), store.hashes.value)
 
         // Deleting the saved copy does not forget the export, and both survive a restart.
-        store.delete(saved.id)
+        store.delete(listOf(saved.id))
         val reopened = ReportStore(directory, sealer).also { it.load() }
         assertEquals(ReportHashes(saved = emptySet(), exported = setOf(hash)), reopened.hashes.value)
     }

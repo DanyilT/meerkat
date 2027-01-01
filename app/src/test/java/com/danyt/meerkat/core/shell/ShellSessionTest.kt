@@ -7,8 +7,11 @@ import com.danyt.meerkat.core.reports.ReportKind
 import com.danyt.meerkat.core.storage.ChosenFile
 import com.danyt.meerkat.core.storage.SealedText
 import com.danyt.meerkat.core.storage.Sealer
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +77,7 @@ class ShellSessionTest {
         },
         Command("take") {
             line(desk.chooseFile(100)?.bytes?.decodeToString().orEmpty())
-            if (desk.saveFile("a.txt", "text/plain", "all") == true) 0 else 1
+            if (desk.saveFile("a.txt", "text/plain") { it.write("all".encodeToByteArray()) } == true) 0 else 1
         },
         Command("find") { words ->
             line("some text")
@@ -171,8 +174,9 @@ class ShellSessionTest {
         override suspend fun allowLocalNetwork() = true
         override suspend fun confirmOwner(title: String, message: String) = true
         override suspend fun chooseFile(maxBytes: Int) = ChosenFile("notes.txt", "hello".encodeToByteArray())
-        override suspend fun saveFile(name: String, type: String, text: String): Boolean {
-            copied = "$name: $text"
+        override suspend fun <T : Any> readFile(read: suspend (InputStream) -> T) = read("hello".byteInputStream())
+        override suspend fun saveFile(name: String, type: String, write: suspend (OutputStream) -> Unit): Boolean {
+            copied = "$name: " + ByteArrayOutputStream().also { write(it) }.toByteArray().decodeToString()
             return true
         }
         override fun tags(): Flow<NfcTag> = emptyFlow()

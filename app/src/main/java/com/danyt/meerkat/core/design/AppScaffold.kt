@@ -119,8 +119,8 @@ private const val SMALLEST_TITLE = 20
  * @param title shown large on the left. Shrinks to fit when it would collide with [actions].
  * @param onTitleClick when not null, tapping the title slides a back chevron in from the left and calls
  * this. Screens use it to go back, alongside the system back gesture.
- * @param titleHint where the title leads, for a place with an icon of its own: that slides in instead of the chevron,
- * and screen readers say the name of the place instead of "Back".
+ * @param titleHint what a tap on the title does, where that is not going back: its icon slides in instead of the
+ * chevron, and screen readers say its label.
  * @param opening what the title says first, or null.
  * @param actions buttons on the right of the title, for example [IconButton]s.
  * @param listState scroll state, hoist it to control or observe scrolling.
@@ -256,7 +256,7 @@ private fun ClearButton(onClear: (() -> Unit)?, list: LazyListState, hazeState: 
  *
  * @param title shown on the left.
  * @param onTitleClick called when the title is tapped; screens use it to go back.
- * @param titleHint where a tap on the title leads, for a place with an icon of its own.
+ * @param titleHint what a tap on the title does, where that is not going back.
  * @param opening what the title says first, or null.
  * @param actions buttons on the right of the title.
  */
@@ -299,9 +299,14 @@ private fun isTight(): Boolean {
     return tight
 }
 
-/** Where tapping a title leads, for a place with an icon of its own; see [AppScaffold]. */
+/**
+ * What tapping a title does, where that is not going back; see [AppScaffold].
+ *
+ * @property icon shows it, and [label] says it to screen readers, which read it after "double-tap to".
+ * @property leaves whether the screen goes away with it.
+ */
 @Immutable
-data class TitleHint(val icon: ImageVector, val label: String)
+data class TitleHint(val icon: ImageVector, val label: String, val leaves: Boolean = true)
 
 /**
  * The top row of a screen: the title on the left, [actions] on the right.
@@ -336,8 +341,7 @@ private fun TopRow(
             revealed = false
         }
     }
-    val clickLabel = titleHint?.let { stringResource(R.string.label_open, it.label) }
-        ?: stringResource(R.string.label_back)
+    val clickLabel = titleHint?.label ?: stringResource(R.string.label_back)
     // Holding the title shows the chevron too, as a hint of what a tap does.
     val titlePresses = remember { MutableInteractionSource() }
     val held by titlePresses.collectIsPressedAsState()
@@ -352,6 +356,9 @@ private fun TopRow(
         }
     }
     val showChevron = onTitleClick != null && animate && revealed
+    // While it folds away it stays what it was, although the title may do something else already.
+    val icon = remember { arrayOf(AppIcons.ChevronLeft) }
+    if (showChevron) icon[0] = titleHint?.icon ?: AppIcons.ChevronLeft
     val titleClick = if (onTitleClick != null) {
         Modifier.clickable(
             interactionSource = titlePresses,
@@ -361,7 +368,9 @@ private fun TopRow(
             onClickLabel = clickLabel,
         ) {
             // Go back at once. The chevron slides in while the screen is already sliding away.
-            leaving = animate
+            val leaves = titleHint?.leaves != false
+            leaving = animate && leaves
+            if (!leaves) revealed = false
             onTitleClick()
         }
     } else {
@@ -411,7 +420,7 @@ private fun TopRow(
                         },
                     ) {
                         Icon(
-                            imageVector = titleHint?.icon ?: AppIcons.ChevronLeft,
+                            imageVector = icon[0],
                             contentDescription = null,
                             tint = colors.accent,
                             modifier = Modifier.padding(end = 14.dp).size(28.dp),

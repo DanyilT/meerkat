@@ -253,18 +253,21 @@ private fun csvCell(value: String): String {
     return if (safe.any { it in ",\"\r\n" }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
 }
 
-/** Writes the report as plain text: title, date, details, then the table with aligned columns. */
+/**
+ * Writes the report as plain text: title, date, details, then the table with aligned columns. A cell that is very wide
+ * stands out of its column. Otherwise one of them would make every row of a long table as wide.
+ */
 fun Report.toText(): String = buildString {
     appendLine(displayTitle)
     if (description.isNotBlank()) appendLine(description)
     appendLine(formatReportDateUtc(createdAt))
     appendLine("SHA-256 ${contentHash()}")
     appendLine()
-    val labelWidth = details.maxOfOrNull { it.first.length } ?: 0
+    val labelWidth = (details.maxOfOrNull { it.first.length } ?: 0).coerceAtMost(MAX_ALIGNED)
     details.forEach { (label, value) -> appendLine("${label.padEnd(labelWidth)}  $value") }
     if (details.isNotEmpty()) appendLine()
     val table = (listOf(columns) + rows).map { row -> row.map(::oneLine) }
-    val widths = columns.indices.map { column -> table.maxOf { it[column].length } }
+    val widths = columns.indices.map { column -> table.maxOf { it[column].length }.coerceAtMost(MAX_ALIGNED) }
     table.forEachIndexed { index, row ->
         appendLine(row.mapIndexed { column, cell -> cell.padEnd(widths[column]) }.joinToString("  ").trimEnd())
         if (index == 0) appendLine(widths.joinToString("  ") { "-".repeat(it) })
@@ -273,6 +276,9 @@ fun Report.toText(): String = buildString {
 
 private fun oneLine(value: String) = value.replace('\n', ' ').replace('\r', ' ')
 
+/** The widest that a column of text gets for the sake of a single cell. */
+private const val MAX_ALIGNED = 100
+
 /** A date and time for the screen, in the user's time zone: "2026-11-16 14:30". */
 fun formatReportDate(millis: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(millis))
 
@@ -280,7 +286,10 @@ fun formatReportDate(millis: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm"
 fun formatReportDateUtc(millis: Long): String = utcFormat("yyyy-MM-dd HH:mm:ss").format(Date(millis)) + " UTC"
 
 /** A file name for an export, without the extension, with the scan time in UTC: "meerkat-lan-20261116-133005Z". */
-fun Report.fileName(): String = "meerkat-${kind.code}-" + utcFormat("yyyyMMdd-HHmmss").format(Date(createdAt)) + "Z"
+internal fun reportFileName(kind: ReportKind, createdAt: Long): String = "meerkat-${kind.code}-${fileDate(createdAt)}"
+
+/** A time as it stands in the name of a file, in UTC: "20261116-133005Z". */
+internal fun fileDate(millis: Long): String = utcFormat("yyyyMMdd-HHmmss").format(Date(millis)) + "Z"
 
 private fun utcFormat(pattern: String) =
     SimpleDateFormat(pattern, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }

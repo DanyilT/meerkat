@@ -3,7 +3,6 @@ package com.danyt.meerkat.feature.nearby
 import android.app.Activity
 import android.content.Context
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.makers.MakerLookup
@@ -22,12 +21,10 @@ import com.danyt.meerkat.core.nearby.WifiConnection
 import com.danyt.meerkat.core.nearby.WifiNetwork
 import com.danyt.meerkat.core.nearby.WifiScanner
 import com.danyt.meerkat.core.permission.hasPermission
-import com.danyt.meerkat.core.reports.Report
-import com.danyt.meerkat.core.reports.ReportHashes
 import com.danyt.meerkat.core.reports.ReportStore
+import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.SettingsRepository
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,10 +50,10 @@ class NearbyViewModel(
     bluetoothScanner: BluetoothScanner,
     cellReader: CellReader,
     nfcReader: NfcReader,
-    private val reportStore: ReportStore,
+    reportStore: ReportStore,
     private val settingsRepository: SettingsRepository,
     makerList: MakerList? = null,
-) : ViewModel() {
+) : ReportingViewModel(reportStore) {
     private val appContext = context.applicationContext
 
     val wifi = WifiController(wifiScanner, appContext, viewModelScope)
@@ -104,9 +101,6 @@ class NearbyViewModel(
     /** The downloaded maker list, to name who registered an address; null when there is none. */
     val makers: StateFlow<MakerLookup?> = makerList?.lookup ?: MutableStateFlow(null)
 
-    /** Fingerprints of saved and exported reports, for spotting copies. */
-    val reportHashes: StateFlow<ReportHashes> = reportStore.hashes
-
     init {
         // As they were when the screen opened, so the first frame already has them. Later the filter only changes here.
         settingsRepository.latest.let {
@@ -115,7 +109,6 @@ class NearbyViewModel(
             bluetooth.setFilterOnMap(it.bluetoothFilterOnMap)
             nfc.setCardDetailsAllowed(it.showCardDetails)
         }
-        viewModelScope.launch { reportStore.load() }
         makerList?.let { viewModelScope.launch { it.load() } }
         viewModelScope.launch {
             settingsRepository.settings.collect {
@@ -131,22 +124,6 @@ class NearbyViewModel(
         viewModelScope.launch { settingsRepository.setHideUnnamedBluetooth(hide) }
     }
 
-    /** Saves [report] in the app, then gives [onResult] the stored copy, or null when storing failed. */
-    fun saveReport(report: Report, onResult: (stored: Report?) -> Unit) {
-        viewModelScope.launch {
-            val stored = try {
-                reportStore.save(report)
-            } catch (_: IOException) {
-                null
-            }
-            onResult(stored)
-        }
-    }
-
-    /** Remembers that the report with this fingerprint was exported to a file. */
-    fun markExported(hash: String) {
-        viewModelScope.launch { reportStore.markExported(hash) }
-    }
 
     private companion object {
         const val FILTER_SAVE_DELAY_MILLIS = 500L

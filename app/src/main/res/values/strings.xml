@@ -1014,6 +1014,7 @@
     <string name="report_export_csv_description">The table only, for a spreadsheet.</string>
     <string name="report_export_json">Export as JSON</string>
     <string name="report_export_json_description">Everything, and it can be imported again.</string>
+    <string name="reports_export_json_large">Everything, but this is too much to import again from one file.</string>
     <string name="report_export_note">Exported files are not encrypted.</string>
     <string name="report_export_duplicate">You exported this report before. Exported files are not encrypted.</string>
     <string name="report_save_duplicate">Already in Reports. Tap to save a copy.</string>
@@ -1047,6 +1048,7 @@
     <string name="report_delete_title">Delete Report?</string>
     <string name="report_delete_message">This cannot be undone.</string>
     <string name="report_missing">This report no longer exists.</string>
+    <string name="report_unreadable">This report cannot be read right now. If it stays like that, its file is damaged.</string>
     <string name="report_saved_on">Scanned</string>
     <string name="report_fingerprint">SHA-256</string>
     <string name="report_tool">Tool</string>
@@ -1104,8 +1106,33 @@
     <string name="report_netcat_hex">hex %1$s</string>
     <string name="reports_import">Import</string>
     <string name="reports_import_failed">Import Failed</string>
-    <string name="reports_import_unreadable">The file could not be read, or it is larger than 2 MB.</string>
-    <string name="reports_import_not_report">This is not a report exported as JSON from Meerkat.</string>
+    <string name="reports_import_unreadable">The file could not be read, or it is too large.</string>
+    <string name="reports_import_not_report">This is not a report that Meerkat has exported as JSON, nor a ZIP file with such reports.</string>
+    <string name="reports_importing">Importing…</string>
+    <string name="reports_import_done">Import Finished</string>
+    <plurals name="reports_imported">
+        <item quantity="one">%1$d report was imported.</item>
+        <item quantity="other">%1$d reports were imported.</item>
+    </plurals>
+    <plurals name="reports_import_known">
+        <item quantity="one">%1$d was saved already.</item>
+        <item quantity="other">%1$d were saved already.</item>
+    </plurals>
+    <plurals name="reports_import_others">
+        <item quantity="one">%1$d file was left out: it is no report exported as JSON, or too large.</item>
+        <item quantity="other">%1$d files were left out: they are no reports exported as JSON, or too large.</item>
+    </plurals>
+    <string name="reports_import_cut">The rest of the file was left out: it is damaged, or there is too much in it.</string>
+    <string name="reports_import_full">The rest could not be stored on this device. Is there enough room?</string>
+    <string name="reports_selected">%1$d Selected</string>
+    <string name="reports_select">select it</string>
+    <string name="reports_unselect">take it out of the selection</string>
+    <string name="reports_select_section">select all of %1$s</string>
+    <string name="reports_select_all">Select All</string>
+    <string name="reports_select_end">end the selection</string>
+    <string name="reports_export_several">Export %1$d Reports</string>
+    <string name="reports_export_zip">All of them go into one ZIP file. Exported files are not encrypted.</string>
+    <string name="reports_delete_several">Delete %1$d Reports?</string>
     <string name="reports_empty_title">No Reports</string>
     <string name="reports_empty_message">Save a report from a tool with the report button, or import one that was exported as JSON.</string>
     <string name="reports_footer">Reports are stored encrypted on this device and are not backed up.</string>
@@ -1133,7 +1160,7 @@
     <string name="intro_ports_custom">Your own list, such as 22, 80, 8000-8010.</string>
     <string name="intro_ports_features">Results show each open port with the service that usually runs there, which is a guess from the port number. Tap a port to read what it is for, or the tool next to it to go on there. Hold it to copy it. To scan something else, tap the card with the host.</string>
     <string name="intro_reports_what">Keeps the scan results you saved from the other tools.</string>
-    <string name="intro_reports_features">Open a report to give it your own title and notes, export it, or delete it. The plus button imports a report that was exported as JSON. Hold a value to copy it.</string>
+    <string name="intro_reports_features">Open a report to give it your own title and notes, export it, or delete it. Hold one to select it, and tap others to export or delete all of them at once. The plus button imports what was exported as JSON. Hold a value to copy it.</string>
     <string name="intro_reports_encrypted">Saved reports are encrypted with a key that never leaves this device, and they are not backed up. Exported files are not encrypted.</string>
     <string name="settings_help">Help</string>
     <string name="settings_help_footer">Each screen explains itself the first time you open it. The info button at the top of a screen shows it again.</string>
@@ -1279,6 +1306,8 @@
     <string name="news_fonts_text">OpenDyslexic and Lexend, next to the font of your device.</string>
     <string name="news_dns">Your Own DNS Servers</string>
     <string name="news_dns_text">Save them once, and pick them in DNS Lookup and for the names in a scan.</string>
+    <string name="news_selection">Several Reports at Once</string>
+    <string name="news_selection_text">Hold a report to select it, then tap others. Export all of them as one ZIP file, or delete them.</string>
     <string name="news_talkback">Better with a Screen Reader</string>
     <string name="news_talkback_text">Every page works with TalkBack, which also reads the terminal and what comes in there.</string>
     <string name="news_012">The terminal</string>
@@ -2056,7 +2085,7 @@
     <string name="shell_device_about">Name one section or several, such as screen, battery, chip, wireless, sensors, or security.</string>
     <string name="shell_device_no_section">“%1$s” is no section. There are: %2$s.</string>
     <string name="shell_report">Save the last output, and saved reports</string>
-    <string name="shell_report_about">“report” lists the saved reports with their numbers, and the other forms take such a number. “report save” keeps what the last command found, encrypted in the app, as the table that the tool of the same name makes. At the end of a line it does the same: scan | report save. “report export” writes it to a file that you choose, as text, csv, or json, and with a number a saved report. “report import” takes one back that was exported as json. An empty title or note, as \"\", takes it away.</string>
+    <string name="shell_report_about">“report” lists the saved reports with their numbers, and the other forms take such a number. “report save” keeps what the last command found, encrypted in the app, as the table that the tool of the same name makes. At the end of a line it does the same: scan | report save. “report export” writes it to a file that you choose, as text, csv, or json, and with a number a saved report. With several numbers, or “all”, they go into one ZIP file. “report import” takes back what was exported as json. An empty title or note, as \"\", takes it away.</string>
     <string name="shell_report_none">No reports are saved.</string>
     <string name="shell_report_nothing">There is no output to save.</string>
     <string name="shell_report_command">Command</string>

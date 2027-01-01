@@ -59,6 +59,7 @@ import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.permission.openAndroidPage
+import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.shell.AppPlace
 import com.danyt.meerkat.feature.home.FeaturesScreen
@@ -578,13 +579,16 @@ fun AppNavHost(
         }
         screen(Routes.REPORTS) {
             val viewModel: ReportsViewModel = viewModel(
-                factory = viewModelFactory { initializer { ReportsViewModel(container.reportStore) } },
+                factory = viewModelFactory {
+                    initializer { ReportsViewModel(container.reportStore, container.reportImport) }
+                },
             )
             ReportsScreen(
                 viewModel = viewModel,
                 intros = container.intros,
                 onBack = back,
                 onOpenReport = { open(Routes.report(it)) },
+                onEditReport = { open(Routes.report(it, isEdited = true)) },
             )
         }
         screen(Routes.REPORT) { entry ->
@@ -592,7 +596,8 @@ fun AppNavHost(
             val viewModel: ReportViewModel = viewModel(
                 factory = viewModelFactory { initializer { ReportViewModel(container.reportStore, id) } },
             )
-            ReportScreen(viewModel = viewModel, onBack = back)
+            val isEdited = entry.arguments?.getString(Routes.ARG_EDIT) != null
+            ReportScreen(viewModel = viewModel, startsEditing = isEdited, onBack = back)
         }
 
         screen(Routes.TOOLS) {

@@ -1,7 +1,6 @@
 package com.danyt.meerkat.core.reports
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -27,46 +27,78 @@ import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.LocalSheetClose
 import com.danyt.meerkat.core.design.Note
+import com.danyt.meerkat.core.storage.CreateFile
+import com.danyt.meerkat.core.storage.NewFile
 import com.danyt.meerkat.core.storage.writeChosenFile
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * The choices for a report: keep it in the app, or write it to a file the user picks.
+ * The choices for reports: write them to a file the user picks, or keep one in the app that a tool has just made.
  *
  * Exports go through the system file picker, so the app needs no storage permission and the user decides
  * where the file lands. Exported files are not encrypted.
  *
- * The sheet uses the report's fingerprint to spot copies: it asks before saving a report that is already in
- * the app, and says so when the report was exported before.
+ * The fingerprint of a single report helps to spot copies: the sheet asks before saving one that is already in
+ * the app, and says so when it was exported before.
  *
+ * This has to be there while the sheet is closed, too. So the answer of the file picker arrives also when Android has
+ * ended the app meanwhile, and the user hears about a file that could not be written after they have closed the sheet.
+ *
+ * @param visible whether the sheet is open.
+ * @param reports what to export. Several go into one ZIP file. Without any there is no sheet. Null while the app is
+ *   still finding out, as it has to when it was ended meanwhile.
  * @param hashes the fingerprints of saved and exported reports, from [ReportStore.hashes].
- * @param onExported called with the report's fingerprint after it was written to a file.
+ * @param onExported called with the fingerprints of the reports after they were written to a file. An open sheet closes
+ *   then.
  * @param onSave saves the report inside the app. The sheet closes itself afterwards. Null hides that choice,
- *   for a report opened from the app.
+ *   for reports that are saved already.
  */
 @Composable
 fun ReportSheet(
-    report: Report,
+    visible: Boolean,
+    reports: List<Exportable>?,
     hashes: ReportHashes,
     onDismiss: () -> Unit,
-    onExported: (hash: String) -> Unit,
+    onExported: (hashes: List<String>) -> Unit,
     onSave: (() -> Unit)? = null,
-) = ReportSheet(report, rememberExport(report, onExported), hashes, onDismiss, onSave)
+) {
+    val isOpen = visible && !reports.isNullOrEmpty()
+    val export = rememberExport(isOpen, reports, onExported)
+    if (isOpen) {
+        OpenReportSheet(reports.orEmpty(), export, hashes, onDismiss, onSave)
+    } else if (export.written == false) {
+        ConfirmDialog(
+            title = stringResource(R.string.report_export_failed_title),
+            message = stringResource(R.string.report_export_failed_message),
+            confirmLabel = stringResource(R.string.action_ok),
+            dismissLabel = null,
+            onConfirm = { export.written = null },
+            onDismiss = { export.written = null },
+        )
+    }
+}
 
 @Composable
-private fun ReportSheet(
-    report: Report,
+private fun OpenReportSheet(
+    reports: List<Exportable>,
     export: ReportExport,
     hashes: ReportHashes,
     onDismiss: () -> Unit,
     onSave: (() -> Unit)?,
 ) {
-    val hash = remember(report) { report.contentHash() }
+    val hash = reports.singleOrNull()?.hash
     // Kept outside of the sheet, which is replaced by one of another shape when the device is turned.
     var confirmCopy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     val done = saved || export.written == true
-    BottomSheet(onDismiss = onDismiss, title = stringResource(R.string.report_sheet_title)) {
+    val title = if (hash != null) {
+        stringResource(R.string.report_sheet_title)
+    } else {
+        stringResource(R.string.reports_export_several, reports.size)
+    }
+    BottomSheet(onDismiss = onDismiss, title = title) {
         // Closes the sheet with its animation. Removing it directly would make it vanish.
         val close = LocalSheetClose.current
         LaunchedEffect(done) { if (done) close() }
@@ -80,8 +112,10 @@ private fun ReportSheet(
         val alreadySaved = hash in hashes.saved
         ReportChoices(
             alreadySaved = alreadySaved,
+            comesBack = remember(reports) { canComeBack(reports) },
             note = when {
                 export.written == false -> R.string.report_export_failed
+                hash == null -> R.string.reports_export_zip
                 hash in hashes.exported -> R.string.report_export_duplicate
                 else -> R.string.report_export_note
             },
@@ -121,8 +155,8 @@ fun ToolReportSheet(
     report: () -> Report,
     hashes: ReportHashes,
     onDismiss: () -> Unit,
-    onExported: (hash: String) -> Unit,
-    onSave: (Report, onResult: (Report?) -> Unit) -> Unit,
+    onExported: (hashes: List<String>) -> Unit,
+    onSave: (Report, onResult: (SavedReport?) -> Unit) -> Unit,
     onOpenReport: (id: String) -> Unit,
 ) {
     var savedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -130,33 +164,21 @@ fun ToolReportSheet(
     // Cut to what a report file may hold, so the copy saved, exported, and checked for copies is one that can be read
     // back.
     val snapshot = remember(visible) { if (visible) report().withinLimits() else null }
-    // Outside of the sheet, so the answer of the file picker arrives also when Android ended the app meanwhile, and a
-    // file that takes long is still written after the sheet is closed.
-    val export = rememberExport(snapshot, onExported)
-    if (snapshot != null) {
-        ReportSheet(
-            report = snapshot,
-            export = export,
-            hashes = hashes,
-            onDismiss = onDismiss,
-            onSave = {
+    ReportSheet(
+        visible = visible,
+        reports = remember(snapshot) { listOfNotNull(snapshot?.exportable()) },
+        hashes = hashes,
+        onDismiss = onDismiss,
+        onExported = onExported,
+        onSave = {
+            if (snapshot != null) {
                 onSave(snapshot) { stored ->
                     savedId = stored?.id
                     failed = stored == null
                 }
-            },
-        )
-    }
-    if (snapshot == null && export.written == false) {
-        ConfirmDialog(
-            title = stringResource(R.string.report_export_failed_title),
-            message = stringResource(R.string.report_export_failed_message),
-            confirmLabel = stringResource(R.string.action_ok),
-            dismissLabel = null,
-            onConfirm = { export.written = null },
-            onDismiss = { export.written = null },
-        )
-    }
+            }
+        },
+    )
     savedId?.let { id ->
         ConfirmDialog(
             title = stringResource(R.string.report_saved_title),
@@ -183,10 +205,15 @@ fun ToolReportSheet(
     }
 }
 
-/** The rows of the sheet, with [note] below them. [onSave] is null for a report that is opened from the app. */
+/**
+ * The rows of the sheet, with [note] below them.
+ *
+ * @param comesBack whether what is exported as JSON can be imported again as a whole.
+ */
 @Composable
 private fun ReportChoices(
     alreadySaved: Boolean,
+    comesBack: Boolean,
     @StringRes note: Int,
     export: ReportExport,
     onSave: (() -> Unit)?,
@@ -207,81 +234,79 @@ private fun ReportChoices(
             title = stringResource(R.string.report_export_text),
             subtitle = stringResource(R.string.report_export_text_description),
             titleColor = accent,
-            onClick = export.asText,
+            onClick = { export.start(ReportFormat.Text) },
         )
         GroupedRow(
             title = stringResource(R.string.report_export_csv),
             subtitle = stringResource(R.string.report_export_csv_description),
             titleColor = accent,
-            onClick = export.asCsv,
+            onClick = { export.start(ReportFormat.Csv) },
         )
         GroupedRow(
             title = stringResource(R.string.report_export_json),
-            subtitle = stringResource(R.string.report_export_json_description),
+            subtitle = stringResource(
+                if (comesBack) R.string.report_export_json_description else R.string.reports_export_json_large,
+            ),
             titleColor = accent,
-            onClick = export.asJson,
+            onClick = { export.start(ReportFormat.Json) },
         )
         Note(stringResource(note), Modifier.padding(horizontal = 16.dp).padding(top = 10.dp))
     }
 }
 
 /**
- * Writes a report to a file the user picks, in one of three formats.
+ * Writes reports to a file the user picks, in the format that it is [started][start] with.
  *
  * @property written whether that worked the last time, or null while nothing has been written.
  */
-private class ReportExport(
-    written: MutableState<Boolean?>,
-    val asText: () -> Unit,
-    val asCsv: () -> Unit,
-    val asJson: () -> Unit,
-) {
+private class ReportExport(written: MutableState<Boolean?>, val start: (ReportFormat) -> Unit) {
     var written: Boolean? by written
 }
 
-/** Exports [report], and counts a file that was picked while there is none as one that could not be written. */
-@Composable
-private fun rememberExport(report: Report?, onExported: (hash: String) -> Unit): ReportExport {
-    val written = remember(report) { mutableStateOf<Boolean?>(null) }
-    val onWritten = {
-        if (report != null) onExported(report.contentHash())
-        written.value = true
-    }
-    val onFailed = { written.value = false }
-    val toText = rememberExporter("text/plain", onWritten, onFailed) { report?.toText() }
-    val toCsv = rememberExporter("text/csv", onWritten, onFailed) { report?.toCsv() }
-    val toJson = rememberExporter("application/json", onWritten, onFailed) { report?.toJson() }
-    val name = report?.fileName().orEmpty()
-    return ReportExport(written, { toText("$name.txt") }, { toCsv("$name.csv") }, { toJson("$name.json") })
-}
-
 /**
- * Returns a function that asks the user where to save a file of [mimeType], given a suggested name, and writes
- * [content] there. Without content the file counts as failed. Backing out of the picker reports nothing.
+ * Exports [reports], and counts a file that was picked while there are none as one that could not be written. While
+ * they are null, it waits for them. Backing out of the picker changes nothing.
  *
- * @param onWritten called when the file is written, as it was when that began: for the report that is in the file.
- * @param onFailed called when it is not, as it is by then: for whatever is on the screen.
+ * @param isOpen whether the sheet is open. What it has shown is forgotten with it.
  */
 @Composable
-private fun rememberExporter(
-    mimeType: String,
-    onWritten: () -> Unit,
-    onFailed: () -> Unit,
-    content: () -> String?,
-): (String) -> Unit {
+private fun rememberExport(
+    isOpen: Boolean,
+    reports: List<Exportable>?,
+    onExported: (hashes: List<String>) -> Unit,
+): ReportExport {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val currentContent by rememberUpdatedState(content)
-    val currentOnWritten by rememberUpdatedState(onWritten)
-    val currentOnFailed by rememberUpdatedState(onFailed)
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mimeType)) { uri ->
-        if (uri != null) {
-            val text = currentContent()
-            val tellWritten = currentOnWritten
-            scope.launch {
-                if (text != null && writeChosenFile(context, uri, text)) tellWritten() else currentOnFailed()
+    val hashes = remember(reports) { reports?.map { it.hash } }
+    val written = remember(isOpen, hashes) { mutableStateOf<Boolean?>(null) }
+    val currentWritten by rememberUpdatedState(written)
+    val currentReports by rememberUpdatedState(reports)
+    val currentOnExported by rememberUpdatedState(onExported)
+    // Android can end the app while the user is choosing a place.
+    var format by rememberSaveable { mutableStateOf(ReportFormat.Text) }
+    var isPicking by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(CreateFile()) { uri ->
+        isPicking = false
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            // What goes into the file is what there is now, also when that is something else by the end.
+            val chosen = snapshotFlow { currentReports }.filterNotNull().first()
+            val own = currentWritten
+            val tell = currentOnExported
+            if (chosen.isNotEmpty() && writeChosenFile(context, uri, reportFile(chosen, format).write)) {
+                tell(chosen.map { it.hash })
+                own.value = true
+            } else {
+                currentWritten.value = false
             }
         }
     }
-    return { fileName -> launcher.launch(fileName) }
+    return ReportExport(written) { chosen ->
+        // A second tap before the picker comes up would have both files written in the same format.
+        if (isPicking) return@ReportExport
+        isPicking = true
+        format = chosen
+        val file = reportFile(reports.orEmpty(), chosen)
+        picker.launch(NewFile(file.name, file.type))
+    }
 }
