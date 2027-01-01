@@ -7,15 +7,15 @@ An open-source Android toolkit for looking at networks and radios: find devices 
 ports, see the Wi-Fi networks, Bluetooth devices, mobile cells, and NFC tags around you, and run everyday
 network tools. No root, no account, no ads, and no tracking.
 
-[![Five screens: a dashboard with tiles in three sizes, a network scan in the terminal, the Wi-Fi networks around, a program over SSH, and a LAN scan](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/small/hero.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/hero.webp)
+[![Five screens: a dashboard with tiles in three sizes, a device of the network on a sheet with its open ports, the Wi-Fi networks around, a menu with tools for a host in the terminal, and a look inside the phone](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/hero.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/hero.webp)
 
 > [!TIP]  
 > Status: **beta**. Android 7.0 or newer.
 
 ## What it does
 
-- **LAN scanner.** Finds the devices on your network by ping, TCP, and UDP, with names from DNS, mDNS, and NetBIOS. Quick, Full, and Custom profiles. Each device has its own page with a port scan, and with Wake-on-LAN when its MAC address is known.
-- **Port scanner.** TCP or UDP, on common ports, 1 to 1024, or your own list, with service names.
+- **LAN scanner.** Finds the devices on your network by ping, TCP, and UDP, with names from DNS, mDNS, and NetBIOS. Quick, Full, and Custom profiles. The list can be searched, and says what is new since the last scan. A tap on a device shows its ports, a port scan, the tools that fit, and Wake-on-LAN when its MAC address is known.
+- **Port scanner.** TCP or UDP, on common ports, 1 to 1024, or your own list, with service names and what each port is usually for.
 - **Nearby.**
   - Wi-Fi: networks in range, a channel chart, filters, and access point details.
   - Bluetooth: classic and Low Energy devices.
@@ -30,17 +30,19 @@ network tools. No root, no account, no ads, and no tracking.
   - Passwords and private keys are encrypted, and only your fingerprint, face, or screen lock opens them.
 - **Terminal.** All tools as commands: `scan`, `ping`, `dig`, `whois`, `nc`, `wifi`, `ssh`, `report`, `settings`, and more, with the options you know from elsewhere. Everything else goes to the shell that comes with Android.
   - Suggestions above the keyboard, Tab, a history to search with Ctrl+R, pipes, and files.
+  - Tap an address, a network, or a domain in the text to go on with it, and search the text. In SSH and Telnet too.
   - Save what you type often and put it on a key of its own, for SSH and Telnet too.
   - Rather type than tap? The app can open with the terminal instead of the dashboard.
 - **Tools.**
   - Device info: a phone you can look inside, layer by layer.
   - Speed test: over the internet, or between two phones on the same Wi-Fi.
-  - Network checks: ping, traceroute, DNS lookup, whois, and Wake-on-LAN.
+  - Network checks: ping, traceroute, DNS lookup, whois, and Wake-on-LAN. DNS servers of your own can be saved.
   - Telnet: a full terminal, with colors, scrolling, and the keys phone keyboards lack.
   - Netcat: raw TCP and UDP, as text or hex. Connect to a port, or wait for others on one.
 - **Links between them.** An open port opens in SSH, Telnet, Netcat, or the browser, whichever fits. A host found on the way goes to a port scan, ping, traceroute, DNS lookup, or Whois. The fields are filled in, and nothing starts by itself.
-- **Reports.** Save any result, encrypted, inside the app. Export it as text, CSV, or JSON, or import a JSON report back.
-- A dashboard you can arrange, light and dark themes, and an accent color of your choice.
+- **Search.** One field finds tools, settings, ports, servers, and the devices of the last scan. Type an address or a name, and it offers the tools that fit.
+- **Reports.** Save any result, encrypted, inside the app. Export one or several as text, CSV, or JSON, and import JSON reports back.
+- A dashboard you can arrange, light and dark themes, an accent color of your choice, and two fonts that are easier to read: OpenDyslexic and Lexend. All of it works with a screen reader.
 
 Some things need a rooted phone, so they are not here: SYN scans, reading the ARP table (MAC addresses of every device), controlling hotspot clients, and Wi-Fi monitor mode.
 
@@ -48,19 +50,19 @@ Some things need a rooted phone, so they are not here: SYN scans, reading the AR
 
 Each picture leads to a large one that you can zoom into. The names, addresses, and values in them are invented.
 
-| Terminal | Dashboard, reports, settings | LAN and port scanner, hotspot |
+| Dashboard, search, settings | LAN and port scanner, hotspot | Nearby |
 |---|---|---|
-| [![The terminal: a network scan, DNS and Whois, Wi-Fi networks, saved commands, ping and traceroute, pipes, a QR code, and F keys](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/small/terminal.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/terminal.webp) | [![Dashboard, reports, and settings](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/small/dashboard.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/dashboard.webp) | [![LAN scanner, port scanner, and hotspot](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/scanners.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/scanners.webp) |
+| [![The dashboard, the search, fonts, reports, and settings](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/dashboard.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/dashboard.webp) | [![LAN scanner with a device on a sheet, port scanner, and hotspot](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/scanners.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/scanners.webp) | [![Wi-Fi networks, Bluetooth devices, mobile cells, and NFC tags](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/nearby.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/nearby.webp) |
 
-| Nearby | Tools | SSH, Telnet, Netcat |
+| Terminal | SSH, Telnet, Netcat | Tools |
 |---|---|---|
-| [![Wi-Fi networks, Bluetooth devices, mobile cells, and NFC tags](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/nearby.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/nearby.webp) | [![Device info, speed test, ping, traceroute, DNS lookup, whois, and Wake-on-LAN](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/tools.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/tools.webp) | [![SSH, Telnet, and Netcat](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/terminals.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/terminals.webp) |
+| [![The terminal: a menu for a tapped host, search, Wi-Fi networks, saved commands, ping and traceroute, a network scan, a QR code, and pipes](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/terminal.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/terminal.webp) | [![SSH, Telnet, and Netcat](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/terminals.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/terminals.webp) | [![Device info, speed test, ping, traceroute, DNS lookup, whois, and Wake-on-LAN](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/tools.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/tools.webp) |
 
-| Light and dark | Held sideways | On six devices |
+| Every screen, light | Every screen, dark | Held sideways |
 |---|---|---|
-| [![Charts, tiles, and other parts of the app, light and dark side by side](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/small/elements.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.1/overview/elements.webp) | [![Screens held sideways, light and dark](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/small/sideways.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/sideways.webp) | [![The main screens on four phones, a foldable, and a tablet](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/small/phones-light.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/phones-light.webp) |
+| [![Every screen of the app in the light theme](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/all-light.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/all-light.webp) | [![Every screen of the app in the dark theme](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/all-dark.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/all-dark.webp) | [![Screens held sideways, light and dark](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/sideways.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/sideways.webp) |
 
-[![The app on four phones, a foldable, and a tablet](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/small/devices.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.2/overview/devices.webp)
+[![The app on four phones, a foldable, and a tablet](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/small/devices.webp)](https://raw.githubusercontent.com/DanyilT/meerkat/screenshots/v0.1.3/overview/devices.webp)
 
 > [!NOTE]  
 > Every screen, also of earlier versions, is on the [`screenshots`](https://github.com/DanyilT/meerkat/tree/screenshots) branch. To clone the repository without them, use `git clone --single-branch`.
@@ -76,7 +78,7 @@ Each picture leads to a large one that you can zoom into. The names, addresses, 
   - SSH: the server you enter, encrypted all the way.
   - Telnet and Netcat: the host you enter. Neither is encrypted.
   - Terminal: the same as the tools its commands belong to. Android's own commands go where you send them.
-- Saved reports and SSH servers are encrypted (AES-256-GCM) with a key kept in the Android Keystore. Passwords and private keys have a second one, which Android only lets the app use after you have confirmed that it is you. The commands you save and the lines you enter in the terminal are encrypted like the reports, and remembering those lines can be turned off. Nothing is backed up to the cloud. Exported files are plain files, so they are not encrypted.
+- Saved reports and SSH servers are encrypted (AES-256-GCM) with a key kept in the Android Keystore. Passwords and private keys have a second one, which Android only lets the app use after you have confirmed that it is you. The commands you save, the lines you enter in the terminal, and the names of the hosts you used last are encrypted like the reports. Remembering the lines and the hosts can be turned off. Nothing is backed up to the cloud. Exported files are plain files, so they are not encrypted.
 
 **Privacy policy:** [privacy.html](https://danyilt.github.io/meerkat/privacy.html)  
 **Terms of use:** [terms.html](https://danyilt.github.io/meerkat/terms.html)
@@ -122,3 +124,7 @@ Some unit tests start the computer's own OpenSSH server on 127.0.0.1 for a momen
 ## License
 
 Copyright [Danyil Tymchuk](https://github.com/DanyilT). Licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). See [LICENSE](LICENSE).
+
+### Credits
+
+The two fonts that come with the app, OpenDyslexic and Lexend, are under the SIL Open Font License 1.1. Their licenses, and those of the libraries, are in the app under Settings > Credits.
