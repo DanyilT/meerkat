@@ -5,6 +5,7 @@ Pictures of the app, with a folder for each version. [The app itself](https://gi
 | Folder | What is in it |
 |---|---|
 | [`google-play`](google-play) | The pictures of the Google Play listing for phones, foldables, and tablets, with their alternative texts |
+| [`v0.1.3`](v0.1.3) | Every screen, and the main ones on six devices |
 | [`v0.1.2`](v0.1.2) | What is new or changed since 0.1.1, and the main screens on six devices |
 | [`v0.1.1`](v0.1.1) | What is new or changed since 0.1.0, and the main screens on six devices |
 | [`v0.1.0`](v0.1.0) | Every screen |
@@ -23,6 +24,28 @@ To clone the repository without these pictures:
 ```sh
 git clone --single-branch https://github.com/DanyilT/meerkat.git
 ```
+
+## v0.1.3
+
+Each picture leads to the large one.
+
+[![The app on four phones, a foldable, and a tablet, at the same scale](v0.1.3/overview/small/devices.webp)](v0.1.3/overview/devices.webp)
+
+| Dashboard, search, settings | LAN and port scanner, hotspot | Nearby |
+|---|---|---|
+| [![The dashboard, the search, fonts, reports, and settings](v0.1.3/overview/small/dashboard.webp)](v0.1.3/overview/dashboard.webp) | [![LAN scanner with a device on a sheet, port scanner, and hotspot](v0.1.3/overview/small/scanners.webp)](v0.1.3/overview/scanners.webp) | [![Wi-Fi, Bluetooth, mobile cells, and NFC](v0.1.3/overview/small/nearby.webp)](v0.1.3/overview/nearby.webp) |
+
+| Terminal | SSH, Telnet, Netcat | Tools |
+|---|---|---|
+| [![The terminal, with ten of its commands and menus](v0.1.3/overview/small/terminal.webp)](v0.1.3/overview/terminal.webp) | [![SSH, Telnet, and Netcat](v0.1.3/overview/small/terminals.webp)](v0.1.3/overview/terminals.webp) | [![Device info, speed test, ping, traceroute, DNS lookup, whois, and Wake-on-LAN](v0.1.3/overview/small/tools.webp)](v0.1.3/overview/tools.webp) |
+
+| Every screen, light | Every screen, dark | From 0.1.2 to 0.1.3 |
+|---|---|---|
+| [![Every screen in the light theme](v0.1.3/overview/small/all-light.webp)](v0.1.3/overview/all-light.webp) | [![Every screen in the dark theme](v0.1.3/overview/small/all-dark.webp)](v0.1.3/overview/all-dark.webp) | [![Screens before and after](v0.1.3/overview/small/before-and-after.webp)](v0.1.3/overview/before-and-after.webp) |
+
+| Six devices, light | Six devices, dark | Sideways |
+|---|---|---|
+| [![Phones, a foldable, and a tablet in the light theme](v0.1.3/overview/small/phones-light.webp)](v0.1.3/overview/phones-light.webp) | [![Phones, a foldable, and a tablet in the dark theme](v0.1.3/overview/small/phones-dark.webp)](v0.1.3/overview/phones-dark.webp) | [![Screens held sideways](v0.1.3/overview/small/sideways.webp)](v0.1.3/overview/sideways.webp) |
 
 ## v0.1.2
 
