@@ -52,28 +52,30 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 
 private val MenuShape = RoundedCornerShape(Corners.Menu)
 private val MenuGap = 4.dp
 private val MenuMaxHeight = 380.dp
+private val MenuMargin = 8.dp
 
 /**
  * A small list of choices that opens next to the element it belongs to. Place it inside the same Box as that
  * element. It opens below when there is room and above otherwise, a few dp away, lined up with the element's
- * right edge. Back or a tap outside closes it.
+ * right edge. Back or a tap outside closes it. A keyboard that is open stays open.
  *
  * @param maxHeight how tall it may get before it scrolls.
+ * @param atStart lines it up with the element's left edge instead, as for a word in a text.
  */
 @Composable
 fun Menu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     maxHeight: Dp = MenuMaxHeight,
+    atStart: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
-    DropDown(expanded, onDismiss) {
+    DropDown(expanded, onDismiss, atStart = atStart) {
         Column(
             modifier = Modifier
                 .width(IntrinsicSize.Max)
@@ -95,6 +97,7 @@ fun Menu(
  *
  * @param position where it stands, or null for the place of a menu.
  * @param origin the part of it that stays where it is while it opens.
+ * @param atStart see [Menu].
  */
 @Composable
 internal fun DropDown(
@@ -102,6 +105,7 @@ internal fun DropDown(
     onDismiss: () -> Unit,
     position: PopupPositionProvider? = null,
     origin: TransformOrigin = TransformOrigin.Center,
+    atStart: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val animate = AppTheme.animationsEnabled
@@ -113,11 +117,12 @@ internal fun DropDown(
     if (!state.currentState && !state.targetState) return
     val density = LocalDensity.current
     val gap = with(density) { MenuGap.roundToPx() }
+    val side = if (atStart) with(density) { MenuMargin.roundToPx() } else 0
     val top = WindowInsets.safeDrawing.getTop(density)
     Popup(
-        popupPositionProvider = position ?: remember(gap, top) { AttachedPosition(gap, top) },
+        popupPositionProvider = position ?: remember(gap, top, side) { AttachedPosition(gap, top, atStart, side) },
         onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true),
+        properties = PopupOverKeyboard,
     ) {
         transition.AnimatedVisibility(
             visible = { it },
@@ -127,7 +132,13 @@ internal fun DropDown(
                 EnterTransition.None
             },
             exit = if (animate) fadeOut(tween(110)) else ExitTransition.None,
-        ) { content() }
+        ) {
+            Box {
+                content()
+                // The second of two quick taps would do the same thing twice.
+                if (!expanded) TakesTaps()
+            }
+        }
     }
 }
 
@@ -179,25 +190,38 @@ fun MenuItem(
 }
 
 /**
- * Below the anchor when the menu fits there, otherwise above it, [gap] pixels away; right edges aligned. Where it
- * fits neither way it covers the anchor, starting [top] pixels from the top, below the status bar.
+ * Below the anchor when the menu fits there, otherwise above it, [gap] pixels away; right edges aligned, or the left
+ * ones with [atStart]. Where it fits neither way it starts [top] pixels from the top, below the status bar, and covers
+ * the anchor. With [atStart] it then stands next to it, where there is room. It stays [side] pixels away from the sides
+ * of the screen.
  */
-private class AttachedPosition(private val gap: Int, private val top: Int) : PopupPositionProvider {
+internal class AttachedPosition(
+    private val gap: Int,
+    private val top: Int,
+    private val atStart: Boolean,
+    private val side: Int,
+) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val x = (anchorBounds.right - popupContentSize.width)
-            .coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
+        val (width, height) = popupContentSize
+        val last = windowSize.width - width - side
+        val x = (if (atStart) anchorBounds.left else anchorBounds.right - width).coerceIn(side, maxOf(side, last))
         val below = anchorBounds.bottom + gap
-        val y = if (below + popupContentSize.height <= windowSize.height) {
-            below
-        } else {
-            (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(top)
+        val above = anchorBounds.top - gap - height
+        val after = anchorBounds.right + gap
+        val before = anchorBounds.left - gap - width
+        val middle = (anchorBounds.center.y - height / 2).coerceIn(top, maxOf(top, windowSize.height - height))
+        return when {
+            below + height <= windowSize.height -> IntOffset(x, below)
+            above >= top || !atStart -> IntOffset(x, above.coerceAtLeast(top))
+            after <= last -> IntOffset(after, middle)
+            before >= side -> IntOffset(before, middle)
+            else -> IntOffset(x, top)
         }
-        return IntOffset(x, y)
     }
 }
 

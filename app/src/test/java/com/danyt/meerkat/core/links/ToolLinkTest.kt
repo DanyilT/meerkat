@@ -182,4 +182,69 @@ class ToolLinkTest {
             assertEquals(it, emptyList<ToolLink>(), textLinks(it))
         }
     }
+
+    @Test
+    fun `a tap in a terminal is about addresses and domains`() {
+        fun host(text: String) = tappedUse(text)?.tools?.filterIsInstance<ToolLink.Ping>()?.singleOrNull()?.host
+        listOf(
+            "192.168.1.10", "fe80::1%wlan0", "example.com", "dns.google", "one.one.one.one", "nas.lan", "printer.local",
+            "router.home.arpa", "get.example.sh", "www.example.co.uk", "www.example.md", "пример.рф",
+            "xn--bcher-kva.example.xn--p1ai",
+        ).forEach { assertEquals(it, it, host(it)) }
+        assertEquals("example.com", host("example.com:443"))
+        assertEquals("example.com", host("example.com."))
+        assertEquals("10.0.0.0", host("10.0.0.0/24"))
+        assertEquals("2001:db8::1", host("[2001:db8::1]:53"))
+    }
+
+    @Test
+    fun `a web address is for the browser alone`() {
+        listOf("https://example.com/notes.txt", "http://10.0.0.1:8080", "HTTPS://a.com").forEach {
+            assertEquals(WordUse(ToolLink.Web(it), emptyList()), tappedUse(it))
+            assertEquals(WordUse(ToolLink.Web(it), emptyList()), selectedUse(" $it\n"))
+        }
+    }
+
+    @Test
+    fun `a host has the page that is most likely there`() {
+        fun page(text: String) = tappedUse(text)?.page?.url
+        assertEquals("https://example.com/", page("example.com"))
+        assertEquals("https://example.com/", page("example.com."))
+        assertEquals("https://example.com/a/b?c=1", page("example.com/a/b?c=1"))
+        assertEquals("http://192.168.1.1/", page("192.168.1.1"))
+        assertEquals("http://8.8.8.8/", page("8.8.8.8"))
+        assertEquals("http://nas.lan/", page("nas.lan"))
+        assertEquals("http://nas.lan:8080/", page("nas.lan:8080"))
+        assertEquals("https://10.0.0.1:8443/", page("10.0.0.1:8443"))
+        assertEquals("http://10.0.0.1:12345/", page("10.0.0.1:12345"))
+        assertEquals("there is no page on the port of SSH", "http://nas.lan/", page("nas.lan:22"))
+        assertEquals("nor on that of DNS with encryption", "http://1.1.1.1/", page("1.1.1.1:853"))
+        assertEquals("http://10.0.0.1/", page("10.0.0.1:0"))
+        assertEquals("http://[2001:db8::1]/", page("2001:db8::1"))
+        assertEquals("https://[2001:db8::1]/", page("[2001:db8::1]:443"))
+        listOf(
+            "10.0.0.0/24", "10.0.0.0/255.255.255.0", "fe80::1%wlan0", "0.0.0.0", "224.0.0.251", "_sip._tcp.example.com",
+            "00:00:5E:00:53:01",
+        ).forEach { assertNull(it, page(it)) }
+    }
+
+    @Test
+    fun `an address without a use for any tool can still be copied`() {
+        listOf(
+            "0.0.0.0", "255.255.255.255", "224.0.0.251", "fe80::1",
+            "00:00:5E:00:53:01", "00-00-5e-00-53-01", "0000.5e00.53ab",
+        ).forEach { assertEquals(it, WordUse(page = null, tools = emptyList()), tappedUse(it)) }
+    }
+
+    @Test
+    fun `other words with a dot in them are only words`() {
+        listOf(
+            "", ".", "..", "help", "notes.txt", "README.md", "build.sh", "libc.so", "id_rsa.pub", "network.target",
+            "meerkat-0.1.3.zip", "foo.test.py", "www.conf", "www.tar.gz", "/etc/resolv.conf", "./run.sh",
+            "www.access.log", "docs/ideas.md", "1.2.3", "17.0", "v0.1.3", "e.g.", "3.5ms", "com.example.app",
+            "com.google.android", "ro.build.id", "ro.product.model", "persist.sys.timezone", "Math.random",
+            "Meerkat.", "...", "example.com,",
+            "512719dabcde", "12:30:45", "a@example.com", "-rw-r--r--",
+        ).forEach { assertNull(it, tappedUse(it)) }
+    }
 }

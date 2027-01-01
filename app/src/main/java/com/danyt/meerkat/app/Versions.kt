@@ -19,6 +19,7 @@ val Versions = listOf(
             News(AppIcons.Eye, R.string.news_fonts, R.string.news_fonts_text, Routes.SETTINGS),
             News(AppIcons.ServerAdd, R.string.news_dns, R.string.news_dns_text, Routes.DNS_SERVERS),
             News(AppIcons.Reports, R.string.news_selection, R.string.news_selection_text, Routes.REPORTS),
+            News(AppIcons.Prompt, R.string.news_tap, R.string.news_tap_text, Routes.TERMINAL),
             News(AppIcons.Speaker, R.string.news_talkback, R.string.news_talkback_text),
         ),
     ),

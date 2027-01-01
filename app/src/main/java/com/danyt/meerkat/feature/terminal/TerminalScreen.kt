@@ -31,6 +31,7 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppPane
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.HideFromScreenshots
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
@@ -58,6 +59,7 @@ import com.danyt.meerkat.core.storage.CreateFile
 import com.danyt.meerkat.core.storage.NewFile
 import com.danyt.meerkat.core.storage.readChosenFile
 import com.danyt.meerkat.core.storage.writeChosenFile
+import com.danyt.meerkat.core.terminal.LinkUse
 import com.danyt.meerkat.core.terminal.PillKey
 import com.danyt.meerkat.core.terminal.TerminalPane
 import com.danyt.meerkat.core.terminal.TerminalViewState
@@ -109,6 +111,7 @@ fun TerminalScreen(
     // A new user is welcomed to the app first.
     val intro = rememberIntro(intros, IntroKeys.TERMINAL, after = IntroKeys.NEWS.takeIf { main != null })
     var showReport by remember { mutableStateOf(false) }
+    var isClearing by remember { mutableStateOf(false) }
     HideFromScreenshots(active = state.hidden)
     // What ends with this screen would end when the display goes dark.
     KeepScreenOn(state.needsScreen)
@@ -146,10 +149,33 @@ fun TerminalScreen(
             onType = session::type,
             onResize = { _, _ -> session.resized() },
             saved = viewModel.savedCommands,
-            onOpenLink = { onOpen(AppPlace.Link(it)) },
-            moreKeys = { inOneRow -> Suggestions(state, session::accept, session::stop, showsRunning = !inOneRow) },
+            onLink = { link -> commandFor(link)?.let(session::run) ?: onOpen(AppPlace.Link(link)) },
+            linkUse = if (state.running == null) LinkUse.Run else LinkUse.RunNext,
+            moreKeys = { inOneRow ->
+                Suggestions(
+                    state = state,
+                    onAccept = session::accept,
+                    onClear = { isClearing = true },
+                    onStop = session::stop,
+                    // What waits is always said, or the tap on it would seem to have done nothing.
+                    showsRunning = !inOneRow || state.next != null,
+                )
+            },
             // In the one row there are other keys as well, which must not slip away while they are used.
             moreKeysFor = { inOneRow -> if (inOneRow) state.running else state.suggestions to state.running },
+        )
+    }
+    if (isClearing) {
+        ConfirmDialog(
+            title = stringResource(R.string.terminal_forget_title),
+            message = stringResource(R.string.terminal_forget_message),
+            confirmLabel = stringResource(R.string.action_clear),
+            destructive = true,
+            onConfirm = {
+                isClearing = false
+                session.forgetLines()
+            },
+            onDismiss = { isClearing = false },
         )
     }
     ToolReport(
@@ -290,23 +316,35 @@ private class Asking {
     }
 }
 
-/** What the word at the cursor could become, for a tap. While a command runs, a key that ends it. */
+/**
+ * What the word at the cursor could become, for a tap. The commands that were entered last come first, with a key
+ * behind them that forgets all of those. While a command runs, a key that ends it.
+ */
 @Composable
 private fun RowScope.Suggestions(
     state: ShellState,
     onAccept: (String) -> Unit,
+    onClear: () -> Unit,
     onStop: () -> Unit,
     showsRunning: Boolean,
 ) {
     val running = state.running
     if (running == null) {
-        state.suggestions.forEach { word -> PillKey({ onAccept(word) }, word) }
+        state.suggestions.forEachIndexed { index, word ->
+            PillKey({ onAccept(word) }, word)
+            if (index == state.lately - 1) {
+                PillKey(onClear, stringResource(R.string.terminal_forget), icon = AppIcons.Trash)
+            }
+        }
         return
     }
     PillKey(onStop, stringResource(R.string.action_stop), active = true)
     if (showsRunning) {
         Text(
-            text = running.lineSequence().first(),
+            text = state.next.let { next ->
+                val now = running.lineSequence().first()
+                if (next == null) now else stringResource(R.string.terminal_running_then, now, next)
+            },
             style = AppTheme.typography.subhead,
             color = AppTheme.colors.secondaryLabel,
             maxLines = 1,
@@ -322,7 +360,8 @@ private const val SAVE_SIZE_AFTER_MILLIS = 600L
 private fun SuggestionsPreview() {
     AppTheme {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Suggestions(ShellState(suggestions = listOf("scan", "ping nas.lan", "help")), {}, {}, showsRunning = true)
+            val state = ShellState(suggestions = listOf("scan", "ping nas.lan", "help"), lately = 2)
+            Suggestions(state, onAccept = {}, onClear = {}, onStop = {}, showsRunning = true)
         }
     }
 }

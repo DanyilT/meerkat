@@ -31,6 +31,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -81,7 +82,16 @@ internal fun SideSheet(
     }
 
     // Also when the animation is cut short, as by turning the device: it is closed then all the same.
-    val close: () -> Unit = { scope.launch { slideTo(1f) }.invokeOnCompletion { currentOnDismiss() } }
+    var isClosing by remember { mutableStateOf(false) }
+    val sheetClose = SheetClose { then ->
+        if (isClosing) return@SheetClose
+        isClosing = true
+        scope.launch { slideTo(1f) }.invokeOnCompletion { cut ->
+            if (cut == null) then()
+            currentOnDismiss()
+        }
+    }
+    val close = { sheetClose() }
     LaunchedEffect(Unit) { slideTo(0f) }
 
     Dialog(
@@ -138,7 +148,7 @@ internal fun SideSheet(
                 shape = SideSheetShape,
                 hazeState = LocalBackdropHazeState.current,
             ) {
-                CompositionLocalProvider(LocalSheetClose provides close) {
+                CompositionLocalProvider(LocalSheetClose provides sheetClose) {
                     Column(Modifier.fillMaxSize().padding(top = if (typing) 6.dp else 18.dp, end = cameraWidth)) {
                         if (title != null) SheetTitle(title, titleStart, small = typing)
                         pinned?.invoke(this)

@@ -285,7 +285,7 @@ fun <T> Swap(
  * has made it go. What all of this is in, such as a button around its text, still gets the tap.
  */
 @Composable
-private fun BoxScope.TakesTaps() = Box(Modifier.matchParentSize().pointerInput(Unit) {})
+internal fun BoxScope.TakesTaps() = Box(Modifier.matchParentSize().pointerInput(Unit) {})
 
 /**
  * What a [Swap] shows. Most of what could change never does, so all that it takes to fade is only made for the first

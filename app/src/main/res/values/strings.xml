@@ -35,6 +35,9 @@
     <!-- Links from a result to another tool. -->
     <string name="link_open_in">Open In</string>
     <string name="link_open_in_section">Open in</string>
+    <string name="link_run_in">Run In</string>
+    <string name="link_run_in_section">Run in</string>
+    <string name="link_run_next_section">Run next in</string>
     <string name="link_open">Open %1$s</string>
     <string name="link_browser">Browser</string>
     <string name="link_open_browser">Open in Browser</string>
@@ -111,6 +114,7 @@
     <string name="password_hide">Hide the text</string>
     <string name="terminal_type">type</string>
     <string name="terminal_copy_all">Copy all text</string>
+    <string name="terminal_host">Choose what to do with %1$s</string>
     <plurals name="terminal_paste_title">
         <item quantity="one">Paste %1$d Line?</item>
         <item quantity="other">Paste %1$d Lines?</item>
@@ -348,7 +352,7 @@
     <string name="intro_telnet_what">Opens a terminal on another machine, as older routers, switches, and serial console servers still offer. It also talks to plain text services, such as a mail or web server: set the port and type.</string>
     <string name="intro_telnet_plain">Telnet has no encryption. For machines that offer SSH, use that instead.</string>
     <string name="intro_telnet_terminal_heading">The terminal</string>
-    <string name="intro_telnet_touch">Tap it to type. Drag to scroll back, hold to select text, and pinch to change the text size.</string>
+    <string name="intro_telnet_touch">Tap it to type, and tap an address or a domain to copy it or to open it in the browser or in another tool. Drag to scroll back, hold to select text, and pinch to change the text size.</string>
     <string name="intro_telnet_keys">The row above the keyboard has the keys phones lack. Ctrl and Alt wait for the next key: tap Ctrl, then C.</string>
     <string name="intro_header_heading">Example: a web server’s header</string>
     <string name="intro_telnet_header">Connect to port 80, type HEAD / HTTP/1.0, and press Enter twice. Mail and SSH servers introduce themselves as soon as you connect. Port 443 is encrypted, so typing to it does not work.</string>
@@ -1308,6 +1312,8 @@
     <string name="news_dns_text">Save them once, and pick them in DNS Lookup and for the names in a scan.</string>
     <string name="news_selection">Several Reports at Once</string>
     <string name="news_selection_text">Hold a report to select it, then tap others. Export all of them as one ZIP file, or delete them.</string>
+    <string name="news_tap">Addresses You Can Tap</string>
+    <string name="news_tap_text">In the terminal, SSH, and Telnet: tap an address or a domain to copy it or to go on with it.</string>
     <string name="news_talkback">Better with a Screen Reader</string>
     <string name="news_talkback_text">Every page works with TalkBack, which also reads the terminal and what comes in there.</string>
     <string name="news_012">The terminal</string>
@@ -2136,6 +2142,10 @@
     <string name="shell_history_cleared">Forgotten.</string>
     <string name="shell_clear">Empty the terminal</string>
     <string name="shell_exit">Leave, and start anew the next time</string>
+    <string name="terminal_running_then">%1$s, then %2$s</string>
+    <string name="terminal_forget">Clear last commands</string>
+    <string name="terminal_forget_title">Clear Last Commands?</string>
+    <string name="terminal_forget_message">All commands entered so far are deleted from this device, also for the up arrow and Ctrl+R. The text in the terminal stays.</string>
 
     <!-- What the user has saved to type with one tap, in every terminal -->
     <string name="saved_title">Saved Commands</string>
@@ -2159,8 +2169,8 @@
     <string name="intro_terminal_what">Everything this app does, as commands: scan, ping, dig, wifi, ssh, and more. They use the same tools, ask for the same permissions, and warn before a scan outside your networks.</string>
     <string name="intro_terminal_help">“help” lists the commands, and “help scan” explains one of them. Those that are known from elsewhere take their usual options.</string>
     <string name="intro_terminal_main">The app can also open with the terminal instead of the dashboard: enter “settings main terminal”, or change it in Settings.</string>
-    <string name="intro_terminal_typing">The row above the keys offers what fits, and Tab completes a word. The up arrow brings back earlier lines, Ctrl+R searches them, and Ctrl+C or Stop ends what runs.</string>
-    <string name="intro_terminal_touch">Hold a word to select it. If it is a host, Open In goes on with it in another tool. Two fingers change the size of the text. The first key in the row holds commands you have saved.</string>
+    <string name="intro_terminal_typing">The row above the keys offers what fits. It begins with your last commands, and the key behind them clears those. Tab completes a word. The up arrow brings back earlier lines, Ctrl+R searches them, and Ctrl+C or Stop ends what runs.</string>
+    <string name="intro_terminal_touch">Tap an address or a domain to copy it, to open its page in the browser, or to run a command with it. Hold any other word to select it. Two fingers change the size of the text. The first key in the row holds commands you have saved.</string>
     <string name="intro_terminal_android_heading">Android\'s own commands</string>
     <string name="intro_terminal_android">Everything else goes to the shell that comes with Android: ls, cat, grep, ps, uname, and more. It runs as this app and without root, so it sees only this app\'s files. Programs that fill the whole screen, such as vi and top, do not work in it.</string>
     <string name="intro_terminal_privacy">The lines you enter are kept on this device, encrypted, so that they can be brought back. The settings under “Storage and Help” turn that off, and a line that begins with a space is never kept.</string>

@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -85,7 +86,17 @@ private val SheetShape = RoundedCornerShape(topStart = Corners.Window, topEnd = 
  * Inside a [BottomSheet], closes that sheet with its closing animation and then reports the dismissal.
  * Outside a sheet it does nothing.
  */
-val LocalSheetClose = staticCompositionLocalOf<() -> Unit> { {} }
+val LocalSheetClose = staticCompositionLocalOf { SheetClose {} }
+
+/** Closes a sheet, with its animation. */
+@Immutable
+class SheetClose internal constructor(private val close: (then: () -> Unit) -> Unit) {
+    /**
+     * @param then called once the sheet has gone. Not when a finger has caught it on its way and opened it again, or
+     *   the device was turned in that moment.
+     */
+    operator fun invoke(then: () -> Unit = {}) = close(then)
+}
 
 /**
  * Says when a screen may show its sheets, for those that lead to other screens. A sheet is a window of its own: it
@@ -129,6 +140,8 @@ internal fun isSidePanel(): Boolean = LocalWindowSize.current.run { width > heig
  * Back and tapping outside dismiss it in both. On Android 12+ it blurs the app content behind it (see
  * [GlassBackdrop]).
  *
+ * A keyboard that is open for the screen below closes first, and the sheet comes up behind it.
+ *
  * Content that wants to close the sheet itself, for example after a choice was made, calls
  * [LocalSheetClose]. That plays the closing animation first, which simply removing the sheet would skip.
  *
@@ -163,6 +176,7 @@ fun BottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberSheetScroll(about, which)
+    if (!isKeyboardAway()) return
     if (isSidePanel()) {
         SideSheet(onDismiss, title, titleStart, scroll, name, sideways, pinned, content)
         return
@@ -172,7 +186,8 @@ fun BottomSheet(
     val animates = AppTheme.animationsEnabled
     val fling = with(LocalDensity.current) { FlingSpeed.toPx() }
     val motion = remember { SheetMotion(scope, opensHalfWay, animates, fling, onHidden = { currentOnDismiss() }) }
-    val close = { motion.goTo(SheetStop.Hidden) }
+    val sheetClose = remember(motion) { SheetClose(motion::close) }
+    val close = { sheetClose() }
     Dialog(
         onDismissRequest = close,
         // It takes the whole screen, and keeps clear of the system bars and the keyboard by itself.
@@ -215,7 +230,7 @@ fun BottomSheet(
                     shape = SheetShape,
                     hazeState = LocalBackdropHazeState.current,
                 ) {
-                    CompositionLocalProvider(LocalSheetClose provides close) {
+                    CompositionLocalProvider(LocalSheetClose provides sheetClose) {
                         val isHalf = opensHalfWay && motion.stop == SheetStop.Half
                         val expand = { motion.goTo(SheetStop.Open) }.takeIf { isHalf }
                         SheetContent(title, swipeToDismiss, titleStart, scroll, pinned, expand, content)

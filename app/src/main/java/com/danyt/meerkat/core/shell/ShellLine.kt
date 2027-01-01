@@ -484,6 +484,12 @@ fun commandOf(piece: String): String? {
     return first.takeIf { piece.startsWith(it) }
 }
 
+/** [text] the way it has to stand on a line to be one word, with nothing in it that a shell would act on. */
+fun plainWord(text: String): String {
+    val isPlain = text.isNotEmpty() && text.all { it.isLetterOrDigit() || it in "._-:/@%+" }
+    return if (isPlain) text else "'" + text.filterNot(Char::isISOControl).replace("'", "'\\''") + "'"
+}
+
 /** Whether [word] begins something only a real shell can carry out, such as a loop. */
 fun isShellWord(word: String): Boolean = word in ShellWords
 

@@ -9,6 +9,7 @@ import com.danyt.meerkat.core.net.isEveryone
 import com.danyt.meerkat.core.net.isLocalName
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.net.parseNumericAddress
+import com.danyt.meerkat.core.net.serviceName
 import com.danyt.meerkat.core.net.usesTls
 import com.danyt.meerkat.core.net.webPageAt
 import com.danyt.meerkat.core.ssh.SSH_PORT
@@ -63,16 +64,111 @@ fun hostLinks(host: String, address: String? = null): List<ToolLink> {
 fun textLinks(text: String): List<ToolLink> {
     val word = text.trim()
     if (word.isEmpty() || word.any { it.isWhitespace() }) return emptyList()
-    val web = WebAddress.matchEntire(word)
-    val host = web?.groupValues?.get(1) ?: word.substringBefore('/')
-    val bare = when {
+    val isWeb = WebAddress.matches(word)
+    val host = bareHost(word)
+    val named = isAddress(host) || '.' in host.trimEnd('.')
+    return listOfNotNull(ToolLink.Web(word).takeIf { isWeb }) + if (named) hostLinks(host) else emptyList()
+}
+
+/**
+ * What can be done with a word in the text of a terminal, next to copying it.
+ *
+ * @property page what the browser opens for it, or null when there is no such page.
+ * @property tools the tools that can go on with it. None for a web address, which is a page and not a host.
+ */
+data class WordUse(val page: ToolLink.Web?, val tools: List<ToolLink>)
+
+/** What can be done with [text] that was selected in a terminal: anything that could name a host, or a web address. */
+fun selectedUse(text: String): WordUse {
+    val word = text.trim()
+    if (WebAddress.matches(word)) return WordUse(ToolLink.Web(word), emptyList())
+    val tools = if (MacAddress.matches(word)) emptyList() else textLinks(word)
+    return WordUse(pageOf(word).takeIf { tools.any { it is ToolLink.Ping } }, tools)
+}
+
+/**
+ * The same for [text] that was only tapped, or null when that is not about a device or a domain. An address that
+ * nothing has a use for can still be copied.
+ *
+ * It looks closer than [selectedUse]: a tap is also how one begins to type, and files, packages, and settings have dots
+ * in their names as well.
+ */
+fun tappedUse(text: String): WordUse? {
+    val use = selectedUse(text)
+    val host = bareHost(text)
+    return when {
+        WebAddress.matches(text) || MacAddress.matches(text) || isAddress(host) -> use
+        else -> use.takeIf { isDomain(host) && it.tools.isNotEmpty() }
+    }
+}
+
+/** The page to expect for [word], a host that can have a port or a path behind it. Null for a whole network. */
+private fun pageOf(word: String): ToolLink.Web? {
+    val host = bareHost(word).removeSuffix(".")
+    val path = word.substringAfter('/', "")
+    val isNumeric = isAddress(host)
+    // "10.0.0.0/24" and "10.0.0.0/255.255.255.0".
+    val isNetwork = isNumeric && path.isNotEmpty() && (path.all(Char::isDigit) || isAddress(path))
+    // A browser cannot be told which network an address counts on.
+    if (isNetwork || '%' in host) return null
+    val isIpv6 = ':' in host
+    val name = if (isIpv6) "[$host]" else host
+    // The last part of an IPv6 address looks like a port, unless there are brackets.
+    val behind = if (isIpv6 && !word.startsWith("[")) null else PortBehind.find(word.substringBefore('/'))
+    val port = behind?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..MAX_PORT }
+    // A port of something else than a page says nothing about the page that may be there.
+    val onPort = port?.let { at ->
+        webPageAt(name, at) ?: "http://$name:$at/".takeIf { serviceName(at, Protocol.Tcp) == null && !usesTls(at) }
+    }
+    // Routers and printers mostly have no certificate, and every other site has one.
+    val scheme = if (isNumeric || isLocalName(host)) "http" else "https"
+    return ToolLink.Web((onPort ?: "$scheme://$name/") + path)
+}
+
+/** The host in [word], without a port, a prefix, or the rest of a web address around it. */
+private fun bareHost(word: String): String {
+    val host = WebAddress.matchEntire(word)?.groupValues?.get(1) ?: word.substringBefore('/')
+    return when {
         // An IPv6 address with a port behind it.
         host.startsWith("[") -> host.substring(1).substringBefore(']')
         else -> BeforePort.find(host)?.value ?: host
     }
-    val named = parseNumericAddress(bare.substringBefore('%')) != null || '.' in bare.trimEnd('.')
-    return listOfNotNull(web?.let { ToolLink.Web(word) }) + if (named) hostLinks(bare) else emptyList()
 }
+
+private fun isAddress(host: String) = parseNumericAddress(host.substringBefore('%')) != null
+
+/** Whether [name] can be that of a host in a network or on the internet, and is not likely to be something else. */
+private fun isDomain(name: String): Boolean {
+    val labels = name.removeSuffix(".").lowercase().split('.')
+    val ending = labels.last()
+    return when {
+        labels.size < 2 -> false
+        ending in FileEndings && !(labels.size > 2 && labels.first() == "www") -> false
+        // "build.sh" is a file, and "get.example.sh" is a host.
+        labels.size == 2 && ending in ShortFileEndings -> false
+        // The other way round, as in "com.example.app" and "ro.build.id".
+        labels.size > 2 && ending !in OwnerEndings && labels.first() in OwnerEndings + SettingStarts -> false
+        ending in TopLevelDomains || isLocalName(name) -> true
+        // An ending in another script, or the way that is written for DNS.
+        else -> ending.startsWith("xn--") || ending.any { it > '\u007F' }
+    }
+}
+
+/** Endings of files that are also those of domains, but of few. */
+private val FileEndings = setOf("java", "md", "mov", "pub", "py", "so", "target", "zip")
+
+/** Those that many domains have, too. */
+private val ShortFileEndings = setOf("app", "cc", "ps", "rs", "sh")
+
+/** What the names of packages begin with, as they are a domain the other way round. */
+private val OwnerEndings = setOf("com", "org", "net", "io")
+
+/** What other packages and the settings of Android begin with. */
+private val SettingStarts = setOf("android", "androidx", "java", "ro", "sys", "persist")
+
+/** As most systems write it, and with the dots of Cisco. */
+private val MacAddress =
+    Regex("[0-9a-f]{2}([:-][0-9a-f]{2}){5}|[0-9a-f]{4}(\\.[0-9a-f]{4}){2}", RegexOption.IGNORE_CASE)
 
 /**
  * The tools that can go on with [text] that was typed or pasted into a search field: all that [textLinks] knows, and
@@ -89,6 +185,9 @@ private val WebAddress = Regex("https?://([^/?#\\s]+)[^\\s]*", RegexOption.IGNOR
 
 /** Everything before a port, when there is only one colon. */
 private val BeforePort = Regex("^[^:]+(?=:\\d+$)")
+
+/** The port at the end of "nas.lan:8080" and "[2001:db8::1]:443". */
+private val PortBehind = Regex(":(\\d{1,5})$")
 
 private inline fun <reified T : ToolLink> List<ToolLink>.firstOf(): T? = filterIsInstance<T>().firstOrNull()
 
@@ -182,3 +281,4 @@ private val SshPorts = setOf(SSH_PORT, 2222)
 
 private const val MAX_NAME = 253
 private const val MAX_LABEL = 63
+private const val MAX_PORT = 65_535

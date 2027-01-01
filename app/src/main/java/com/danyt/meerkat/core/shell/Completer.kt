@@ -44,13 +44,7 @@ class Completer(
 
     /** A few of them for a row of buttons. On an empty line: what was entered lately, and what is a good start. */
     fun suggestions(text: String, cursor: Int, folder: File): List<String> {
-        if (text.isBlank()) {
-            val lately = recent().asReversed().asSequence().distinct()
-                .filter { it.length <= SHORT && '\n' !in it }
-                .filter { commands[it.trim().substringBefore(' ')]?.isRepeated != false }
-                .take(LATELY)
-            return (lately + Starters).distinct().take(MAX_SUGGESTIONS).toList()
-        }
+        if (text.isBlank()) return (lately() + Starters).distinct().take(MAX_SUGGESTIONS)
         // In the middle of a word there is nothing to add.
         if (cursor < text.length && text[cursor] !in WordEnds) return emptyList()
         val from = wordStart(text, cursor)
@@ -63,6 +57,13 @@ class Completer(
         }
         return found.filter { it != word }.take(MAX_SUGGESTIONS)
     }
+
+    /** What was entered last, and is short enough for a button. On an empty line the suggestions begin with these. */
+    fun lately(): List<String> = recent().asReversed().asSequence().distinct()
+        .filter { it.length <= SHORT && '\n' !in it }
+        .filter { commands[it.trim().substringBefore(' ')]?.isRepeated != false }
+        .take(LATELY)
+        .toList()
 
     /** The words of the command that the word at [from] belongs to, without that word. */
     private fun wordsBefore(text: String, from: Int): List<String> {

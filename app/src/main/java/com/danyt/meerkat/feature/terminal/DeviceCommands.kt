@@ -100,7 +100,7 @@ class OpenCommand(private val pages: Map<String, String>) : ShellCommand(
         val name = arguments.rest.firstOrNull() ?: throw misused(R.string.shell_open_what, names)
         val more = arguments.rest.drop(1)
         val place = when {
-            name.startsWith("http://") || name.startsWith("https://") -> AppPlace.Link(ToolLink.Web(name))
+            WebPage.containsMatchIn(name) -> AppPlace.Link(ToolLink.Web(name))
             name.equals(ANDROID, ignoreCase = true) -> AppPlace.Android(androidPage(more))
             more.isNotEmpty() -> filledIn(name.lowercase(), more[0], more.getOrNull(1))
                 ?: throw misused(R.string.shell_too_many, more.last())
@@ -147,6 +147,7 @@ class OpenCommand(private val pages: Map<String, String>) : ShellCommand(
 
     private companion object {
         const val ANDROID = "android"
+        val WebPage = Regex("^https?://", RegexOption.IGNORE_CASE)
         val AndroidNames = AndroidPage.entries.map { it.name.lowercase() }
     }
 }

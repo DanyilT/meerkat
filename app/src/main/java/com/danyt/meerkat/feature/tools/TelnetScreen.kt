@@ -19,7 +19,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -210,7 +209,6 @@ private fun TelnetTerminal(
     val host = state.run?.host.orEmpty()
     var asking by rememberSaveable { mutableStateOf(false) }
     var showOptions by rememberSaveable { mutableStateOf(false) }
-    val keyboard = LocalSoftwareKeyboardController.current
     // Leaving would end the connection, so a stray back gesture asks first.
     val leave = { if (connected) asking = true else viewModel.close() }
     BackHandler(onBack = leave)
@@ -239,11 +237,7 @@ private fun TelnetTerminal(
                     IconButton(
                         icon = AppIcons.Tools,
                         contentDescription = stringResource(R.string.tool_telnet_options),
-                        onClick = {
-                            // The sheet needs the room.
-                            keyboard?.hide()
-                            showOptions = true
-                        },
+                        onClick = { showOptions = true },
                     )
                 } else {
                     IconButton(
@@ -268,7 +262,7 @@ private fun TelnetTerminal(
             onResize = viewModel::resize,
             enabled = connected,
             saved = savedCommands,
-            onOpenLink = onOpenLink,
+            onLink = onOpenLink,
             footer = { EndedFooter(state, onConnect, onStop = viewModel::disconnect, onDone = viewModel::close) },
         )
     }

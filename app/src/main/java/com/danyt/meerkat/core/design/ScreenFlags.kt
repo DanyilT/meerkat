@@ -10,7 +10,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.toArgb
@@ -25,6 +29,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.WeakHashMap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** While [active], keeps the screen's content out of screenshots, recordings, and the recent apps view. */
 @Composable
@@ -37,13 +43,22 @@ fun KeepScreenOn(active: Boolean) = WindowFlag(WindowManager.LayoutParams.FLAG_K
 /**
  * While [active], gives the status bar's room to the app. A swipe from the top edge shows the bar for a moment.
  *
+ * It waits for a keyboard that is on its way. While both move, Android does not say where the keyboard really is, and
+ * it covers what stands right above it.
+ *
  * Not before Android 9: Android 7 shows the bar as long as the keyboard is open, on top of what the app has there.
  */
 @Composable
 fun HideStatusBar(active: Boolean) {
     val window = LocalActivity.current?.window?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }
-    DisposableEffect(window, active) {
-        if (window == null || !active) return@DisposableEffect onDispose {}
+    val isKeyboardMoving = isKeyboardMoving()
+    var hides by remember { mutableStateOf(false) }
+    LaunchedEffect(active, isKeyboardMoving) {
+        withTimeoutOrNull(KEYBOARD_MILLIS) { snapshotFlow(isKeyboardMoving).first { !it } }
+        hides = active
+    }
+    DisposableEffect(window, hides) {
+        if (window == null || !hides) return@DisposableEffect onDispose {}
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars.hide(WindowInsetsCompat.Type.statusBars())
@@ -77,6 +92,9 @@ fun MatchSystemBars() {
         }
     }
 }
+
+/** How long a keyboard takes at most, in milliseconds. */
+private const val KEYBOARD_MILLIS = 1_000L
 
 /** Dark enough for white buttons, and still lets the content through. */
 private const val NAVIGATION_SHADE = 0x801B1B1B.toInt()

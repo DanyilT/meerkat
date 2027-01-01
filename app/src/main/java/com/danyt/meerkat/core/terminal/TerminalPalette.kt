@@ -64,6 +64,11 @@ internal class TerminalPalette(colors: AppColors) {
         }
     }
 
+    /** The accent color for what can be tapped, as it can be read on [background]. */
+    fun link(background: Int): Int =
+        // It can be black or white like the text, and the text can be what the background is, in inverse video.
+        readable(listOf(cursor, text, this.background).first { it != background }, background)
+
     private companion object {
         const val OPAQUE = 0xFF000000.toInt()
         const val WHITE = 0xFFFFFFFF.toInt()

@@ -89,6 +89,7 @@ fun InfoDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        LeavesKeyboard()
         Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
             Outside(onDismiss)
             Box(

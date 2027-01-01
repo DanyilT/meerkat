@@ -18,7 +18,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -114,7 +113,6 @@ private fun SessionTerminal(
 ) {
     val connected = state.phase == SshPhase.Connected
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
-    val keyboard = LocalSoftwareKeyboardController.current
     var asking by rememberSaveable { mutableStateOf(false) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     val close = {
@@ -136,11 +134,7 @@ private fun SessionTerminal(
                     IconButton(
                         icon = AppIcons.Shield,
                         contentDescription = stringResource(R.string.ssh_details),
-                        onClick = {
-                            // The sheet needs the room.
-                            keyboard?.hide()
-                            showDetails = true
-                        },
+                        onClick = { showDetails = true },
                     )
                 } else {
                     IconButton(
@@ -171,7 +165,7 @@ private fun SessionTerminal(
             onResize = viewModel::resize,
             enabled = connected,
             saved = savedCommands,
-            onOpenLink = onOpenLink,
+            onLink = onOpenLink,
             footer = { SessionFooter(state, viewModel, onEditHost, onDone = close) },
         )
     }

@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import com.danyt.meerkat.R
 
 private val HintMaxWidth = 340.dp
@@ -107,7 +106,7 @@ internal fun Hint(expanded: Boolean, about: String, text: String, onDismiss: () 
     }
     val place = remember(density) { HintPlace(with(density) { TipDistance.roundToPx() }) }
     place.free = free
-    Popup(place, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+    Popup(place, onDismissRequest = onDismiss, properties = PopupOverKeyboard) {
         HintCard(
             text = text,
             place = place,

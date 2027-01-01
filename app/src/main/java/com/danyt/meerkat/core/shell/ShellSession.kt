@@ -43,12 +43,16 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @property running the line that runs, or null while the user can type the next one.
  * @property needsScreen whether what runs ends when the user leaves; see [ShellCommand.inBackground].
  * @property suggestions what the word at the cursor could become, for a tap.
+ * @property lately how many of them, from the first one on, are lines that were entered before.
+ * @property next the line that runs after this one, because the user has picked it while this one runs.
  * @property hidden whether something on the screen is nobody else's business.
  */
 data class ShellState(
     val running: String? = null,
     val needsScreen: Boolean = false,
     val suggestions: List<String> = emptyList(),
+    val lately: Int = 0,
+    val next: String? = null,
     val hidden: Boolean = false,
 )
 
@@ -131,6 +135,16 @@ class ShellSession(
     private val lock = Any()
     private var reader: Reader? = null
     private val typedAhead = StringBuilder()
+
+    /** What stood at the prompt when [run] took its place, for the next one. It never runs without the user's Enter. */
+    private var draft: String? = null
+
+    /** What [run] was given while there was no prompt. */
+    private var waiting: String? = null
+        set(value) {
+            field = value
+            _state.update { it.copy(next = value) }
+        }
 
     /** Whether Ctrl+C was pressed since the last line was entered. */
     private var interrupted = false
@@ -230,7 +244,10 @@ class ShellSession(
     /** Called when the screen is left. Ends what may only run in front of the user. */
     fun leftScreen() {
         // What waits for its turn could use a radio or open a port, with nobody there to see it.
-        synchronized(lock) { typedAhead.clear() }
+        synchronized(lock) {
+            typedAhead.clear()
+            waiting = null
+        }
         val running = current
         if (currentInBackground || running == null) return
         endedByLeaving = running
@@ -245,8 +262,32 @@ class ShellSession(
         suggest(line)
     }
 
+    /**
+     * Runs [line] as if the user had typed it. What they have typed already stands at the next prompt again. While
+     * something else runs, [line] waits until that has ended.
+     */
+    fun run(line: String) = synchronized(lock) {
+        val prompt = (reader as? Reader.Line)?.takeIf { it.forPrompt }
+        if (prompt != null) enter(prompt, line) else waiting = line
+    }
+
+    private fun enter(prompt: Reader.Line, line: String) {
+        prompt.editor.typed.ifEmpty { null }?.let { draft = it }
+        terminal.show(prompt.editor.put(line, size))
+        edit(prompt, "\r")
+    }
+
     /** [choice] as it is put on the line: with a blank after it, except for a folder, where the path goes on. */
     private fun whole(choice: String) = if (choice.endsWith('/')) choice else "$choice "
+
+    /** Forgets all lines that were entered before, also those that are stored. */
+    fun forgetLines() {
+        scope.launch(Dispatchers.IO) {
+            history.clear()
+            lastLine = null
+            synchronized(lock) { (reader as? Reader.Line)?.let(::suggest) }
+        }
+    }
 
     /** Everything on the terminal, for a report. */
     fun transcript(): List<String> = terminal.transcript()
@@ -281,6 +322,7 @@ class ShellSession(
                     val rest = text.substringAfterLast(CTRL_C)
                     if (CTRL_C in text) {
                         typedAhead.clear()
+                        waiting = null
                         terminal.show("^C")
                         interrupted = true
                         stop()
@@ -308,6 +350,8 @@ class ShellSession(
                     finish(line, "", "")
                     return
                 } else {
+                    // Here too it means all of it.
+                    waiting = null
                     finish(line, null, "")
                     stop()
                     return
@@ -328,17 +372,16 @@ class ShellSession(
         reader = null
         interrupted = false
         typedAhead.insert(0, rest)
-        _state.update { it.copy(suggestions = emptyList()) }
+        _state.update { it.copy(suggestions = emptyList(), lately = 0) }
         line.done.complete(text)
     }
 
     private fun suggest(line: Reader.Line) {
-        val suggestions = if (line.forPrompt && !line.editor.isSearching) {
-            completer.suggestions(line.editor.text, line.editor.cursor, place.folder)
-        } else {
-            emptyList()
-        }
-        _state.update { it.copy(suggestions = suggestions) }
+        val offers = line.forPrompt && !line.editor.isSearching
+        val text = line.editor.text
+        val suggestions = if (offers) completer.suggestions(text, line.editor.cursor, place.folder) else emptyList()
+        val lately = if (offers && text.isBlank()) completer.lately().size else 0
+        _state.update { it.copy(suggestions = suggestions, lately = lately) }
     }
 
     /** What Tab does: the rest of the word if there is only one, or else a list of what it could be. */
@@ -376,10 +419,24 @@ class ShellSession(
             reader = line
             terminal.show(MARK_PASTED + editor.begin(prompt, size))
             suggest(line)
-            if (typedAhead.isNotEmpty()) {
-                val ahead = typedAhead.toString()
-                typedAhead.clear()
-                edit(line, ahead)
+            val next = waiting.takeIf { forPrompt }
+            val before = draft.takeIf { forPrompt }
+            when {
+                next != null -> {
+                    waiting = null
+                    enter(line, next)
+                }
+                typedAhead.isNotEmpty() -> {
+                    val ahead = typedAhead.toString()
+                    typedAhead.clear()
+                    edit(line, ahead)
+                }
+                // Only on a line of its own, or it would run as a part of what was typed after it.
+                before != null -> {
+                    draft = null
+                    terminal.show(editor.put(before, size))
+                    suggest(line)
+                }
             }
         }
         try {
@@ -797,7 +854,11 @@ class ShellSession(
         clear()
         // Whoever comes next starts anew, without what was set here.
         place = firstPlace()
-        synchronized(lock) { typedAhead.clear() }
+        synchronized(lock) {
+            typedAhead.clear()
+            waiting = null
+            draft = null
+        }
         greet()
         host?.close()
     }

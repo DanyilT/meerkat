@@ -114,6 +114,9 @@ internal class SheetMotion(
     }
     private var job: Job? = null
 
+    /** What is to happen once it has gone away this time. */
+    private var then: (() -> Unit)? = null
+
     /** How much of the sheet can be seen, in pixels from the lower edge. */
     val shown: Float get() = ((if (isMoving) place else heightAt(stop)) - pushed).coerceIn(0f, height)
 
@@ -134,16 +137,26 @@ internal class SheetMotion(
         if (isNew) goTo(if (hasHalf) SheetStop.Half else SheetStop.Open)
     }
 
+    /** Closes it, and calls [then] when that is done. On its way out nothing changes that any more but a finger. */
+    fun close(then: () -> Unit = {}) {
+        if (stop == SheetStop.Hidden && job != null) return
+        goTo(SheetStop.Hidden, then = then)
+    }
+
     /** Moves to [stop], from wherever it is. */
-    fun goTo(stop: SheetStop, velocity: Float = 0f) {
+    fun goTo(stop: SheetStop, velocity: Float = 0f, then: (() -> Unit)? = null) {
         val start = shown
         release()
+        this.then = then
         val before = this.stop
         this.stop = stop
         val distance = heightAt(stop) - start
         if (!animates || abs(distance) < 1f) {
             isMoving = false
-            if (stop == SheetStop.Hidden) onHidden()
+            if (stop == SheetStop.Hidden) {
+                then?.invoke()
+                onHidden()
+            }
             return
         }
         place = start
@@ -163,7 +176,13 @@ internal class SheetMotion(
         }
         job = moving
         // Also when it is cut short, as by turning the device, but not when a finger has caught it on its way out.
-        if (stop == SheetStop.Hidden) moving.invokeOnCompletion { if (job === moving) onHidden() }
+        if (stop == SheetStop.Hidden) {
+            moving.invokeOnCompletion { cut ->
+                if (job !== moving) return@invokeOnCompletion
+                if (cut == null) this.then?.invoke()
+                onHidden()
+            }
+        }
     }
 
     private fun release() {
@@ -172,6 +191,7 @@ internal class SheetMotion(
         pushed = 0f
         val running = job
         job = null
+        then = null
         running?.cancel()
     }
 
@@ -179,7 +199,10 @@ internal class SheetMotion(
     fun drag(delta: Float): Float {
         val before = shown
         if (!isDragged) {
+            // It can still go away with this finger.
+            val kept = then
             release()
+            then = kept
             isDragged = true
             isMoving = true
         }
@@ -199,7 +222,8 @@ internal class SheetMotion(
             return false
         }
         val half = heightAt(SheetStop.Half).takeIf { hasHalf && it < height }
-        goTo(restingStop(shown, velocity, moved, half, height, fling), velocity)
+        val next = restingStop(shown, velocity, moved, half, height, fling)
+        goTo(next, velocity, then.takeIf { next == SheetStop.Hidden })
         return true
     }
 

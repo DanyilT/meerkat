@@ -1,10 +1,13 @@
 package com.danyt.meerkat.core.design
 
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -155,5 +158,52 @@ class SheetMotionTest {
         val sheet = touched(hasHalf = false)
         assertEquals(1800f, sheet.shown)
         assertEquals("Its content scrolls at once", 0, sheet.scroll(-200))
+    }
+
+    @Test
+    fun `what was to happen after it happens once, and not when a finger has caught the sheet`() {
+        val frames = Channel<Unit>()
+        val clock = object : MonotonicFrameClock {
+            var now = 0L
+            override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+                frames.receive()
+                now += 16_000_000
+                return onFrame(now)
+            }
+        }
+        var gone = 0
+        val done = mutableListOf<String>()
+        val scope = CoroutineScope(Dispatchers.Unconfined + clock)
+        val sheet = SheetMotion(scope, hasHalf = false, animates = true, fling = 300f) { gone++ }
+        sheet.measured(height = 500f, room = 1_000f)
+        repeat(40) { frames.trySend(Unit) }
+        assertEquals(500f, sheet.shown, 0f)
+        sheet.close { done += "caught" }
+        repeat(3) { frames.trySend(Unit) }
+        // Pulled up again, and closed in another way later.
+        sheet.drag(-20f)
+        sheet.drop(velocity = -2_000f)
+        repeat(60) { frames.trySend(Unit) }
+        assertEquals(500f, sheet.shown, 0f)
+        sheet.close()
+        repeat(40) { frames.trySend(Unit) }
+        assertEquals(1 to emptyList<String>(), gone to done)
+        sheet.goTo(SheetStop.Open)
+        repeat(40) { frames.trySend(Unit) }
+        sheet.close { done += "first" }
+        sheet.close { done += "second" }
+        sheet.close()
+        repeat(40) { frames.trySend(Unit) }
+        assertEquals(2 to listOf("first"), gone to done)
+        // A finger that only helps it on its way changes nothing.
+        sheet.goTo(SheetStop.Open)
+        repeat(40) { frames.trySend(Unit) }
+        sheet.close { done += "helped" }
+        repeat(3) { frames.trySend(Unit) }
+        sheet.drag(20f)
+        sheet.drop(velocity = 2_000f)
+        repeat(60) { frames.trySend(Unit) }
+        assertEquals(3 to listOf("first", "helped"), gone to done)
+        scope.cancel()
     }
 }

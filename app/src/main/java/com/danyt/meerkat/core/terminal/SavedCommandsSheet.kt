@@ -26,6 +26,7 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.HeaderIconButton
+import com.danyt.meerkat.core.design.LocalSheetClose
 import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
@@ -88,7 +89,10 @@ internal fun SavedCommandsSheet(saved: SavedCommands, onPick: (SavedCommand) -> 
         Swap(now, key = { it != null }) { command ->
             Column {
                 if (command == null) {
-                    SavedList(commands, onPick, onEdit = { draft = it }, showsHint = problem == null)
+                    val close = LocalSheetClose.current
+                    // It goes away first, and then there is room for the keyboard again.
+                    val pick = { chosen: SavedCommand -> close { onPick(chosen) } }
+                    SavedList(commands, pick, onEdit = { draft = it }, showsHint = problem == null)
                 } else {
                     CommandForm(
                         command = command,

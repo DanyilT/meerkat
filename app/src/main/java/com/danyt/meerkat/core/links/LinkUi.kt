@@ -54,7 +54,8 @@ val ToolLink.icon: ImageVector
         is ToolLink.Ports -> AppIcons.Ports
         is ToolLink.Ping -> AppIcons.Ping
         is ToolLink.Traceroute -> AppIcons.Route
-        is ToolLink.Dns, is ToolLink.Web -> AppIcons.Dns
+        is ToolLink.Dns -> AppIcons.Dns
+        is ToolLink.Web -> AppIcons.Outside
         is ToolLink.Whois -> AppIcons.IdCard
         is ToolLink.Ssh, is ToolLink.Telnet -> AppIcons.Terminal
         is ToolLink.Netcat -> AppIcons.Plug
@@ -238,6 +239,10 @@ fun OpenInButton(links: List<ToolLink>, onOpen: (ToolLink) -> Unit, dns: FoundDn
 /**
  * The menu for something that was found: to copy it with [onCopy], where that makes sense, then the tools that [links]
  * lead to, and at last to save [dns], when it is a DNS server.
+ *
+ * @param onOpenPage opens the page of a host in the browser, where it can have one.
+ * @param heading what it says above the tools.
+ * @param atStart see [Menu].
  */
 @Composable
 internal fun LinkMenu(
@@ -247,6 +252,9 @@ internal fun LinkMenu(
     onDismiss: () -> Unit,
     onCopy: (() -> Unit)? = null,
     dns: FoundDnsServer? = null,
+    onOpenPage: (() -> Unit)? = null,
+    @StringRes heading: Int = R.string.link_open_in_section,
+    atStart: Boolean = false,
 ) {
     @Composable
     fun item(text: String, icon: ImageVector, action: () -> Unit) = MenuItem(
@@ -257,11 +265,10 @@ internal fun LinkMenu(
             action()
         },
     )
-    Menu(expanded, onDismiss) {
-        if (onCopy != null) {
-            item(stringResource(R.string.action_copy), AppIcons.Copy, onCopy)
-            if (links.isNotEmpty()) MenuHeading(stringResource(R.string.link_open_in_section))
-        }
+    Menu(expanded, onDismiss, atStart = atStart) {
+        if (onCopy != null) item(stringResource(R.string.action_copy), AppIcons.Copy, onCopy)
+        if (onOpenPage != null) item(stringResource(R.string.link_open_browser), AppIcons.Outside, onOpenPage)
+        if ((onCopy != null || onOpenPage != null) && links.isNotEmpty()) MenuHeading(stringResource(heading))
         links.forEach { link -> item(stringResource(link.title), link.icon) { onOpen(link) } }
         if (dns != null) item(stringResource(dns.action), dns.icon, dns.onToggle)
     }

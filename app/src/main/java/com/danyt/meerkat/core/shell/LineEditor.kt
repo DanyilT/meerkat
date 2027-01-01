@@ -131,6 +131,18 @@ class LineEditor(private val isHidden: Boolean = false, private val history: () 
         return draw(size)
     }
 
+    /** What was typed so far, and not what a search has found for it. */
+    val typed: String get() = if (search != null) draft else text
+
+    /** Puts [line] in place of everything that was typed. */
+    fun put(line: String, size: ScreenSize): String {
+        search = null
+        recalled = null
+        text = line
+        cursor = line.length
+        return draw(size)
+    }
+
     /** Draws the prompt and the line anew, such as when the terminal has got another size. */
     fun redraw(size: ScreenSize): String = draw(size)
 

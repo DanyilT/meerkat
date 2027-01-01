@@ -61,6 +61,7 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
      * Draws [line] with its top at [y].
      *
      * @param number the line's number, to look it up in [selection].
+     * @param hosts the columns of what can be tapped there.
      * @param cursor the cursor if it is on this line, and [focused] whether typing goes here.
      */
     fun draw(
@@ -70,6 +71,7 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
         y: Float,
         inverse: Boolean,
         selection: TerminalSelection?,
+        hosts: List<IntRange>,
         cursor: TerminalCursor?,
         focused: Boolean,
         columns: Int,
@@ -79,17 +81,19 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
         // What is on the canvas already.
         val base = if (inverse) palette.text else palette.background
         fun isSelected(column: Int) = selection != null && selection.contains(number, column)
+        fun isHost(column: Int) = hosts.any { column in it }
         var column = 0
         while (column < length) {
             val style = line.style(column)
             val onCursor = block && column == cursor?.column
             val selected = isSelected(column)
+            val host = isHost(column)
             val background = if (onCursor) palette.cursor else backgroundOf(style, inverse)
             // Everything up to the next change of looks is drawn at once.
             var end = column + 1
             while (end < length) {
                 val rest = line.code(end) == TerminalLine.WIDE_REST
-                val sameLook = line.style(end) == style && isSelected(end) == selected &&
+                val sameLook = line.style(end) == style && isSelected(end) == selected && isHost(end) == host &&
                     !onCursor && !(block && end == cursor?.column)
                 if (!sameLook && !rest) break
                 end++
@@ -99,8 +103,14 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
             if (background != base) fill(canvas, left, y, right, y + cellHeight, background)
             if (selected) fill(canvas, left, y, right, y + cellHeight, palette.selection)
             if (!style.hidden) {
-                val color = if (onCursor) palette.onCursor else foregroundOf(style, background, inverse)
-                drawText(canvas, line, column, end, y, style, color)
+                val own = foregroundOf(style, background, inverse)
+                // Text in the color of what is behind it is not meant to be seen.
+                val color = when {
+                    onCursor -> palette.onCursor
+                    host && own != background -> palette.link(background)
+                    else -> own
+                }
+                drawText(canvas, line, column, end, y, style, color, isUnderlined = style.underline || host)
             }
             column = end
         }
@@ -151,6 +161,7 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
         y: Float,
         style: CellStyle,
         color: Int,
+        isUnderlined: Boolean,
     ) {
         val paint = if (style.bold) bold else regular
         paint.color = color
@@ -179,7 +190,7 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
             }
         }
         flush(canvas, runStart, y, paint)
-        if (style.underline) rule(canvas, from, to, y + baseline + UNDERLINE_GAP * density, color)
+        if (isUnderlined) rule(canvas, from, to, y + baseline + UNDERLINE_GAP * density, color)
         if (style.strike) rule(canvas, from, to, y + baseline * STRIKE_HEIGHT, color)
     }
 

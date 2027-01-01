@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -47,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 
 /** One choice in a [HoldMenu]. */
 @Immutable
@@ -194,6 +195,9 @@ fun HoldMenu(
     coverShape: Shape = TileShape,
 ) {
     val currentOnSelect by rememberUpdatedState(onSelect)
+    val keyboard = LocalSoftwareKeyboardController.current
+    // It needs all the room there is: see below.
+    LaunchedEffect(state.isOpen) { if (state.isOpen) keyboard?.hide() }
     val items: @Composable (Modifier) -> Unit = { itemModifier ->
         options.forEachIndexed { index, option ->
             MenuItem(
@@ -240,7 +244,7 @@ private fun CoverMenu(
     Popup(
         popupPositionProvider = OverAnchor,
         onDismissRequest = state::close,
-        properties = PopupProperties(focusable = true),
+        properties = PopupOverKeyboard,
     ) {
         transition.AnimatedVisibility(
             visible = { it },

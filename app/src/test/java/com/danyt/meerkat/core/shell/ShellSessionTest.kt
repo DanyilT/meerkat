@@ -28,6 +28,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -717,5 +718,111 @@ class ShellSessionTest {
         val Half = ShellOption("-sS", about = R.string.shell_ping_count)
         const val BACKSPACE = "\u007F"
         const val CLEAR_LINE = "\u0005\u0015"
+    }
+
+    @Test
+    fun `a line that was picked runs at once, and what was typed already comes back`() = runBlocking {
+        enter("say one")
+        // Several lines in it, of which none may run by itself.
+        session.type("\u001B[200~say half\nsay more\u001B[201~")
+        until("the typed lines") { shown().any { it.endsWith("say more") } }
+        session.run("say 'picked one'")
+        until("what it prints") { shown().contains("picked one") }
+        until("the typed lines again") { session.state.value.running == null && shown().last().endsWith("say more") }
+        assertFalse("half" in shown())
+        assertEquals("say 'picked one'", history.lines.last())
+        session.type("\r")
+        until("their own end") { isWaiting { "half" in it && "more" in it } }
+    }
+
+    @Test
+    fun `what was typed already is not the answer to a question, and is there after Ctrl+C`() = runBlocking {
+        enter("say one")
+        session.type("say half")
+        until("the typed line") { shown().last().endsWith("say half") }
+        session.run("ask")
+        until("the question") { shown().last().startsWith("Name?") }
+        delay(50)
+        assertEquals("Name?", shown().last().trim())
+        session.type("me\r")
+        until("the next one") { shown().last().startsWith("Sure?") }
+        session.type("y\r")
+        until("the typed line again") { shown().last().endsWith("$ say half") }
+        session.run("wait")
+        until("the command") { session.state.value.running == "wait" }
+        session.run("say never")
+        session.type("\u0003")
+        until("the typed line once more") { shown().last().endsWith("$ say half") }
+        assertNull(session.state.value.next)
+        session.run("ask")
+        until("the question") { shown().last().startsWith("Name?") }
+        session.run("say never")
+        session.type("\u0003")
+        until("the typed line after the question") { shown().last().endsWith("$ say half") }
+        assertFalse("never" in shown())
+    }
+
+    @Test
+    fun `what was typed already is no part of what is typed after it`() = runBlocking {
+        enter("say one")
+        session.type("say half")
+        until("the typed line") { shown().last().endsWith("say half") }
+        session.run("sleep 1")
+        until("the command") { session.state.value.running == "sleep 1" }
+        session.type("say ahead\r")
+        until("the line typed ahead") { "ahead" in shown() }
+        until("the other one after it") { shown().last().endsWith("$ say half") }
+        assertFalse(shown().any { it == "half" })
+    }
+
+    @Test
+    fun `while something runs, a line that was picked waits for its end`() = runBlocking {
+        enter("say one")
+        session.type("wait\r")
+        until("the command") { session.state.value.running == "wait" }
+        session.run("say first")
+        session.run("say second")
+        assertEquals("say second", session.state.value.next)
+        session.stop()
+        until("the last one that was picked") { isWaiting { "second" in it } }
+        assertNull(session.state.value.next)
+        assertFalse("first" in shown())
+        // A question of a command gets no answer that was not meant for it.
+        session.type("ask\r")
+        until("the question") { shown().last().startsWith("Name?") }
+        session.run("say third")
+        assertEquals("Name?", shown().last().trim())
+        session.type("nobody\r")
+        until("the next question") { shown().last().startsWith("Sure?") }
+        session.type("y\r")
+        until("the line after it") { isWaiting { "Hello nobody" in it && "third" in it } }
+    }
+
+    @Test
+    fun `what was picked does not run with nobody there`() = runBlocking {
+        enter("say one")
+        session.type("radio\r")
+        until("the command") { session.state.value.running == "radio" }
+        session.run("say later")
+        session.leftScreen()
+        until("its end") { isWaiting { it.size > 4 } }
+        assertNull(session.state.value.next)
+        assertFalse("later" in shown())
+    }
+
+    @Test
+    fun `the last commands come first, and can be forgotten`() = runBlocking {
+        enter("say one")
+        until("the commands") { session.state.value.suggestions.firstOrNull() == "say one" }
+        // "clear" is one of them.
+        assertEquals(listOf("say one", "clear"), session.state.value.run { suggestions.take(lately) })
+        session.type("s")
+        until("other ones") { session.state.value.lately == 0 && session.state.value.suggestions.isNotEmpty() }
+        session.type(CLEAR_LINE)
+        session.forgetLines()
+        until("an empty history") { history.lines.isEmpty() }
+        until("no last line") { session.lastLine == null }
+        until("the others alone") { session.state.value.run { lately == 0 && suggestions.firstOrNull() == "help" } }
+        assertFalse(historyFile.exists())
     }
 }

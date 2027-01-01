@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -216,7 +217,7 @@ fun AppNavHost(
                 navController.navigate(route)
             }
             // Without a browser on the device nothing happens.
-            link is ToolLink.Web -> runCatching { uriHandler.openUri(link.url) }
+            link is ToolLink.Web -> runCatching { uriHandler.openUri(link.url.toUri().normalizeScheme().toString()) }
         }
     }
     // The title of the main screen says the name of the app first. Only when the app opens with it, not when the user

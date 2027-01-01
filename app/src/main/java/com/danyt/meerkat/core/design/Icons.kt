@@ -171,6 +171,15 @@ object AppIcons {
             moveTo(5f, 13f); lineTo(5f, 19f); lineTo(19f, 19f); lineTo(19f, 13f)
         }
     }
+
+    /** An arrow that leaves its box, for what opens in another app. */
+    val Outside by lazy {
+        icon("Outside") {
+            moveTo(10.5f, 5f); lineTo(5f, 5f); lineTo(5f, 19f); lineTo(19f, 19f); lineTo(19f, 13.5f)
+            moveTo(11f, 13f); lineTo(19f, 5f)
+            moveTo(14f, 5f); lineTo(19f, 5f); lineTo(19f, 10f)
+        }
+    }
     val Trash by lazy {
         icon("Trash") {
             moveTo(5f, 7f); lineTo(19f, 7f)

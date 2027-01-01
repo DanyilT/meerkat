@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +25,7 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
@@ -66,7 +69,8 @@ import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.links.LinkMenu
 import com.danyt.meerkat.core.links.ToolLink
-import com.danyt.meerkat.core.links.textLinks
+import com.danyt.meerkat.core.links.WordUse
+import com.danyt.meerkat.core.links.selectedUse
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -81,7 +85,7 @@ import kotlinx.coroutines.launch
  * @param onResize told when the number of columns or rows changes.
  * @param enabled whether there is a connection to type to. Without one the text can still be read and copied.
  * @param saved what the user has saved to type with one tap.
- * @param onOpenLink opens another tool with the host that is selected. Null where nothing is to lead away.
+ * @param onLink goes on with a host in the text, in the way [linkUse] says, or opens a page in the browser.
  * @param moreKeys keys that change with what is typed, in a row of their own above the others. Where there is little
  *   height, as on a phone held sideways, they come first in the one row, and are told so.
  * @param moreKeysFor what they depend on. When it changes, their row goes back to its start, where the new ones are.
@@ -93,10 +97,11 @@ fun TerminalPane(
     state: TerminalViewState,
     onType: (String) -> Unit,
     onResize: (columns: Int, rows: Int) -> Unit,
+    onLink: (ToolLink) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     saved: SavedCommands? = null,
-    onOpenLink: ((ToolLink) -> Unit)? = null,
+    linkUse: LinkUse = LinkUse.Open,
     moreKeys: (@Composable RowScope.(inOneRow: Boolean) -> Unit)? = null,
     moreKeysFor: (inOneRow: Boolean) -> Any? = { null },
     footer: @Composable () -> Unit = {},
@@ -151,10 +156,20 @@ fun TerminalPane(
         }
     }
     var showSaved by remember { mutableStateOf(false) }
-    // The tools for the host that was selected. Not kept in the row for selected text: the menu closes the keyboard,
-    // the text is laid out anew, and with that the selection and its row are gone.
-    var links by remember { mutableStateOf(emptyList<ToolLink>()) }
+    // The device or the domain that was tapped, which stays the last one while its menu fades away.
+    var tapped by remember { mutableStateOf<TappedHost?>(null) }
+    var isTappedOpen by remember { mutableStateOf(false) }
+    val copy = rememberCopyText()
+    DisposableEffect(state) { onDispose { state.marked = null } }
+    // What can be done with the host that was selected. Not kept in the row for selected text, which goes away with the
+    // selection while the menu still fades.
+    var selected by remember { mutableStateOf<WordUse?>(null) }
     var choosing by remember { mutableStateOf(false) }
+    val follow = { link: ToolLink ->
+        // What runs here begins at the end of the text.
+        if (linkUse != LinkUse.Open && link !is ToolLink.Web) state.follow()
+        onLink(link)
+    }
     LaunchedEffect(saved) { saved?.load() }
     // A new connection is there to be typed to. Once it is over, the keyboard would only cover the text.
     LaunchedEffect(enabled) {
@@ -171,34 +186,59 @@ fun TerminalPane(
     var height by remember { mutableIntStateOf(0) }
     val inOneRow = height in 1 until with(LocalDensity.current) { LowHeight.roundToPx() }
     Column(modifier.onSizeChanged { height = it.height }) {
-        TerminalView(
-            terminal = terminal,
-            state = state,
-            typing = typing,
-            onResize = onResize,
-            focus = focus,
-            // Or the first row would touch the line under the title.
-            modifier = Modifier.weight(1f).padding(top = 4.dp),
-            enabled = enabled,
-        )
+        // Or the first row would touch the line under the title.
+        Box(Modifier.weight(1f).padding(top = 4.dp)) {
+            TerminalView(
+                terminal = terminal,
+                state = state,
+                typing = typing,
+                onResize = onResize,
+                focus = focus,
+                onTapHost = {
+                    tapped = it
+                    isTappedOpen = true
+                    state.marked = it.cells
+                },
+                enabled = enabled,
+            )
+            tapped?.let { (host, _, place) ->
+                val size = with(LocalDensity.current) { place.size.toSize().toDpSize() }
+                Box(Modifier.offset { place.topLeft }.size(size)) {
+                    LinkMenu(
+                        expanded = isTappedOpen,
+                        links = host.use.tools,
+                        onOpen = follow,
+                        onDismiss = {
+                            isTappedOpen = false
+                            state.marked = null
+                        },
+                        onCopy = { copy(host.text) },
+                        onOpenPage = host.use.page?.let { { follow(it) } },
+                        heading = linkUse.heading,
+                        atStart = true,
+                    )
+                }
+            }
+        }
         if (enabled && moreKeys != null && !inOneRow) {
             val scroll = rememberScrollState()
             LaunchedEffect(moreKeysFor(false)) { scroll.scrollTo(0) }
             // Always there, as the terminal would be laid out anew each time it came and went.
             KeyLine(MoreHeight, scroll) { moreKeys(false) }
         }
-        if (onOpenLink != null) {
-            Box(Modifier.align(Alignment.End).padding(end = 12.dp)) {
-                LinkMenu(
-                    expanded = choosing,
-                    links = links,
-                    onOpen = { link ->
-                        state.clearSelection()
-                        onOpenLink(link)
-                    },
-                    onDismiss = { choosing = false },
-                )
+        Box(Modifier.align(Alignment.End).padding(end = 12.dp)) {
+            val open = { link: ToolLink ->
+                state.clearSelection()
+                follow(link)
             }
+            LinkMenu(
+                expanded = choosing,
+                links = selected?.tools.orEmpty(),
+                onOpen = open,
+                onDismiss = { choosing = false },
+                onOpenPage = selected?.page?.let { { open(it) } },
+                heading = linkUse.heading,
+            )
         }
         val below = if (state.hasSelection) Below.Selection else if (enabled) Below.Keys else Below.Footer
         // Of its new height at once, as the terminal is laid out anew for each other one.
@@ -207,11 +247,13 @@ fun TerminalPane(
                 Below.Selection -> SelectionRow(
                     terminal = terminal,
                     state = state,
-                    onOpenIn = if (onOpenLink == null) {
-                        null
-                    } else {
-                        { found ->
-                            links = found
+                    linkUse = linkUse,
+                    onUse = { use ->
+                        if (use.tools.isEmpty()) {
+                            state.clearSelection()
+                            use.page?.let(follow)
+                        } else {
+                            selected = use
                             choosing = true
                         }
                     },
@@ -222,11 +264,7 @@ fun TerminalPane(
                     moreKeysFor = if (inOneRow) moreKeysFor(true) else null,
                     saved = saved,
                     onTypeSaved = typeSaved,
-                    onShowSaved = {
-                        // The sheet needs the room.
-                        keyboard?.hide()
-                        showSaved = true
-                    },
+                    onShowSaved = { showSaved = true },
                     held = held,
                     onHold = { held = it },
                     typing = typing,
@@ -270,6 +308,18 @@ fun TerminalPane(
     }
 }
 
+/** What a terminal does with a tool that fits a host in its text: [button] says it on a key, [heading] in a menu. */
+enum class LinkUse(@param:StringRes val button: Int, @param:StringRes val heading: Int) {
+    /** The tool opens on a screen of its own. */
+    Open(R.string.link_open_in, R.string.link_open_in_section),
+
+    /** It runs as a command, right here. */
+    Run(R.string.link_run_in, R.string.link_run_in_section),
+
+    /** The same, once what runs at the moment has ended. */
+    RunNext(R.string.link_run_in, R.string.link_run_next_section),
+}
+
 /** What there is below the text of a terminal. */
 private enum class Below { Selection, Keys, Footer }
 
@@ -283,9 +333,14 @@ private fun runsLineByLine(text: String, terminal: LiveTerminal) = lineCount(tex
 
 /** What to do with selected text: copy it, or go on with it in another tool, if it is a host or a web page. */
 @Composable
-private fun SelectionRow(terminal: LiveTerminal, state: TerminalViewState, onOpenIn: ((List<ToolLink>) -> Unit)?) {
+private fun SelectionRow(
+    terminal: LiveTerminal,
+    state: TerminalViewState,
+    linkUse: LinkUse,
+    onUse: (WordUse) -> Unit,
+) {
     val copy = rememberCopyText()
-    val links = if (onOpenIn != null) textLinks(state.selectedText(terminal)) else emptyList()
+    val use = selectedUse(state.selectedText(terminal))
     KeyLine(RowHeight) {
         PillKey(
             onPress = {
@@ -295,8 +350,9 @@ private fun SelectionRow(terminal: LiveTerminal, state: TerminalViewState, onOpe
             text = stringResource(R.string.action_copy),
             active = true,
         )
-        if (links.isNotEmpty() && onOpenIn != null) {
-            PillKey(onPress = { onOpenIn(links) }, text = stringResource(R.string.link_open_in))
+        if (use.tools.isNotEmpty() || use.page != null) {
+            val button = if (use.tools.isEmpty()) R.string.link_open_browser else linkUse.button
+            PillKey(onPress = { onUse(use) }, text = stringResource(button))
         }
         PillKey(onPress = { state.selectAll(terminal) }, text = stringResource(R.string.action_select_all))
         PillKey(onPress = state::clearSelection, text = stringResource(R.string.action_cancel))
@@ -538,6 +594,7 @@ private fun TerminalPanePreview() {
             state = remember { TerminalViewState(TerminalViewState.DEFAULT_TEXT_SIZE) },
             onType = {},
             onResize = { _, _ -> },
+            onLink = {},
             modifier = Modifier.background(AppTheme.colors.background),
         )
     }

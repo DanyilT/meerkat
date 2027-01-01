@@ -58,6 +58,7 @@ fun ConfirmDialog(
     onSecondary: () -> Unit = onDismiss,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        LeavesKeyboard()
         Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
             Outside(onDismiss)
             Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
