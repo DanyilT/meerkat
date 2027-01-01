@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -497,6 +498,8 @@ fun HelpButton(
  * @param state holds the text, so that no key gets lost, however fast somebody types.
  * @param hasFrame false for one that lies in a [searchFrame] of its own, which can have another size.
  * @param onSearch called with the keyboard's search key.
+ * @param trailing stands at the end of it, in place of the button that clears it.
+ * @param iconTint for an icon that is still on its way from looking like something else.
  */
 @Composable
 fun SearchField(
@@ -505,6 +508,8 @@ fun SearchField(
     placeholder: String = stringResource(R.string.search),
     hasFrame: Boolean = true,
     onSearch: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    iconTint: Color = AppTheme.colors.secondaryLabel,
 ) {
     val colors = AppTheme.colors
     val clearLabel = stringResource(R.string.search_clear)
@@ -524,14 +529,14 @@ fun SearchField(
             Row(
                 modifier = (if (hasFrame) Modifier.searchFrame() else Modifier)
                     .heightIn(min = SearchFieldMinHeight)
-                    .padding(horizontal = 13.dp),
+                    .padding(horizontal = SearchFieldPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = AppIcons.Search,
                     contentDescription = null,
-                    tint = colors.secondaryLabel,
-                    modifier = Modifier.size(18.dp),
+                    tint = iconTint,
+                    modifier = Modifier.size(SearchIconSize),
                 )
                 Spacer(Modifier.width(7.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -548,7 +553,8 @@ fun SearchField(
                     }
                     innerTextField()
                 }
-                Unfolds(state.text.isNotEmpty(), sideways = true) {
+                trailing?.invoke()
+                Unfolds(trailing == null && state.text.isNotEmpty(), sideways = true) {
                     Box(
                         modifier = Modifier
                             .size(28.dp)
@@ -581,6 +587,10 @@ internal fun Modifier.searchFrame(): Modifier =
     background(AppTheme.colors.card, CircleShape).border(1.dp, AppTheme.colors.outline, CircleShape)
 
 private val SearchFieldMinHeight = 42.dp
+
+/** Where the icon of a [SearchField] stands, and how large it is. */
+internal val SearchFieldPadding = 13.dp
+internal val SearchIconSize = 18.dp
 
 /** How high a [SearchField] is, for a list that something floats over. */
 @Composable

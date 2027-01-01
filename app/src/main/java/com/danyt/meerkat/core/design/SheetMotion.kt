@@ -137,9 +137,12 @@ internal class SheetMotion(
         if (isNew) goTo(if (hasHalf) SheetStop.Half else SheetStop.Open)
     }
 
+    /** Whether it is on its way out. A finger can still catch it there. */
+    val isLeaving: Boolean get() = stop == SheetStop.Hidden && job != null
+
     /** Closes it, and calls [then] when that is done. On its way out nothing changes that any more but a finger. */
     fun close(then: () -> Unit = {}) {
-        if (stop == SheetStop.Hidden && job != null) return
+        if (isLeaving) return
         goTo(SheetStop.Hidden, then = then)
     }
 

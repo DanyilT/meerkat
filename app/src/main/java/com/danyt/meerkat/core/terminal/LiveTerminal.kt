@@ -52,6 +52,13 @@ class TerminalExtent(
 }
 
 /**
+ * What another size has done to the text of a terminal.
+ *
+ * @property shift how much higher the number of each line is now. Null when rows were broken in other places.
+ */
+class NewLayout(val shift: Long?)
+
+/**
  * A [Terminal] shared by a connection, which feeds it from its own thread, and the screen, which draws it.
  *
  * Every call is safe from any thread. [changes] tells the screen when there is something new; it then takes a
@@ -103,15 +110,19 @@ class LiveTerminal(columns: Int = 80, rows: Int = 24, maxHistory: Int = Terminal
         _changes.update { it + 1 }
     }
 
-    /** Fits the screen to a new size. True when it changed, and the other side has to be told. */
-    fun resize(columns: Int, rows: Int): Boolean {
-        val changed = synchronized(terminal) {
+    /** Fits the screen to a new size. Null when it has that already. Otherwise the other side has to be told. */
+    fun resize(columns: Int, rows: Int): NewLayout? {
+        val layout = synchronized(terminal) {
             val before = terminal.columns to terminal.rows
+            // The cursor stays where it is in the text.
+            val cursor = terminal.scrolledOff + terminal.cursorRow
             terminal.resize(columns, rows, redrawn = keyByKey && tellsSize)
-            before != terminal.columns to terminal.rows
+            if (before == terminal.columns to terminal.rows) return null
+            val shift = terminal.scrolledOff + terminal.cursorRow - cursor
+            NewLayout(shift.takeIf { before.first == terminal.columns })
         }
-        if (changed) _changes.update { it + 1 }
-        return changed
+        _changes.update { it + 1 }
+        return layout
     }
 
     /** The line with number [number] as it is now, or an empty one when it is not kept. */

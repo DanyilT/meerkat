@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -45,7 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -58,6 +61,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,13 +76,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.danyt.meerkat.R
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val SheetShape = RoundedCornerShape(topStart = Corners.Window, topEnd = Corners.Window)
 
@@ -140,7 +144,7 @@ internal fun isSidePanel(): Boolean = LocalWindowSize.current.run { width > heig
  * Back and tapping outside dismiss it in both. On Android 12+ it blurs the app content behind it (see
  * [GlassBackdrop]).
  *
- * A keyboard that is open for the screen below closes first, and the sheet comes up behind it.
+ * A keyboard that is open for the screen below stays open behind the sheet, until one of its own fields is used.
  *
  * Content that wants to close the sheet itself, for example after a choice was made, calls
  * [LocalSheetClose]. That plays the closing animation first, which simply removing the sheet would skip.
@@ -156,6 +160,8 @@ internal fun isSidePanel(): Boolean = LocalWindowSize.current.run { width > heig
  * @param which tells several apart that it can be about. For another one it glides to its top.
  * @param sideways takes swipes to the left and right, on all of the sheet. Without it they push away the panel that the
  *   sheet is in landscape.
+ * @param isTyping whether something is to be typed in it now or soon, as in a form. A field that is tapped says so by
+ *   itself, but then an open keyboard takes a moment longer to come over from the screen below.
  * @param pinned optional controls under the title that stay in place while [content] scrolls, such as tabs.
  * @param content sheet content, laid out in a column above the navigation bar and keyboard. It scrolls only
  * when it is taller than the available space.
@@ -172,13 +178,14 @@ fun BottomSheet(
     about: Any? = null,
     which: Any? = null,
     sideways: Modifier? = null,
+    isTyping: Boolean = false,
     pinned: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberSheetScroll(about, which)
-    if (!isKeyboardAway()) return
+    val keyboard = rememberSheetKeyboard()
     if (isSidePanel()) {
-        SideSheet(onDismiss, title, titleStart, scroll, name, sideways, pinned, content)
+        SideSheet(onDismiss, title, titleStart, scroll, keyboard, isTyping, name, sideways, pinned, content)
         return
     }
     val scope = rememberCoroutineScope()
@@ -188,15 +195,11 @@ fun BottomSheet(
     val motion = remember { SheetMotion(scope, opensHalfWay, animates, fling, onHidden = { currentOnDismiss() }) }
     val sheetClose = remember(motion) { SheetClose(motion::close) }
     val close = { sheetClose() }
-    Dialog(
-        onDismissRequest = close,
-        // It takes the whole screen, and keeps clear of the system bars and the keyboard by itself.
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        BareWindow()
+    // It moves and darkens by itself. What Android does for windows would come on top of that.
+    FullWindow(onBack = close, leavesKeyboard = keyboard.isLeft, isBare = true) {
         MatchSystemBars()
         BackPushesDown(motion, close)
-        val keyboard = rememberSheetKeyboard()
+        keyboard.Takes(isTyping, isLeaving = { motion.isLeaving })
         // A tall sheet ends below the status bar and the camera, and scrolls. With the keyboard open most of them do.
         val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
         val top = edges.calculateTopPadding() + 8.dp
@@ -212,10 +215,8 @@ fun BottomSheet(
                         .then(if (swipeToDismiss) Modifier.movedByFinger(motion) else Modifier)
                         .then(sideways ?: Modifier)
                         .onFocusChanged {
-                            // One of its fields, and not the sheet itself.
+                            // Something in it, and not the sheet itself. It can be in the part that is not seen yet.
                             if (!it.hasFocus || it.isFocused) return@onFocusChanged
-                            keyboard.isUsed = true
-                            // The field can be in the part that cannot be seen yet.
                             if (motion.stop == SheetStop.Half) motion.goTo(SheetStop.Open)
                         }
                         .then(TakesFirstFocus)
@@ -230,13 +231,17 @@ fun BottomSheet(
                     shape = SheetShape,
                     hazeState = LocalBackdropHazeState.current,
                 ) {
-                    CompositionLocalProvider(LocalSheetClose provides sheetClose) {
+                    CompositionLocalProvider(
+                        LocalSheetClose provides sheetClose,
+                        LocalSheetKeyboard provides keyboard,
+                    ) {
                         val isHalf = opensHalfWay && motion.stop == SheetStop.Half
                         val expand = { motion.goTo(SheetStop.Open) }.takeIf { isHalf }
                         SheetContent(title, swipeToDismiss, titleStart, scroll, pinned, expand, content)
                     }
                 }
             }
+            NavigationShade()
         }
     }
 }
@@ -288,29 +293,62 @@ private fun BackPushesDown(motion: SheetMotion, onClose: () -> Unit) {
     }
 }
 
-/** The sheet moves and darkens by itself. What Android does for windows would come on top of that. */
-@Composable
-private fun BareWindow() {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-    // At once and not after the first frame, which would be seen.
-    remember(window) {
-        window.setDimAmount(0f)
-        window.setWindowAnimations(0)
-        window
+/**
+ * What a sheet has to do with the keyboard. One that is open for the screen below when the sheet comes stays open
+ * behind it, until something is to be typed in the sheet. Then it closes there first, which the sheet covers, and comes
+ * up again for the sheet: handed over at once, it would be in front of the sheet from one moment to the next.
+ */
+@Stable
+internal class SheetKeyboard(private val isOpenBelow: () -> Boolean, private val closeBelow: () -> Unit) {
+    /** Whether it belongs to the screen below. Nothing can be typed in the sheet then. */
+    var isLeft by mutableStateOf(isOpenBelow())
+        private set
+
+    /** Whether one of the fields in the sheet has had the focus. */
+    var isUsed by mutableStateOf(false)
+
+    /**
+     * @param isNeeded whether something is to be typed soon.
+     * @param isLeaving tells whether the sheet is on its way out, and has no use for a keyboard any more.
+     */
+    @Composable
+    fun Takes(isNeeded: Boolean, isLeaving: () -> Boolean) {
+        val own = LocalSoftwareKeyboardController.current
+        val view = LocalView.current
+        LaunchedEffect(isNeeded || isUsed) {
+            if (!isLeft || !isNeeded && !isUsed) return@LaunchedEffect
+            // Without a keyboard below the status bar would come back for a moment, or for good.
+            val holdsBar = HiddenStatusBar.isHidden
+            if (holdsBar) HiddenStatusBar.holders++
+            try {
+                closeBelow()
+                withTimeoutOrNull(CLOSING_MILLIS) { snapshotFlow(isOpenBelow).first { !it } }
+                isLeft = false
+                // Android only now takes the field for one that is typed in.
+                repeat(2) { withFrameNanos { } }
+                if (isUsed && !isLeaving() && view.onCheckIsTextEditor()) own?.show()
+                if (holdsBar) awaitCancellation()
+            } finally {
+                if (holdsBar) HiddenStatusBar.holders--
+            }
+        }
     }
 }
 
-/**
- * Whether the keyboard has anything to do with a sheet: from the moment on that one of its fields was used. Before that
- * it can be open for the screen below. It closes when the sheet comes, and must not move that on its way out.
- */
-@Stable
-internal class SheetKeyboard {
-    var isUsed by mutableStateOf(false)
+/** The one of the sheet that something is in, for its fields to say that they are used. */
+internal val LocalSheetKeyboard = staticCompositionLocalOf<SheetKeyboard?> { null }
+
+/** For the window that the sheet lies over. */
+@Composable
+private fun rememberSheetKeyboard(): SheetKeyboard {
+    val density by rememberUpdatedState(LocalDensity.current)
+    val keyboard = WindowInsets.ime
+    val controller = LocalSoftwareKeyboardController.current
+    return remember { SheetKeyboard({ keyboard.getBottom(density) > 0 }, { controller?.hide() }) }
 }
 
-@Composable
-internal fun rememberSheetKeyboard(): SheetKeyboard = remember { SheetKeyboard() }
+/** How long a keyboard takes to close at most, in milliseconds. */
+private const val CLOSING_MILLIS = 600L
 
 private val FlingSpeed = 125.dp
 private val PushedByBack = 48.dp

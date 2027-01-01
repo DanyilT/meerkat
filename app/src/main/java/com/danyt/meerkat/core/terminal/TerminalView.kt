@@ -1,6 +1,8 @@
 package com.danyt.meerkat.core.terminal
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.Orientation
@@ -61,6 +63,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.core.graphics.withTranslation
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppTheme
@@ -87,6 +90,9 @@ class TerminalViewState(initialTextSize: Float) {
     /** The selected text, or null. */
     internal var selection by mutableStateOf<TerminalSelection?>(null)
 
+    /** The search in the text, which marks what it finds there. */
+    internal val search = TerminalSearch()
+
     /** What a menu that lies over the terminal is about, or null. It looks selected as well. */
     internal var marked by mutableStateOf<TerminalSelection?>(null)
 
@@ -111,6 +117,19 @@ class TerminalViewState(initialTextSize: Float) {
     /** The selected text, with lines the narrow screen broke joined again. */
     fun selectedText(terminal: LiveTerminal): String = selection?.ordered()
         ?.let { terminal.text(it.fromLine, it.fromColumn, it.toLine, it.toColumn) }.orEmpty()
+
+    /** Brings [line] of [terminal] into sight, near the middle, unless it can be seen already. */
+    internal suspend fun reveal(terminal: LiveTerminal, line: Long, spec: AnimationSpec<Float>) {
+        val extent = terminal.extent
+        val top = extent.screenStart - scrolled
+        if (line >= top + 1 && line <= top + extent.rows - 2) return
+        // By the line at the top, as more of them can come in on the way.
+        val goal = line - extent.rows / 2f
+        animate(0f, 1f, animationSpec = spec) { part, _ ->
+            val now = terminal.extent
+            scrolled = (now.screenStart - lerp(top, goal, part)).coerceIn(0f, now.history.toFloat())
+        }
+    }
 
     /** Goes back to the live screen, as when something is typed. */
     internal fun follow() {
@@ -222,7 +241,8 @@ internal fun TerminalView(
         if (nextSize == size || rows < before.second) delay(RESIZE_DELAY_MILLIS)
         val old = terminal.extent
         val from = topNow(old) + old.cursorRow * painter.cellHeight
-        if (!terminal.resize(columns, rows)) return@LaunchedEffect
+        val layout = terminal.resize(columns, rows) ?: return@LaunchedEffect
+        state.search.laidOut(layout.shift)
         // Lines were laid out anew, so what was selected is somewhere else now.
         state.clearSelection()
         val new = terminal.extent
@@ -512,7 +532,8 @@ private fun DrawScope.drawTerminal(
                 val y = top + (number - frame.screenStart) * lineHeight
                 if (y + lineHeight < 0 || y > size.height) return@forEachIndexed
                 val cursor = frame.cursor?.takeIf { showCursor && frame.screenStart + it.row == number }
-                painter.draw(this, line, number, y, frame.inverse, marked, hosts[index], cursor, focused, frame.columns)
+                val marks = RowMarks(marked, hosts[index], state.search.marksIn(number))
+                painter.draw(this, line, number, y, frame.inverse, marks, cursor, focused, frame.columns)
             }
         }
     }

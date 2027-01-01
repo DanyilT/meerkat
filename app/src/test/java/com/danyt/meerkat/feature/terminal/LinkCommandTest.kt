@@ -18,6 +18,7 @@ class LinkCommandTest {
             listOf("scan 8.8.8.8", "ping 8.8.8.8", "traceroute 8.8.8.8", "dig 8.8.8.8", "whois 8.8.8.8"),
             hostLinks("8.8.8.8").map(::commandFor),
         )
+        assertEquals("scan 10.0.0.0/24", commandFor(ToolLink.Lan("10.0.0.0/24")))
         assertEquals("ping fe80::1%wlan0", commandFor(ToolLink.Ping("fe80::1%wlan0")))
         assertEquals("dig @10.0.0.1 a.com", commandFor(ToolLink.Dns("a.com", server = "10.0.0.1")))
         assertEquals("ssh -p 2222 nas.lan", commandFor(ToolLink.Ssh("nas.lan", 2222)))

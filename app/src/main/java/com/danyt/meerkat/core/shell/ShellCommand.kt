@@ -255,9 +255,6 @@ interface ShellDesk {
 sealed interface AppPlace {
     data class Link(val link: ToolLink) : AppPlace
 
-    /** The LAN scanner with a target filled in. */
-    data class LanScanner(val target: String) : AppPlace
-
     /** An SSH session that has been started, by its id. */
     data class SshSession(val id: String) : AppPlace
 

@@ -12,7 +12,6 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import com.danyt.meerkat.core.settings.AppFont
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope

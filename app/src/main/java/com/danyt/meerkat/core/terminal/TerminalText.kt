@@ -32,7 +32,13 @@ internal class TerminalText(private val first: Long, private val rows: List<Term
     fun isSameAs(other: TerminalText): Boolean =
         rows.size == other.rows.size && rows.indices.all { rows[it] === other.rows[it] }
 
-    private fun rowOf(cell: Int) = starts.indexOfLast { it <= cell }
+    /** The last row that begins at [cell] or before. */
+    private fun rowOf(cell: Int): Int {
+        var row = starts.binarySearch(cell).let { if (it < 0) -it - 2 else it }
+        // An empty row begins where the next one does.
+        while (row + 1 < starts.size && starts[row + 1] <= cell) row++
+        return row
+    }
 
     /** The place in [cells] of column [column] in row [number], or null behind the end of that row. */
     fun cellAt(number: Long, column: Int): Int? {
@@ -84,7 +90,8 @@ internal class TerminalText(private val first: Long, private val rows: List<Term
     }
 }
 
-private fun cellAsChar(code: Int): Char = when (code) {
+/** What stands for [code] in a [TerminalText]. */
+internal fun cellAsChar(code: Int): Char = when (code) {
     TerminalLine.BLANK -> ' '
     in 1..0xFFFF -> code.toChar()
     // The second half of a wide character, or one that takes two chars. All that counts is that it is part of a word.
@@ -115,6 +122,9 @@ private fun isWordEnd(char: Char) = char.isWhitespace() || char in "\"'`()[]{}<>
 
 /** The signs at its end belong to the sentence around it. */
 private val WebAddress = Regex("https?://[^\\s\"'`<>|]*[^\\s\"'`<>|.,;:!?()\\[\\]\\{\\}]", RegexOption.IGNORE_CASE)
+
+/** As the registries print it: "192.0.2.0 - 192.0.2.255". */
+private val RangeWithBlanks = Regex("\\b\\d{1,3}(\\.\\d{1,3}){3}\\s+-\\s+\\d{1,3}(\\.\\d{1,3}){3}\\b")
 
 /**
  * The part of [word] in [text] that can be a host: without an "@" before it, as in "dig @1.1.1.1", a port the way dig
@@ -214,16 +224,18 @@ internal class HostFinder {
     private fun hostsIn(text: TerminalText): List<HostInText> {
         val cells = text.cells
         // No address and no domain goes without one of them, and most lines do.
-        if (cells.none { it == '.' || it == ':' || it == '-' }) return emptyList()
+        if (cells.none(::isHostSign)) return emptyList()
         val found = mutableListOf<HostInText>()
 
-        fun look(range: IntRange) {
-            if (!canBeHost(cells, range) || text.isHidden(range.first)) return
+        /** Returns whether there was something. */
+        fun look(range: IntRange): Boolean {
+            // A quick look first, as there are many words.
+            if (range.none { isHostSign(cells[it]) } || text.isHidden(range.first)) return false
             val name = text.textIn(range)
-            tappedUse(name)?.let { found += HostInText(range, name, it) }
+            return tappedUse(name)?.let { found += HostInText(range, name, it) } != null
         }
 
-        // The words of everything between two web addresses, which need no blank around them.
+        // The words of everything between what was found as a whole.
         fun lookBetween(from: Int, until: Int) {
             var at = from
             while (at < until) {
@@ -233,21 +245,18 @@ internal class HostFinder {
             }
         }
         var at = 0
-        WebAddress.findAll(cells).forEach { web ->
-            lookBetween(at, web.range.first)
-            look(web.range)
-            at = web.range.last + 1
+        // Web addresses need no blank around them, and a range can have some in it.
+        val wholes = WebAddress.findAll(cells) + RangeWithBlanks.findAll(cells)
+        wholes.map { it.range }.sortedBy { it.first }.forEach { whole ->
+            if (whole.first < at) return@forEach
+            lookBetween(at, whole.first)
+            // The two ends of a range that is too large for a scan are addresses all the same.
+            if (!look(whole)) lookBetween(whole.first, whole.last + 1)
+            at = whole.last + 1
         }
         lookBetween(at, cells.length)
         return found
     }
 
-    /** A quick look first, as there are many words. */
-    private fun canBeHost(cells: CharSequence, range: IntRange) =
-        range.any { cells[it] == '.' || cells[it] == ':' } || range.last - range.first + 1 == MAC_CELLS && '-' in cells
-
-    private companion object {
-        /** "00-00-5E-00-53-01" */
-        const val MAC_CELLS = 17
-    }
+    private fun isHostSign(char: Char) = char == '.' || char == ':'
 }

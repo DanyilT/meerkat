@@ -339,7 +339,6 @@ fun AppNavHost(
             onOpen = openTool,
             onOpenLink = linksFrom(entry),
             onOpenServer = { open(Routes.sshHost(it)) },
-            onScanNetwork = { open(Routes.lan(it)) },
         )
         val dashboard: @Composable (NavBackStackEntry, HomeViewModel, MainOpening?, onBack: (() -> Unit)?) -> Unit =
             { entry, viewModel, opening, onBack ->
@@ -382,7 +381,6 @@ fun AppNavHost(
                         when (place) {
                             is AppPlace.Link -> openLink(place.link)
                             is AppPlace.Page -> openTool(place.route)
-                            is AppPlace.LanScanner -> open(Routes.lan(place.target))
                             is AppPlace.Report -> open(Routes.report(place.id))
                             is AppPlace.SshSession -> open(Routes.sshSession(place.id))
                             is AppPlace.SshHost -> open(Routes.sshHost(place.id))

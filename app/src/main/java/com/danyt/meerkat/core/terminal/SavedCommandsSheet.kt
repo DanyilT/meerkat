@@ -64,6 +64,7 @@ internal fun SavedCommandsSheet(saved: SavedCommands, onPick: (SavedCommand) -> 
     val now = draft
     BottomSheet(
         onDismiss = onDismiss,
+        isTyping = now != null,
         title = stringResource(
             when {
                 now == null -> R.string.saved_title

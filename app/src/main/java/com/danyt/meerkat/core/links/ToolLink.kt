@@ -4,15 +4,18 @@ import com.danyt.meerkat.core.net.DNS_PORT
 import com.danyt.meerkat.core.net.DnsType
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.Protocol
+import com.danyt.meerkat.core.net.TargetResult
 import com.danyt.meerkat.core.net.TelnetSession
 import com.danyt.meerkat.core.net.isEveryone
 import com.danyt.meerkat.core.net.isLocalName
 import com.danyt.meerkat.core.net.isOnLocalNetwork
 import com.danyt.meerkat.core.net.parseNumericAddress
+import com.danyt.meerkat.core.net.parseTarget
 import com.danyt.meerkat.core.net.serviceName
 import com.danyt.meerkat.core.net.usesTls
 import com.danyt.meerkat.core.net.webPageAt
 import com.danyt.meerkat.core.ssh.SSH_PORT
+import java.math.BigInteger
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -24,6 +27,9 @@ import java.net.InetAddress
  * Tools do not know each other. A screen offers links from here, and the app opens the tool they lead to.
  */
 sealed interface ToolLink {
+    /** The LAN scanner with [target], a network or a range of addresses. */
+    data class Lan(val target: String) : ToolLink
+
     /** The port scanner, which only takes IPv4 addresses. */
     data class Ports(val host: Ipv4) : ToolLink
     data class Ping(val host: String) : ToolLink
@@ -78,27 +84,60 @@ fun textLinks(text: String): List<ToolLink> {
  */
 data class WordUse(val page: ToolLink.Web?, val tools: List<ToolLink>)
 
-/** What can be done with [text] that was selected in a terminal: anything that could name a host, or a web address. */
-fun selectedUse(text: String): WordUse {
-    val word = text.trim()
-    if (WebAddress.matches(word)) return WordUse(ToolLink.Web(word), emptyList())
-    val tools = if (MacAddress.matches(word)) emptyList() else textLinks(word)
-    return WordUse(pageOf(word).takeIf { tools.any { it is ToolLink.Ping } }, tools)
+/**
+ * What can be done with [text] that was selected in a terminal, or null when there is nothing but to copy it. That is
+ * anything that could name a host, a network or a range of addresses, and a web address.
+ */
+fun selectedUse(text: String): WordUse? {
+    val whole = text.trim()
+    if (WebAddress.matches(whole)) return WordUse(ToolLink.Web(whole), emptyList())
+    val word = target(whole)
+    val lan = ToolLink.Lan(word).takeIf { canBeScanned(word) }
+    val links = if (MacAddress.matches(word)) emptyList() else textLinks(word)
+    val tools = when {
+        // "192.168.1.10-20"
+        lan != null && '/' !in word -> emptyList()
+        // The registries know whose it is. No device has the address that stands for all of it.
+        isNetwork(word) -> links.filterIsInstance<ToolLink.Whois>()
+        else -> links
+    }
+    val page = pageOf(word).takeIf { tools.any { it is ToolLink.Ping } }
+    return WordUse(page, listOfNotNull(lan) + tools).takeIf { it.page != null || it.tools.isNotEmpty() }
+}
+
+/** [text] as a target of a scan is written: without blanks around the dash of a range, and with a short mask. */
+private fun target(text: String): String {
+    RangeOfAddresses.matchEntire(text)?.destructured?.let { (from, to) -> return "$from-$to" }
+    val mask = Ipv4.parse(text.substringAfter('/', ""))?.bits ?: return text
+    val prefix = mask.inv().countLeadingZeroBits()
+    return if (mask.countOneBits() == prefix) text.substringBefore('/') + "/$prefix" else text
+}
+
+/** Whether [word] is a network or a range of devices. Not one of addresses that mean everyone, or nobody. */
+private fun canBeScanned(word: String): Boolean {
+    val range = (parseTarget(word) as? TargetResult.Valid)?.range ?: return false
+    return range.size > 1 && listOf(range.first, range.last).all { it.bits shr 24 in 1u..223u }
+}
+
+/** Whether [word] is a whole network, such as "192.168.1.0/24", and not a device in one, such as "192.168.1.23/24". */
+private fun isNetwork(word: String): Boolean {
+    val address = parseNumericAddress(word.substringBefore('/'))?.address ?: return false
+    val prefix = word.substringAfter('/', "").toIntOrNull() ?: return false
+    val free = address.size * Byte.SIZE_BITS - prefix
+    val lowest = BigInteger(1, address).lowestSetBit
+    return free > 0 && (lowest < 0 || lowest >= free)
 }
 
 /**
- * The same for [text] that was only tapped, or null when that is not about a device or a domain. An address that
- * nothing has a use for can still be copied.
+ * The same for [text] that was only tapped, or null when that is not about a device, a network, or a domain.
  *
  * It looks closer than [selectedUse]: a tap is also how one begins to type, and files, packages, and settings have dots
  * in their names as well.
  */
 fun tappedUse(text: String): WordUse? {
-    val use = selectedUse(text)
     val host = bareHost(text)
-    return when {
-        WebAddress.matches(text) || MacAddress.matches(text) || isAddress(host) -> use
-        else -> use.takeIf { isDomain(host) && it.tools.isNotEmpty() }
+    return selectedUse(text)?.takeIf { use ->
+        use.tools.isEmpty() || use.tools.first() is ToolLink.Lan || isAddress(host) || isDomain(host)
     }
 }
 
@@ -166,9 +205,8 @@ private val OwnerEndings = setOf("com", "org", "net", "io")
 /** What other packages and the settings of Android begin with. */
 private val SettingStarts = setOf("android", "androidx", "java", "ro", "sys", "persist")
 
-/** As most systems write it, and with the dots of Cisco. */
-private val MacAddress =
-    Regex("[0-9a-f]{2}([:-][0-9a-f]{2}){5}|[0-9a-f]{4}(\\.[0-9a-f]{4}){2}", RegexOption.IGNORE_CASE)
+/** A MAC address the way Cisco writes it, which could be the name of a host otherwise. */
+private val MacAddress = Regex("[0-9a-f]{4}(\\.[0-9a-f]{4}){2}", RegexOption.IGNORE_CASE)
 
 /**
  * The tools that can go on with [text] that was typed or pasted into a search field: all that [textLinks] knows, and
@@ -180,6 +218,9 @@ fun typedLinks(text: String): List<ToolLink> {
 }
 
 private val NetworkNumber = Regex("AS\\d{1,10}", RegexOption.IGNORE_CASE)
+
+/** With blanks, as the registries print it, or without. */
+private val RangeOfAddresses = Regex("(\\d{1,3}(?:\\.\\d{1,3}){3})\\s*-\\s*(\\d{1,3}(?:\\.\\d{1,3}){3})")
 
 private val WebAddress = Regex("https?://([^/?#\\s]+)[^\\s]*", RegexOption.IGNORE_CASE)
 

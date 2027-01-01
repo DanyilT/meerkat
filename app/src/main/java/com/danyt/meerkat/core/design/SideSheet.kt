@@ -38,7 +38,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -47,8 +46,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 /**
@@ -62,6 +59,8 @@ internal fun SideSheet(
     title: String?,
     titleStart: (@Composable () -> Unit)?,
     scroll: ScrollState,
+    keyboard: SheetKeyboard,
+    isTyping: Boolean,
     name: String?,
     sideways: Modifier?,
     pinned: (@Composable ColumnScope.() -> Unit)?,
@@ -94,14 +93,10 @@ internal fun SideSheet(
     val close = { sheetClose() }
     LaunchedEffect(Unit) { slideTo(0f) }
 
-    Dialog(
-        onDismissRequest = close,
-        // The panel keeps clear of the system bars, the camera, and the keyboard by itself. Otherwise Android would
-        // push the whole window up for the keyboard, on top of that.
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
+    FullWindow(onBack = close, leavesKeyboard = keyboard.isLeft) {
+        WhiteSystemBars()
+        keyboard.Takes(isTyping, isLeaving = { isClosing })
         val density = LocalDensity.current
-        val keyboard = rememberSheetKeyboard()
         val open = WindowInsets.ime
         val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         val typing by remember(density, open, keyboard) {
@@ -139,7 +134,6 @@ internal fun SideSheet(
                             },
                         ),
                     )
-                    .onFocusChanged { if (it.hasFocus && !it.isFocused) keyboard.isUsed = true }
                     .then(TakesFirstFocus)
                     .focusGroup()
                     // Taps on the panel do not count as "outside".
@@ -148,7 +142,7 @@ internal fun SideSheet(
                 shape = SideSheetShape,
                 hazeState = LocalBackdropHazeState.current,
             ) {
-                CompositionLocalProvider(LocalSheetClose provides sheetClose) {
+                CompositionLocalProvider(LocalSheetClose provides sheetClose, LocalSheetKeyboard provides keyboard) {
                     Column(Modifier.fillMaxSize().padding(top = if (typing) 6.dp else 18.dp, end = cameraWidth)) {
                         if (title != null) SheetTitle(title, titleStart, small = typing)
                         pinned?.invoke(this)

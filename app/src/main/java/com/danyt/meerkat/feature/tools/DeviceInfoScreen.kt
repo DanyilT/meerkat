@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -189,7 +190,7 @@ fun DeviceInfoScreen(
     val animate = AppTheme.animationsEnabled
     val scope = rememberCoroutineScope()
     // How deep into the phone the view is: 0 front, 1 board, 2 battery, 3 back. Kept as a whole layer when saved.
-    var savedLayer by rememberSaveable { mutableStateOf(PhoneLayer.Front.ordinal) }
+    var savedLayer by rememberSaveable { mutableIntStateOf(PhoneLayer.Front.ordinal) }
     val depth = remember { Animatable(savedLayer.toFloat()) }
     var selected by rememberSaveable { mutableStateOf<PhonePart?>(null) }
     // The section shown below the drawing: a section's name, ALL_SECTIONS, or null for none. None is shown at

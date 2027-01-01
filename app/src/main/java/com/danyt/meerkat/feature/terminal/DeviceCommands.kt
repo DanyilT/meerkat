@@ -127,7 +127,7 @@ class OpenCommand(private val pages: Map<String, String>) : ShellCommand(
             "netcat" -> ToolLink.Netcat(host, number ?: throw misused(R.string.shell_nc_no_port), Protocol.Tcp)
             // The others ask for no port.
             else if number != null -> null
-            "lan" -> return AppPlace.LanScanner(host)
+            "lan" -> ToolLink.Lan(host)
             "ports" -> ToolLink.Ports(Ipv4.parse(host) ?: throw ShellException(R.string.ports_host_error))
             "ping" -> ToolLink.Ping(host)
             "traceroute" -> ToolLink.Traceroute(host)

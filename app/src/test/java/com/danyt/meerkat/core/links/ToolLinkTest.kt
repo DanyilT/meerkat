@@ -193,7 +193,7 @@ class ToolLinkTest {
         ).forEach { assertEquals(it, it, host(it)) }
         assertEquals("example.com", host("example.com:443"))
         assertEquals("example.com", host("example.com."))
-        assertEquals("10.0.0.0", host("10.0.0.0/24"))
+        assertEquals("10.0.0.5", host("10.0.0.5/24"))
         assertEquals("2001:db8::1", host("[2001:db8::1]:53"))
     }
 
@@ -229,11 +229,35 @@ class ToolLinkTest {
     }
 
     @Test
-    fun `an address without a use for any tool can still be copied`() {
+    fun `a network or a range can be scanned`() {
+        fun tools(text: String) = tappedUse(text)?.tools
+        listOf("192.168.1.0/24", "192.168.1.10-192.168.1.20", "10.0.0.1-50").forEach {
+            assertEquals(listOf(ToolLink.Lan(it)), tools(it))
+            assertEquals(null, tappedUse(it)?.page)
+        }
+        // The registries know the public ones, also those that are too large for a scan.
+        assertEquals(listOf(ToolLink.Lan("203.0.112.0/24"), ToolLink.Whois("203.0.112.0")), tools("203.0.112.0/24"))
+        assertEquals(listOf(ToolLink.Whois("8.0.0.0")), tools("8.0.0.0/8"))
+        assertEquals(listOf(ToolLink.Whois("2620:fe::")), tools("2620:fe::/48"))
+        // Other ways to write them.
+        assertEquals(listOf(ToolLink.Lan("192.168.1.10-192.168.1.20")), tools("192.168.1.10 - 192.168.1.20"))
+        assertEquals(listOf(ToolLink.Lan("10.1.0.0/20")), tools("10.1.0.0/255.255.240.0"))
+        // A device, with the network it is in.
+        assertEquals(listOf(ToolLink.Lan("192.168.1.23/24")) + hostLinks("192.168.1.23"), tools("192.168.1.23/24"))
+        assertEquals(hostLinks("192.168.1.23"), tools("192.168.1.23/32"))
+        assertEquals(hostLinks("2001:db8::5"), tools("2001:db8::5/64"))
+    }
+
+    @Test
+    fun `what can only be copied is not for a tap`() {
         listOf(
-            "0.0.0.0", "255.255.255.255", "224.0.0.251", "fe80::1",
+            "0.0.0.0", "255.255.255.255", "224.0.0.251", "fe80::1", "fe80::1/64", "10.0.0.0/8", "::", "0.0.0.0/0",
+            "224.0.0.0/24", "0.0.0.0/24", "10.0.0.0/255.0.0.0",
             "00:00:5E:00:53:01", "00-00-5e-00-53-01", "0000.5e00.53ab",
-        ).forEach { assertEquals(it, WordUse(page = null, tools = emptyList()), tappedUse(it)) }
+        ).forEach {
+            assertNull(it, tappedUse(it))
+            assertNull(it, selectedUse(it))
+        }
     }
 
     @Test

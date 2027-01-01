@@ -6,10 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,8 +30,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.danyt.meerkat.R
 
 private val CardShape = RoundedCornerShape(Corners.Window)
@@ -57,11 +60,15 @@ fun ConfirmDialog(
     destructive: Boolean = false,
     onSecondary: () -> Unit = onDismiss,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        LeavesKeyboard()
+    FullWindow(onBack = onDismiss, leavesKeyboard = true) {
+        WhiteSystemBars()
         Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
             Outside(onDismiss)
-            Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+            val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+            Box(
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(edges).padding(12.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
                 ConfirmDialogCard(title, message, confirmLabel, dismissLabel, destructive, onConfirm, onSecondary)
             }
         }

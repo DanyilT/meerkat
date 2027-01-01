@@ -1,4 +1,10 @@
 <resources>
     <!-- Window theme only. All styling is done in Compose (core/design). -->
     <style name="Theme.Meerkat" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- For the windows of sheets and questions: core/design/FullWindow.kt -->
+    <style name="ThemeOverlay.Meerkat.Window" parent="">
+        <item name="android:windowClipToOutline">false</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
 </resources>

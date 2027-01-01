@@ -127,7 +127,8 @@ private fun Resources.fitting(query: String, saved: List<SshHost>, actions: () -
         )
     }.ifEmpty { listOfNotNull(host?.let { finding(ToolLink.Ssh(it, SSH_PORT)) }) }
     val scan = when (network) {
-        TypedNetwork.Scannable -> getString(R.string.toolbox_network) to { actions().onScanNetwork(query.trim()) }
+        TypedNetwork.Scannable ->
+            getString(R.string.toolbox_network) to { actions().onOpenLink(ToolLink.Lan(query.trim())) }
         TypedNetwork.TooLarge -> getString(R.string.lan_target_error_too_large, MAX_TARGET_SIZE) to null
         else -> null
     }?.let { (about, open) -> Finding("scan", getString(R.string.feature_lan_title), about, AppIcons.Lan, open) }

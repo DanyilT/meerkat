@@ -390,7 +390,7 @@ class AppCommandsTest {
         run(open, "lan")
         assertEquals(AppPlace.Page("lan"), desk.opened)
         run(open, "lan", "10.0.0.0/24")
-        assertEquals(AppPlace.LanScanner("10.0.0.0/24"), desk.opened)
+        assertEquals(AppPlace.Link(ToolLink.Lan("10.0.0.0/24")), desk.opened)
         run(open, "telnet", "10.0.0.1")
         assertEquals(AppPlace.Link(ToolLink.Telnet("10.0.0.1", 23)), desk.opened)
         run(open, "ssh", "nas.lan", "2222")

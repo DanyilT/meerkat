@@ -37,6 +37,7 @@ import com.danyt.meerkat.core.net.Protocol
 @get:StringRes
 val ToolLink.title: Int
     get() = when (this) {
+        is ToolLink.Lan -> R.string.feature_lan_title
         is ToolLink.Ports -> R.string.feature_ports_title
         is ToolLink.Ping -> R.string.tool_ping_title
         is ToolLink.Traceroute -> R.string.tool_traceroute_title
@@ -51,6 +52,7 @@ val ToolLink.title: Int
 /** The icon of the tool a link leads to. */
 val ToolLink.icon: ImageVector
     get() = when (this) {
+        is ToolLink.Lan -> AppIcons.Lan
         is ToolLink.Ports -> AppIcons.Ports
         is ToolLink.Ping -> AppIcons.Ping
         is ToolLink.Traceroute -> AppIcons.Route
@@ -65,6 +67,7 @@ val ToolLink.icon: ImageVector
 @get:StringRes
 val ToolLink.hint: Int
     get() = when (this) {
+        is ToolLink.Lan -> R.string.link_hint_lan
         is ToolLink.Ports -> R.string.link_hint_ports
         is ToolLink.Ping -> R.string.link_hint_ping
         is ToolLink.Traceroute -> R.string.link_hint_traceroute

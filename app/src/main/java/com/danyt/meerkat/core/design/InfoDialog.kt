@@ -63,8 +63,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.danyt.meerkat.R
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -88,8 +86,8 @@ fun InfoDialog(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        LeavesKeyboard()
+    FullWindow(onBack = onDismiss, leavesKeyboard = true) {
+        WhiteSystemBars()
         Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
             Outside(onDismiss)
             Box(

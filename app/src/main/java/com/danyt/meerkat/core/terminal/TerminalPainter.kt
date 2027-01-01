@@ -24,6 +24,18 @@ internal data class TerminalSelection(val fromLine: Long, val fromColumn: Int, v
 }
 
 /**
+ * What looks different in a row, apart from its own style.
+ *
+ * @property hosts the columns of what can be tapped there.
+ * @property found what a search has found.
+ */
+internal class RowMarks(
+    val selection: TerminalSelection?,
+    val hosts: List<IntRange>,
+    val found: List<SearchMark>,
+)
+
+/**
  * Draws a terminal's lines on a canvas, one cell after another on a fixed grid.
  *
  * The plain Android canvas is used rather than Compose's text, because a screen full of text is drawn again on
@@ -60,8 +72,7 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
     /**
      * Draws [line] with its top at [y].
      *
-     * @param number the line's number, to look it up in [selection].
-     * @param hosts the columns of what can be tapped there.
+     * @param number the line's number, to look it up in the selection.
      * @param cursor the cursor if it is on this line, and [focused] whether typing goes here.
      */
     fun draw(
@@ -70,44 +81,57 @@ internal class TerminalPainter(textSize: Float, private val palette: TerminalPal
         number: Long,
         y: Float,
         inverse: Boolean,
-        selection: TerminalSelection?,
-        hosts: List<IntRange>,
+        marks: RowMarks,
         cursor: TerminalCursor?,
         focused: Boolean,
         columns: Int,
     ) {
+        val selection = marks.selection
         val length = maxOf(line.lengthOn(columns), (cursor?.column ?: -1) + 1)
         val block = cursor != null && focused && cursor.shape == CursorShape.Block
         // What is on the canvas already.
         val base = if (inverse) palette.text else palette.background
         fun isSelected(column: Int) = selection != null && selection.contains(number, column)
-        fun isHost(column: Int) = hosts.any { column in it }
+        fun isHost(column: Int) = marks.hosts.any { column in it }
+        // By column, as there can be many of them in one row.
+        val foundAt = arrayOfNulls<SearchMark>(if (marks.found.isEmpty()) 0 else length)
+        marks.found.forEach { mark ->
+            for (at in mark.columns.first..minOf(mark.columns.last, foundAt.lastIndex)) foundAt[at] = mark
+        }
         var column = 0
         while (column < length) {
             val style = line.style(column)
             val onCursor = block && column == cursor?.column
             val selected = isSelected(column)
             val host = isHost(column)
-            val background = if (onCursor) palette.cursor else backgroundOf(style, inverse)
+            val found = foundAt.getOrNull(column)
+            val isShown = found?.isShown == true
+            // The match that is looked at stands out like the cursor.
+            val isStrong = onCursor || isShown
+            val plain = backgroundOf(style, inverse)
+            val background = if (isStrong) palette.cursor else plain
             // Everything up to the next change of looks is drawn at once.
             var end = column + 1
             while (end < length) {
                 val rest = line.code(end) == TerminalLine.WIDE_REST
                 val sameLook = line.style(end) == style && isSelected(end) == selected && isHost(end) == host &&
-                    !onCursor && !(block && end == cursor?.column)
+                    foundAt.getOrNull(end) === found && !onCursor && !(block && end == cursor?.column)
                 if (!sameLook && !rest) break
                 end++
             }
             val left = column * cellWidth
             val right = end * cellWidth
             if (background != base) fill(canvas, left, y, right, y + cellHeight, background)
-            if (selected) fill(canvas, left, y, right, y + cellHeight, palette.selection)
+            if (selected || found != null && !isShown) {
+                fill(canvas, left, y, right, y + cellHeight, palette.selection)
+            }
             if (!style.hidden) {
-                val own = foregroundOf(style, background, inverse)
-                // Text in the color of what is behind it is not meant to be seen.
+                val own = foregroundOf(style, plain, inverse)
                 val color = when {
-                    onCursor -> palette.onCursor
-                    host && own != background -> palette.link(background)
+                    // Text in the color of what is behind it is not meant to be seen.
+                    own == plain -> background
+                    isStrong -> palette.onCursor
+                    host -> palette.link(background)
                     else -> own
                 }
                 drawText(canvas, line, column, end, y, style, color, isUnderlined = style.underline || host)

@@ -36,17 +36,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The keyboard, as far as it is open for one part of the app: from the moment on that something in there [hasFocus],
@@ -145,7 +140,20 @@ internal fun Modifier.goesWithKeyboard(): Modifier {
             }
         }
     }
-    return onFocusChanged { isFocused = it.hasFocus }.pointerInput(pen) { pen.watch(this) }
+    val sheet = LocalSheetKeyboard.current
+    return onFocusChanged {
+        isFocused = it.hasFocus
+        if (it.hasFocus) sheet?.isUsed = true
+    }.pointerInput(pen) { pen.watch(this) }
+}
+
+/** Tells whether something can be typed at the moment: the keyboard is open, and not on its way out, or it has keys. */
+@OptIn(ExperimentalLayoutApi::class) // For isImeVisible.
+@Composable
+fun canType(): () -> Boolean {
+    val isOpen by rememberUpdatedState(WindowInsets.isImeVisible)
+    val hasKeys by rememberUpdatedState(LocalConfiguration.current.hasKeys)
+    return remember { { isOpen || hasKeys } }
 }
 
 /** Whether the last thing that touched a field was a pen. */
@@ -202,33 +210,6 @@ internal fun isKeyboardMoving(): () -> Boolean {
 }
 
 /**
- * Closes the keyboard of the window this is in, when it is open, and tells when it is out of the way. From then on that
- * stays true. For a window that is about to open: one that opens at once takes the keyboard away in the middle of its
- * movement, and everything above it jumps.
- */
-@Composable
-internal fun isKeyboardAway(): Boolean {
-    val density = LocalDensity.current
-    val controller = LocalSoftwareKeyboardController.current
-    val focus = LocalFocusManager.current
-    val keyboard = WindowInsets.ime
-    val edge = WindowInsets.systemBars
-    val few = with(density) { AlmostAway.roundToPx() }
-    val hasKeys = LocalConfiguration.current.hasKeys
-    val covers = { keyboard.getBottom(density) > edge.getBottom(density) + few }
-    var isAway by remember { mutableStateOf(!covers()) }
-    LaunchedEffect(Unit) {
-        if (isAway) return@LaunchedEffect
-        controller?.hide()
-        // Or it would come back as soon as the window is gone. Who types on keys would be locked out without a focus.
-        if (!hasKeys) focus.clearFocus()
-        withTimeoutOrNull(AWAY_MILLIS) { snapshotFlow { covers() }.first { !it } }
-        isAway = true
-    }
-    return isAway
-}
-
-/**
  * For a small window that takes the keys, for Back and for those who do without touching, but leaves the keyboard on
  * the screen to the field below it. That would close otherwise, and what the window belongs to would move away from it.
  */
@@ -236,22 +217,6 @@ internal val PopupOverKeyboard = PopupProperties(
     flags = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
         WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
 )
-
-/** The same for the dialog this is in: the keyboard stays open behind it. Not for one with a field of its own. */
-@Composable
-internal fun LeavesKeyboard() {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-    remember(window) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
-        window
-    }
-}
-
-/** How much of a keyboard can be left without anybody seeing that it goes at once. */
-private val AlmostAway = 12.dp
-
-/** How long to wait for it at most, in milliseconds. */
-private const val AWAY_MILLIS = 600L
 
 /** About as long as it takes a keyboard to slide out of the screen, in milliseconds. */
 private const val CLOSING_MILLIS = 250L

@@ -93,13 +93,11 @@ import kotlinx.coroutines.flow.drop
  * @property onOpen takes the route of a tool, a tab, or a page with settings.
  * @property onOpenLink opens a tool with its fields filled in.
  * @property onOpenServer opens the form for the stored SSH server with this id.
- * @property onScanNetwork opens the LAN scanner for a network.
  */
 class SearchActions(
     val onOpen: (route: String) -> Unit = {},
     val onOpenLink: (ToolLink) -> Unit = {},
     val onOpenServer: (id: String) -> Unit = {},
-    val onScanNetwork: (target: String) -> Unit = {},
 )
 
 /** What is typed into a search bar. */

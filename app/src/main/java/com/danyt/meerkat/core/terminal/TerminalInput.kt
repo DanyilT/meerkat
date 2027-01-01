@@ -7,6 +7,9 @@ import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusState
@@ -16,6 +19,8 @@ import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.PlatformTextInputModifierNode
 import androidx.compose.ui.platform.establishTextInputSession
@@ -80,10 +85,7 @@ private class TerminalTypingNode(var typing: TerminalTyping) :
     }
 
     private fun EditorInfo.describe() {
-        // Shown as plain text and typed letter by letter, without suggestions. A terminal cannot take back a word
-        // the keyboard wants to correct.
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
-            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        inputType = TERMINAL_INPUT
         imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN or
             EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING
@@ -191,4 +193,28 @@ private fun keyOf(code: Int): TerminalKey? = when (code) {
     in AndroidKeyEvent.KEYCODE_F1..AndroidKeyEvent.KEYCODE_F12 ->
         TerminalKey.entries[TerminalKey.F1.ordinal + code - AndroidKeyEvent.KEYCODE_F1]
     else -> null
+}
+
+/**
+ * Shown as plain text and typed letter by letter, without suggestions. A terminal cannot take back a word the keyboard
+ * wants to correct.
+ */
+private const val TERMINAL_INPUT = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
+    InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+
+/**
+ * Has a field in [content] ask for the keyboard that the terminal has. Another kind is higher or lower, and everything
+ * above it would jump when the focus goes from one to the other.
+ */
+@OptIn(ExperimentalComposeUiApi::class) // For changing what the field asks for.
+@Composable
+internal fun WithTerminalKeyboard(content: @Composable () -> Unit) {
+    val interceptor = remember {
+        PlatformTextInputInterceptor { request, next ->
+            next.startInputMethod { info ->
+                request.createInputConnection(info).also { info.inputType = TERMINAL_INPUT }
+            }
+        }
+    }
+    InterceptPlatformTextInput(interceptor, content)
 }

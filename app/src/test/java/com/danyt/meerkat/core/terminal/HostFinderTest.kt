@@ -25,7 +25,7 @@ class HostFinderTest {
         val text = "192.168.1.10  1 ms\n  nas.lan\n  00:00:5E:00:53:10\n  22 80 443\nFrom 10.0.0.1: time=3.5 ms\n" +
             "a.com,b.com (1.1.1.1#53) notes.txt"
         assertEquals(
-            listOf("192.168.1.10", "nas.lan", "00:00:5E:00:53:10", "", "10.0.0.1", "a.com-b.com-1.1.1.1"),
+            listOf("192.168.1.10", "nas.lan", "", "", "10.0.0.1", "a.com-b.com-1.1.1.1"),
             terminal(text).marked(),
         )
     }
@@ -43,9 +43,12 @@ class HostFinderTest {
     }
 
     @Test
-    fun `the dashes of Windows are fine as well`() {
-        assertEquals(listOf("00-00-5e-00-53-01"), terminal("  00-00-5e-00-53-01   dynamic").hosts(0))
-        assertEquals(emptyList<String>(), terminal("-rw-r--r-- 1 me some-long-file-name").hosts(0))
+    fun `a network counts as a whole`() {
+        assertEquals(listOf("192.168.1.0/24", "10.0.0.1-20"), terminal("Scanning 192.168.1.0/24, 10.0.0.1-20").hosts(0))
+        val text = "inetnum: 192.0.2.0 - 192.0.2.255 at https://a.com"
+        assertEquals(listOf("192.0.2.0 - 192.0.2.255", "https://a.com"), terminal(text, columns = 60).hosts(0))
+        // Too large for a scan, but both of them are devices.
+        assertEquals(listOf("8.0.0.0", "8.255.255.255"), terminal("8.0.0.0 - 8.255.255.255").hosts(0))
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.danyt.meerkat.core.shell.plainWord
 
 /** The line that does in the terminal what [link] leads to in the rest of the app, or null where no command can. */
 internal fun commandFor(link: ToolLink): String? = when (link) {
+    is ToolLink.Lan -> listOf("scan", link.target)
     is ToolLink.Ports -> listOf("scan", "${link.host}")
     is ToolLink.Ping -> listOf("ping", link.host)
     is ToolLink.Traceroute -> listOf("traceroute", link.host)

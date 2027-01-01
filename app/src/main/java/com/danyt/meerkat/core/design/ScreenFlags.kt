@@ -5,16 +5,25 @@ import android.os.Build
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.toArgb
@@ -57,14 +66,35 @@ fun HideStatusBar(active: Boolean) {
         withTimeoutOrNull(KEYBOARD_MILLIS) { snapshotFlow(isKeyboardMoving).first { !it } }
         hides = active
     }
-    DisposableEffect(window, hides) {
-        if (window == null || !hides) return@DisposableEffect onDispose {}
-        val bars = WindowCompat.getInsetsController(window, window.decorView)
-        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        bars.hide(WindowInsetsCompat.Type.statusBars())
-        window.hold(HIDDEN_BAR)
-        onDispose { if (window.release(HIDDEN_BAR)) bars.show(WindowInsetsCompat.Type.statusBars()) }
+    if (window == null) return
+    DisposableEffect(hides) {
+        if (!hides) return@DisposableEffect onDispose {}
+        HiddenStatusBar.holders++
+        onDispose { HiddenStatusBar.holders-- }
     }
+    val isHidden = HiddenStatusBar.isHidden
+    SideEffect {
+        if (isHidden == HiddenStatusBar.isApplied) return@SideEffect
+        HiddenStatusBar.isApplied = isHidden
+        window.setStatusBarHidden(isHidden)
+    }
+}
+
+/** Whether the status bar is to be hidden at the moment. Windows that open over a screen have to do the same. */
+internal object HiddenStatusBar {
+    /** How many want that. While one screen takes the place of another, it can be two. */
+    var holders by mutableIntStateOf(0)
+    val isHidden: Boolean get() = holders > 0
+
+    /** Whether the window of the app has done it. */
+    var isApplied = false
+}
+
+internal fun Window.setStatusBarHidden(isHidden: Boolean) {
+    val bars = WindowCompat.getInsetsController(this, decorView)
+    bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    val bar = WindowInsetsCompat.Type.statusBars()
+    if (isHidden) bars.hide(bar) else bars.show(bar)
 }
 
 /**
@@ -73,7 +103,7 @@ fun HideStatusBar(active: Boolean) {
  * it changes while the window is there. What is behind the app's own window goes by it too.
  *
  * Android 7 only has white navigation buttons, which cannot be seen on a light background. There the light theme puts
- * a [NAVIGATION_SHADE] behind them.
+ * a [NAVIGATION_SHADE] behind them. In a sheet that takes a [NavigationShade].
  */
 @Composable
 fun MatchSystemBars() {
@@ -95,6 +125,30 @@ fun MatchSystemBars() {
 
 /** How long a keyboard takes at most, in milliseconds. */
 private const val KEYBOARD_MILLIS = 1_000L
+
+/** See [MatchSystemBars]: Android does not color the bars for a window that it takes for a dialog. */
+@Composable
+internal fun BoxScope.NavigationShade() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || AppTheme.colors.isDark) return
+    Box(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .windowInsetsBottomHeight(WindowInsets.navigationBars)
+            .background(androidx.compose.ui.graphics.Color(NAVIGATION_SHADE)),
+    )
+}
+
+/** White icons in the system bars, for a window that darkens the screen behind it. */
+@Composable
+internal fun WhiteSystemBars() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = false
+        bars.isAppearanceLightNavigationBars = false
+    }
+}
 
 /** Dark enough for white buttons, and still lets the content through. */
 private const val NAVIGATION_SHADE = 0x801B1B1B.toInt()
@@ -128,9 +182,6 @@ private fun Window.release(flag: Int): Boolean {
     holders[flag] = left
     return left <= 0
 }
-
-/** Stands for the hidden status bar, which is no flag of a window. */
-private const val HIDDEN_BAR = 0
 
 /**
  * Calls [onLeave] once this screen is no longer in use: another screen covers it, the app went to the background, or

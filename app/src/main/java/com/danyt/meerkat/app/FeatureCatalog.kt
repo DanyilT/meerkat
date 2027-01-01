@@ -45,6 +45,7 @@ object Routes {
             return if (values.isEmpty()) route else values.joinToString("&", prefix = "$route?")
         }
         return when (link) {
+            is ToolLink.Lan -> filled(LAN, ARG_TARGET to link.target)
             is ToolLink.Ports -> filled(PORTS, ARG_HOST to link.host)
             is ToolLink.Ping -> filled(tool(ToolsTab.Ping.key), ARG_HOST to link.host)
             is ToolLink.Traceroute -> filled(tool(ToolsTab.Traceroute.key), ARG_HOST to link.host)
@@ -68,7 +69,7 @@ object Routes {
     }
 
     /** The LAN scanner with a target filled in. */
-    fun lan(target: String) = "$LAN?$ARG_TARGET=${Uri.encode(target)}"
+    fun lan(target: String): String = checkNotNull(link(ToolLink.Lan(target)))
     const val PORTS = "ports"
     const val SSH = "ssh"
     const val SSH_KEYS = "ssh/keys"

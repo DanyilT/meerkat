@@ -1,5 +1,6 @@
 package com.danyt.meerkat.core.terminal
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,9 +41,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -66,7 +71,11 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.Swap
+import com.danyt.meerkat.core.design.canType
+import com.danyt.meerkat.core.design.glidingTo
+import com.danyt.meerkat.core.design.leaving
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.design.unfolding
 import com.danyt.meerkat.core.links.LinkMenu
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.WordUse
@@ -155,6 +164,19 @@ fun TerminalPane(
             type(pasteSequence(command.text, terminal.bracketedPaste) + if (command.enters) "\r" else "")
         }
     }
+    val search = state.search
+    val share = glidingTo(if (search.isOpen) 1f else 0f)
+    val growth = remember(share) { SearchGrowth(share) }
+    val canType = canType()
+    val closeSearch = {
+        // The keyboard stays for the terminal when it is open. Otherwise it would come up with the focus.
+        if (enabled && search.hasFocus && canType()) focus.requestFocus()
+        search.close()
+    }
+    Searches(search, terminal)
+    val gliding = unfolding<Float>()
+    LaunchedEffect(search.visit) { search.shown?.let { state.reveal(terminal, it.fromLine, gliding) } }
+    BackHandler(enabled = search.isOpen) { closeSearch() }
     var showSaved by remember { mutableStateOf(false) }
     // The device or the domain that was tapped, which stays the last one while its menu fades away.
     var tapped by remember { mutableStateOf<TappedHost?>(null) }
@@ -240,43 +262,64 @@ fun TerminalPane(
                 heading = linkUse.heading,
             )
         }
-        val below = if (state.hasSelection) Below.Selection else if (enabled) Below.Keys else Below.Footer
+        val selectionRow = @Composable {
+            SelectionRow(
+                terminal = terminal,
+                state = state,
+                linkUse = linkUse,
+                onUse = { use ->
+                    if (use.tools.isEmpty()) {
+                        state.clearSelection()
+                        use.page?.let(follow)
+                    } else {
+                        selected = use
+                        choosing = true
+                    }
+                },
+            )
+        }
+        val below = when {
+            // Over the search, and not in its place: see there.
+            state.hasSelection && !search.isOpen -> Below.Selection
+            enabled || search.isOpen -> Below.Keys
+            else -> Below.Footer
+        }
         // Of its new height at once, as the terminal is laid out anew for each other one.
         Swap(below, resizes = false) { shown ->
             when (shown) {
-                Below.Selection -> SelectionRow(
+                Below.Selection -> selectionRow()
+                Below.Keys -> KeysOrSearch(
+                    search = search,
                     terminal = terminal,
-                    state = state,
-                    linkUse = linkUse,
-                    onUse = { use ->
-                        if (use.tools.isEmpty()) {
-                            state.clearSelection()
-                            use.page?.let(follow)
-                        } else {
-                            selected = use
-                            choosing = true
-                        }
-                    },
-                )
-                Below.Keys -> KeyRow(
-                    state = keys,
-                    moreKeys = moreKeys?.takeIf { inOneRow },
-                    moreKeysFor = if (inOneRow) moreKeysFor(true) else null,
-                    saved = saved,
-                    onTypeSaved = typeSaved,
-                    onShowSaved = { showSaved = true },
-                    held = held,
-                    onHold = { held = it },
-                    typing = typing,
-                    onPaste = { text ->
-                        // Each line would run at once, and nobody could stop the rest.
-                        if (runsLineByLine(text, terminal)) pasted = text else paste(text)
-                    },
-                )
+                    growth = growth,
+                    onClose = closeSearch,
+                    selectionRow = selectionRow.takeIf { state.hasSelection },
+                ) {
+                    KeyRow(
+                        state = keys,
+                        onSearch = search::open,
+                        growth = growth,
+                        isSearching = search.isOpen,
+                        moreKeys = moreKeys?.takeIf { inOneRow },
+                        moreKeysFor = if (inOneRow) moreKeysFor(true) else null,
+                        saved = saved,
+                        onTypeSaved = typeSaved,
+                        onShowSaved = { showSaved = true },
+                        held = held,
+                        onHold = { held = it },
+                        typing = typing,
+                        onPaste = { text ->
+                            // Each line would run at once, and nobody could stop the rest.
+                            if (runsLineByLine(text, terminal)) pasted = text else paste(text)
+                        },
+                    )
+                }
                 // Not on its way out: it is about how things are now, and would say that nothing is connected.
                 Below.Footer -> if (!enabled) footer()
             }
         }
+        // Also below the search, or nothing would say that the connection has ended.
+        if (!enabled && search.isOpen) footer()
     }
     // Also when the connection has ended meanwhile: someone may be writing in it.
     if (showSaved && saved != null) {
@@ -331,6 +374,45 @@ private fun lineCount(text: String) = text.trimEnd('\r', '\n').lines().size
  */
 private fun runsLineByLine(text: String, terminal: LiveTerminal) = lineCount(text) > 1 && !terminal.bracketedPaste
 
+/**
+ * The [keys], and a search field that grows out of the one for it and takes the place of all of them.
+ *
+ * @param selectionRow what to do with selected text, or null while none is selected. It comes over the field. In its
+ *   place the field would lose the focus: the keyboard would close, the text be laid out anew, and nothing be selected
+ *   any more.
+ */
+@Composable
+private fun KeysOrSearch(
+    search: TerminalSearch,
+    terminal: LiveTerminal,
+    growth: SearchGrowth,
+    onClose: () -> Unit,
+    selectionRow: (@Composable () -> Unit)?,
+    keys: @Composable () -> Unit,
+) {
+    val covered = glidingTo(if (search.isOpen && selectionRow != null) 1f else 0f)
+    val hasSearch by remember(growth) { derivedStateOf { growth.share > 0f } }
+    val hasKeys by remember(growth) { derivedStateOf { growth.share < 1f } }
+    Box(Modifier.fillMaxWidth().height(RowHeight).clipToBounds().onGloballyPositioned { growth.row = it }) {
+        if (!search.isOpen || hasKeys) {
+            val leaves = if (search.isOpen) Modifier.leaving() else Modifier
+            // The field pushes them aside. They are gone before its own keys come.
+            val aside = Modifier.graphicsLayer {
+                alpha = (1f - growth.share * 2).coerceAtLeast(0f)
+                if (growth.share > 0f) translationX = growth.pill().right - growth.start().right
+            }
+            Box(aside.onGloballyPositioned { growth.keys = it }.then(leaves)) { keys() }
+        }
+        if (search.isOpen || hasSearch) {
+            val leaves = if (search.isOpen && selectionRow == null) Modifier else Modifier.leaving()
+            Box(Modifier.graphicsLayer { alpha = 1f - covered.value }.then(leaves)) {
+                SearchRow(search, terminal, growth, onClose)
+            }
+        }
+        Swap(selectionRow.takeIf { search.isOpen }, key = { it != null }, resizes = false) { it?.invoke() }
+    }
+}
+
 /** What to do with selected text: copy it, or go on with it in another tool, if it is a host or a web page. */
 @Composable
 private fun SelectionRow(
@@ -350,7 +432,7 @@ private fun SelectionRow(
             text = stringResource(R.string.action_copy),
             active = true,
         )
-        if (use.tools.isNotEmpty() || use.page != null) {
+        if (use != null) {
             val button = if (use.tools.isEmpty()) R.string.link_open_browser else linkUse.button
             PillKey(onPress = { onUse(use) }, text = stringResource(button))
         }
@@ -370,6 +452,9 @@ private class KeyRowState {
 @Composable
 private fun KeyRow(
     state: KeyRowState,
+    onSearch: () -> Unit,
+    growth: SearchGrowth,
+    isSearching: Boolean,
     moreKeys: (@Composable RowScope.(inOneRow: Boolean) -> Unit)?,
     moreKeysFor: Any?,
     saved: SavedCommands?,
@@ -399,6 +484,11 @@ private fun KeyRow(
     }
     KeyLine(RowHeight, scroll) {
         moreKeys?.invoke(this, true)
+        // The field takes its place from the first moment on, and gives it back in the last one.
+        val hides = Modifier.graphicsLayer { alpha = if (isSearching || growth.share > 0f) 0f else 1f }
+        Box(hides.onGloballyPositioned { growth.key = it }) {
+            PillKey(onSearch, stringResource(R.string.terminal_search), icon = AppIcons.Search)
+        }
         if (saved != null) {
             val commands by saved.list.collectAsStateWithLifecycle()
             PillKey(onShowSaved, stringResource(R.string.saved_title), icon = AppIcons.Bookmark)
@@ -542,7 +632,7 @@ internal fun PillKey(
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(KeyIconSize))
         } else {
             Text(
                 text = text,
