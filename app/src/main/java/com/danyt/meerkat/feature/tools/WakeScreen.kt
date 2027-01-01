@@ -274,6 +274,7 @@ private fun WakeForm(
                 placeholder = stringResource(R.string.tool_wol_name_placeholder),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
+                    autoCorrectEnabled = false,
                     imeAction = ImeAction.Next,
                 ),
             )

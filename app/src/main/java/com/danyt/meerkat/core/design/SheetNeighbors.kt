@@ -98,6 +98,15 @@ internal class SideSlide(private val scope: CoroutineScope, private val animates
         if (open != null && goes) go(open, side = offset.sign) else glide { settle() }
     }
 
+    /** What the sheet shows is another one now, in the same place. Nothing of it is to be seen before [comeIn]. */
+    fun hide() {
+        job?.cancel()
+        if (animates) faded = 1f
+    }
+
+    /** Fades in what is there after [hide]. */
+    fun comeIn() = glide { settle() }
+
     /** Goes to the entry at [place], as if one had swiped there. */
     fun jump(place: Int) {
         val now = neighbors ?: return

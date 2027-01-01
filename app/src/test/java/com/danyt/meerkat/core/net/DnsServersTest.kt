@@ -62,6 +62,7 @@ class DnsServersTest {
         assertEquals(DnsServer("2620:fe::fe"), dnsServerAt("2620:fe::fe"))
         listOf("", "dns.example.com", "192.168.1", "192.168.1.0/24", "0.0.0.0", "255.255.255.255", "224.0.0.251", "::")
             .forEach { assertNull(it, dnsServerAt(it)) }
+        assertNull("Needs the name of an interface", dnsServerAt("fe80::1"))
     }
 
     @Test
@@ -76,13 +77,6 @@ class DnsServersTest {
     }
 
     @Test
-    fun `the list does not grow without an end`() {
-        val many = (1..80).fold(emptyList<DnsServer>()) { all, number -> all.with(DnsServer("10.0.0.$number")) }
-        assertEquals(50, many.size)
-        assertEquals("10.0.0.80", many.last().address)
-    }
-
-    @Test
     fun `a command can name a server instead of its address`() {
         val known = list + PublicDnsServers
         assertEquals("192.168.1.5", known.addressOf("pi-hole"))
@@ -92,5 +86,18 @@ class DnsServersTest {
         assertEquals("", known.addressOf(""))
         // An address means what it says, whatever a list from an earlier version has in it.
         assertEquals("1.1.1.1", listOf(DnsServer("10.6.6.6", "1.1.1.1")).addressOf("1.1.1.1"))
+    }
+
+    @Test
+    fun `a full list takes no other one, and loses none`() {
+        val full = List(MAX_DNS_SERVERS) { DnsServer("10.0.0.${it + 1}") }
+        val other = DnsServer("10.0.1.1")
+        assertFalse(full.hasRoomFor(other))
+        assertEquals(full, full.with(other))
+        // One for another still goes, and so does another name.
+        assertTrue(full.hasRoomFor(other, before = "10.0.0.3"))
+        assertEquals(full.take(2) + other + full.drop(3), full.with(other, before = "10.0.0.3"))
+        assertEquals("Home", full.with(DnsServer("10.0.0.3", "Home"))[2].name)
+        assertTrue(full.drop(1).hasRoomFor(other))
     }
 }

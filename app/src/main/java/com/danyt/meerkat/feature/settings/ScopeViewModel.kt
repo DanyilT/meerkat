@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.parseScopeRange
+import com.danyt.meerkat.core.settings.MAX_AUTHORIZED_RANGES
 import com.danyt.meerkat.core.settings.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,7 +27,10 @@ data class ScopeUiState(
     val own: List<String> = emptyList(),
     val input: String = "",
     val inputError: Boolean = false,
-)
+) {
+    /** Whether the list takes no more ranges. */
+    val isFull: Boolean get() = ranges.size >= MAX_AUTHORIZED_RANGES
+}
 
 class ScopeViewModel(
     private val settingsRepository: SettingsRepository,
@@ -46,6 +50,7 @@ class ScopeViewModel(
     /** Adds the typed range when it is valid, and clears the field. Otherwise marks the field as wrong. */
     fun add() {
         val text = form.value.input.trim()
+        if (uiState.value.isFull) return
         if (parseScopeRange(text) == null) {
             form.update { it.copy(inputError = true) }
             return

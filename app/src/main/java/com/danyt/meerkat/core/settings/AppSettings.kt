@@ -159,3 +159,6 @@ data class DnsServer(val address: String, val name: String = "") {
     /** What the server is called: its name, or its address when it has none. */
     val label: String get() = name.ifBlank { address }
 }
+
+/** How many authorized ranges a user can list. Each scan is compared with all of them. */
+const val MAX_AUTHORIZED_RANGES = 50

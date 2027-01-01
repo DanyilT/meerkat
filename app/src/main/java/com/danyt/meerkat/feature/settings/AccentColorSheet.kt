@@ -66,6 +66,7 @@ import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextButton
 import com.danyt.meerkat.core.design.dimmedUnless
+import com.danyt.meerkat.core.design.goesWithKeyboard
 import com.danyt.meerkat.core.design.onlyForTheEye
 import com.danyt.meerkat.core.design.toHexString
 import kotlinx.coroutines.delay
@@ -263,7 +264,8 @@ private fun HexValue(color: Color, onColorChange: (Color) -> Unit) {
                         .focusRequester(focusRequester)
                         .onFocusChanged {
                             if (it.isFocused) hadFocus = true else if (hadFocus) editing = false
-                        },
+                        }
+                        .goesWithKeyboard(),
                 )
             }
             LaunchedEffect(Unit) { focusRequester.requestFocus() }

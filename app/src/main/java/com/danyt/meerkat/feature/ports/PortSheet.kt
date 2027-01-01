@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
-import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.DetailSheet
 import com.danyt.meerkat.core.design.GroupedSection
@@ -18,11 +17,11 @@ import com.danyt.meerkat.core.links.FoundDnsServer
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.icon
 import com.danyt.meerkat.core.links.linkActions
+import com.danyt.meerkat.core.links.portIcon
 import com.danyt.meerkat.core.links.portLinks
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.PortResult
 import com.danyt.meerkat.core.net.Protocol
-import com.danyt.meerkat.core.net.serviceGroup
 import com.danyt.meerkat.core.net.serviceName
 
 /** One open port of [host]: what is usually behind it, what to look out for, and the tools that can go on with it. */
@@ -40,7 +39,7 @@ internal fun PortSheet(
     DetailSheet(
         about = port,
         title = serviceName(port, result.protocol) ?: stringResource(R.string.ports_unknown_service),
-        icon = serviceGroup(port, result.protocol)?.icon ?: AppIcons.Ports,
+        icon = portIcon(port, result.protocol),
         onDismiss = onDismiss,
         neighbors = neighbors,
         subtitle = host.toString(),

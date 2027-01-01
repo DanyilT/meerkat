@@ -1,7 +1,12 @@
 package com.danyt.meerkat.core.design
 
+import android.content.Context
+import android.content.res.Configuration
+import android.provider.Settings
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
@@ -10,16 +15,26 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -79,3 +94,74 @@ internal fun Modifier.staysInSight(): Modifier {
 }
 
 private val FieldMargin = 12.dp
+
+/**
+ * Has a field let go of the focus when its keyboard is closed: nothing can be typed then, and a cursor that goes on
+ * blinking says otherwise. Whoever types on a keyboard with keys keeps it, as they would be locked out. The same goes
+ * for a pen: Android closes the keyboard while somebody writes with one.
+ */
+@OptIn(ExperimentalLayoutApi::class) // For isImeVisible.
+@Composable
+internal fun Modifier.goesWithKeyboard(): Modifier {
+    val focus = LocalFocusManager.current
+    val window = LocalWindowInfo.current
+    val context = LocalContext.current
+    val isOpen by rememberUpdatedState(WindowInsets.isImeVisible)
+    val hasKeys by rememberUpdatedState(LocalConfiguration.current.hasKeys)
+    val pen = remember { Pen() }
+    var isFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(isFocused, focus, window, context) {
+        if (!isFocused) return@LaunchedEffect
+        // The one that was open. It takes a moment to come up at first, and may never do.
+        var keyboard: String? = null
+        var wasAway = false
+        snapshotFlow { isOpen to window.isWindowFocused }.collectLatest { (open, inFront) ->
+            when {
+                open -> keyboard = context.chosenKeyboard()
+                // Something else lies over it, or another app is in front. That has closed it, and not the user.
+                !inFront -> wasAway = true
+                keyboard != null -> {
+                    // It can also come back, which ends the waiting.
+                    delay(
+                        when {
+                            context.chosenKeyboard() != keyboard -> OTHER_MILLIS
+                            wasAway -> BACK_MILLIS
+                            else -> CLOSING_MILLIS
+                        },
+                    )
+                    if (!hasKeys && !pen.isInUse) focus.clearFocus()
+                }
+            }
+        }
+    }
+    return onFocusChanged { isFocused = it.hasFocus }.pointerInput(pen) { pen.watch(this) }
+}
+
+/** Whether the last thing that touched a field was a pen. */
+private class Pen {
+    var isInUse = false
+        private set
+
+    suspend fun watch(scope: PointerInputScope) = scope.awaitPointerEventScope {
+        while (true) {
+            val touch = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.pressed } ?: continue
+            isInUse = touch.type == PointerType.Stylus || touch.type == PointerType.Eraser
+        }
+    }
+}
+
+/** The name of the keyboard that the user has chosen for the screen, or nothing where Android does not say it. */
+private fun Context.chosenKeyboard(): String =
+    Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
+
+/** Whether there is a keyboard with keys to press, built in or connected, and not folded away. */
+private val Configuration.hasKeys: Boolean
+    get() = keyboard != Configuration.KEYBOARD_NOKEYS &&
+        hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
+
+/** About as long as it takes a keyboard to slide out of the screen, in milliseconds. */
+private const val CLOSING_MILLIS = 250L
+
+/** How long Android may take to show it again, and how long another one that was chosen may take to come up. */
+private const val BACK_MILLIS = 600L
+private const val OTHER_MILLIS = 2_500L

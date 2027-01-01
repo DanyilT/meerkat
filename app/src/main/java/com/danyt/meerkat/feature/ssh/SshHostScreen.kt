@@ -197,6 +197,7 @@ private fun AddressFields(form: SshHostUiState, viewModel: SshHostViewModel, onG
             placeholder = stringResource(R.string.ssh_name_placeholder),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,
+                autoCorrectEnabled = false,
                 imeAction = ImeAction.Done,
             ),
         )

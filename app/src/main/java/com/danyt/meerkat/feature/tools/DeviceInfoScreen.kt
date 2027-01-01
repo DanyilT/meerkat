@@ -1,31 +1,42 @@
 package com.danyt.meerkat.feature.tools
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -37,18 +48,22 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ChoiceChips
+import com.danyt.meerkat.core.design.DetailSheet
+import com.danyt.meerkat.core.design.FactSection
 import com.danyt.meerkat.core.design.FoldButton
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
-import com.danyt.meerkat.core.design.HeaderIconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.design.LocalWindowSize
+import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.Unfolds
 import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.design.onlyForTheEye
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.design.rememberNeighbors
 import com.danyt.meerkat.core.device.CameraFacing
 import com.danyt.meerkat.core.device.CameraInfo
 import com.danyt.meerkat.core.device.DeviceDetails
@@ -70,9 +85,12 @@ import com.danyt.meerkat.core.reports.ToolReport
 import com.danyt.meerkat.core.results.deviceReport
 import com.danyt.meerkat.core.settings.SettingsRepository
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -191,9 +209,7 @@ fun DeviceInfoScreen(
         viewModel.need(DeviceDetail.Cameras)
     }
     LaunchedEffect(selected) {
-        if (selected == PhonePart.FrontCamera || selected == PhonePart.BackCameras) {
-            viewModel.need(DeviceDetail.Cameras)
-        }
+        if (selected?.isCamera == true) viewModel.need(DeviceDetail.Cameras)
     }
     LaunchedEffect(shown) {
         when (shown) {
@@ -218,9 +234,16 @@ fun DeviceInfoScreen(
         }
     }.orEmpty()
     val reportTitle = info?.overview?.let { "${it.manufacturer} ${it.model}" }.orEmpty()
+    val list = rememberLazyListState()
+    // How far down the drawing the chosen part is. Null while there is none, and no sheet over the screen.
+    val place = info?.let { device ->
+        selected?.let { placeOf(it, PhoneLayer.entries[savedLayer], phoneModel(device, live = null, details)) ?: 0.5f }
+    }
+    val room = roomAboveSheet(list, place)
     AppScaffold(
         title = stringResource(R.string.tool_device_title),
         onTitleClick = onBack,
+        listState = list,
         actions = {
             ToolActions(
                 intro = intro,
@@ -249,7 +272,7 @@ fun DeviceInfoScreen(
                 FoldButton(folded, stringResource(R.string.device_drawing)) { viewModel.setFolded(!folded) }
             }
         }
-        item(key = "visual") {
+        item(key = DRAWING) {
             Unfolds(!folded) {
                 Column {
                     Row(
@@ -280,26 +303,6 @@ fun DeviceInfoScreen(
                         color = AppTheme.colors.secondaryLabel,
                         modifier = ToolInset.padding(top = 8.dp, bottom = 18.dp).onlyForTheEye(),
                     )
-                    Swap(selected) { part ->
-                        if (part == null) return@Swap
-                        val rows = details.partRows(part, device, live)
-                        GroupedSection(
-                            header = stringResource(part.title),
-                            headerAction = {
-                                HeaderIconButton(
-                                    icon = AppIcons.Close,
-                                    contentDescription = stringResource(R.string.device_clear_selection),
-                                    onClick = { selected = null },
-                                )
-                            },
-                        ) {
-                            when {
-                                waiting(part, device) -> Waiting()
-                                rows.isEmpty() -> GroupedRow(stringResource(R.string.device_part_unknown))
-                                else -> DetailRows(rows)
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -334,6 +337,24 @@ fun DeviceInfoScreen(
                 }
             }
         }
+        item(key = "room") { Spacer(Modifier.height(room)) }
+    }
+
+    val device = info
+    val part = selected
+    if (device != null && part != null) {
+        PartSheet(
+            part = part,
+            device = device,
+            live = { live },
+            details = details,
+            onSelect = { next, layer ->
+                selected = next
+                // The drawing above the sheet goes along.
+                if (layer != null) goTo(layer.ordinal)
+            },
+            onDismiss = { selected = null },
+        )
     }
 
     ToolReport(
@@ -351,6 +372,100 @@ fun DeviceInfoScreen(
         InfoHeading(stringResource(R.string.intro_privacy_heading))
         InfoText(stringResource(R.string.intro_device_privacy))
     }
+}
+
+/**
+ * What there is to know about one [part] of the drawing. A swipe goes on to the next part, with the layer on which that
+ * is best seen.
+ */
+@Composable
+private fun PartSheet(
+    part: PhonePart,
+    device: DeviceInfo,
+    live: () -> LiveInfo?,
+    details: DeviceDetails,
+    onSelect: (PhonePart, PhoneLayer?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val now = live()
+    val model = phoneModel(device, now, details)
+    val parts = partsOf(model)
+    val title = stringResource(part.title)
+    val rows = details.partRows(part, device, now)
+    DetailSheet(
+        about = part,
+        title = title,
+        icon = part.icon,
+        onDismiss = onDismiss,
+        neighbors = rememberNeighbors(parts.keys.toList(), part) { onSelect(it, parts[it]) },
+        // What the drawing says about it, but for its name, which stands right above.
+        subtitle = model.labels[part]?.lines()?.filterNot(title::startsWith)?.joinToString(" · ")?.ifEmpty { null },
+    ) {
+        Swap(waiting(part, device)) { isWaiting ->
+            when {
+                isWaiting -> Waiting()
+                rows.isEmpty() -> Note(stringResource(R.string.device_part_unknown), ToolInset.padding(bottom = 22.dp))
+                else -> FactSection(
+                    header = null,
+                    facts = rows,
+                    footer = stringResource(R.string.device_cameras_footer).takeIf { part.isCamera },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Moves the drawing in [list] as far as it takes to have the chosen part in sight above the sheet, which covers the
+ * lower half of the screen, and back again. Returns how much room the list needs at its end for that.
+ *
+ * @param place how far down the drawing that part is, from 0 to 1, or null when none is chosen.
+ */
+@Composable
+private fun roomAboveSheet(list: LazyListState, place: Float?): Dp {
+    val window = LocalWindowSize.current
+    val density = LocalDensity.current
+    val animates = AppTheme.animationsEnabled
+    // How far the list was scrolled for it, in pixels. It goes back by that, also when the device was turned meanwhile.
+    var moved by remember { mutableFloatStateOf(0f) }
+    val isMoved by remember { derivedStateOf { moved != 0f } }
+    LaunchedEffect(window, place) {
+        // With the room that there is now.
+        withFrameNanos { }
+        val drawing = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == DRAWING }
+        val way = when {
+            place == null -> -moved
+            // A panel at the side leaves the drawing where it is.
+            drawing == null || window.width > window.height -> return@LaunchedEffect
+            else -> with(density) {
+                val home = drawing.offset + moved
+                val part = place * PhoneHeight.toPx()
+                val lowest = window.height / 2 - PartMargin.toPx() + list.layoutInfo.viewportStartOffset
+                // Above the sheet, but not behind the title either.
+                val goal = home.coerceAtMost(lowest - part).coerceAtLeast(minOf(PartMargin.toPx() - part, 0f))
+                drawing.offset - goal
+            }
+        }
+        // A scroll by nothing would still hold the list, which takes the next tap for the end of it.
+        if (way != 0f) try {
+            list.scroll {
+                if (animates) {
+                    var done = 0f
+                    animate(0f, way, animationSpec = tween(SETTLE_MILLIS)) { value, _ ->
+                        moved += scrollBy(value - done)
+                        done = value
+                    }
+                } else {
+                    moved += scrollBy(way)
+                }
+            }
+        } catch (stopped: CancellationException) {
+            // By a finger on the list, or because another part was chosen, which goes on from here.
+            currentCoroutineContext().ensureActive()
+        }
+        if (place == null) moved = 0f
+    }
+    return if (place != null || isMoved) with(density) { (window.height / 2).toDp() } else 0.dp
 }
 
 /** Label and value rows; a long press copies the value. */
@@ -390,6 +505,27 @@ private val PhonePart.title: Int
         PhonePart.Nfc -> R.string.device_nfc
         PhonePart.Network -> R.string.device_section_network
     }
+
+private val PhonePart.icon: ImageVector
+    get() = when (this) {
+        PhonePart.Screen -> AppIcons.Phone
+        PhonePart.FrontCamera, PhonePart.BackCameras -> AppIcons.Camera
+        PhonePart.Earpiece, PhonePart.Speaker -> AppIcons.Speaker
+        PhonePart.Chip -> AppIcons.Chip
+        PhonePart.Memory -> AppIcons.Memory
+        PhonePart.Storage -> AppIcons.Server
+        PhonePart.Modem -> AppIcons.Cell
+        PhonePart.Wireless -> AppIcons.Wifi
+        PhonePart.Sensors -> AppIcons.Compass
+        PhonePart.Vibration -> AppIcons.Vibration
+        PhonePart.Usb -> AppIcons.Plug
+        PhonePart.SimTray -> AppIcons.Sim
+        PhonePart.Battery -> AppIcons.Battery
+        PhonePart.Nfc -> AppIcons.Nfc
+        PhonePart.Network -> AppIcons.Ethernet
+    }
+
+private val PhonePart.isCamera: Boolean get() = this == PhonePart.FrontCamera || this == PhonePart.BackCameras
 
 /** The drawing's labels and parts, from what is known about the device. */
 @Composable
@@ -558,7 +694,7 @@ private fun waiting(section: DeviceSection, info: DeviceInfo): Boolean = when (s
 
 /** Whether [part] waits for details that are still being read. */
 private fun waiting(part: PhonePart, info: DeviceInfo): Boolean =
-    (part == PhonePart.FrontCamera || part == PhonePart.BackCameras) && info.cameras == null
+    part.isCamera && info.cameras == null
 
 /** The details of one tapped part. */
 private fun DeviceDetails.partRows(part: PhonePart, info: DeviceInfo, live: LiveInfo?) = when (part) {
@@ -577,6 +713,12 @@ private fun DeviceDetails.partRows(part: PhonePart, info: DeviceInfo, live: Live
     PhonePart.Usb -> rows(DeviceSection.Ports, info, live)
     PhonePart.Battery -> rows(DeviceSection.Battery, info, live)
 }
+
+/** The key of the drawing in the list. */
+private const val DRAWING = "visual"
+
+/** How far above the sheet the middle of a chosen part is at least. */
+private val PartMargin = 56.dp
 
 private const val PERCENT = 100f
 private const val SETTLE_MILLIS = 280

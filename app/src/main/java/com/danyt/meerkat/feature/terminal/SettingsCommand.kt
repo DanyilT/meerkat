@@ -7,9 +7,12 @@ import com.danyt.meerkat.core.design.AccentPresets
 import com.danyt.meerkat.core.design.deviceSupportsBlur
 import com.danyt.meerkat.core.help.Version
 import com.danyt.meerkat.core.links.RecentHosts
+import com.danyt.meerkat.core.links.dnsServerError
 import com.danyt.meerkat.core.makers.MakerList
+import com.danyt.meerkat.core.net.MAX_DNS_SERVERS
 import com.danyt.meerkat.core.net.addressOf
 import com.danyt.meerkat.core.net.dnsServerAt
+import com.danyt.meerkat.core.net.hasRoomFor
 import com.danyt.meerkat.core.net.holds
 import com.danyt.meerkat.core.net.parseScopeRange
 import com.danyt.meerkat.core.net.with
@@ -17,6 +20,7 @@ import com.danyt.meerkat.core.net.without
 import com.danyt.meerkat.core.reports.formatReportDate
 import com.danyt.meerkat.core.settings.AppFont
 import com.danyt.meerkat.core.settings.AppSettings
+import com.danyt.meerkat.core.settings.MAX_AUTHORIZED_RANGES
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.SearchBarPlace
 import com.danyt.meerkat.core.settings.SettingsRepository
@@ -278,6 +282,9 @@ class SettingsCommand(
         when (choice(words.take(1), listOf(ADD, REMOVE))) {
             ADD -> {
                 if (parseScopeRange(range) == null) throw ShellException(R.string.scope_add_error)
+                if (ranges.size >= MAX_AUTHORIZED_RANGES && range !in ranges) {
+                    throw ShellException(R.string.scope_full, MAX_AUTHORIZED_RANGES)
+                }
                 settings.setAuthorizedRanges(ranges + range)
             }
             else -> {
@@ -292,7 +299,10 @@ class SettingsCommand(
         when (choice(words.take(1), listOf(ADD, REMOVE))) {
             ADD -> {
                 val server = dnsServerAt(address, words.drop(2).joinToString(" "))
-                    ?: throw ShellException(R.string.tool_dns_bad_server)
+                    ?: throw ShellException(dnsServerError(address))
+                if (!settings.settings.first().dnsServers.hasRoomFor(server)) {
+                    throw ShellException(R.string.dns_servers_full, MAX_DNS_SERVERS)
+                }
                 settings.changeDnsServers { it.with(server) }
             }
             else -> {

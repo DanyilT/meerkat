@@ -79,8 +79,8 @@ data class PhoneModel(
 /**
  * The phone, drawn at [depth]: 0 is the front, 1 the board inside, 2 the battery, 3 the back. Between two whole
  * numbers the upper layer lifts away and fades while the one below comes through, so sliding the depth shows the
- * phone opening up. Tapping a part of the layer in view calls [onSelect] with it; tapping anywhere else calls it
- * with null. The [selected] part is outlined and filled in the accent colour.
+ * phone opening up. Tapping a part of the layer in view calls [onSelect] with it. The [selected] part is outlined and
+ * filled in the accent colour.
  */
 @Composable
 fun PhoneVisual(
@@ -88,9 +88,9 @@ fun PhoneVisual(
     model: PhoneModel,
     selected: PhonePart?,
     aspect: Float,
-    onSelect: (PhonePart?) -> Unit,
+    onSelect: (PhonePart) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 380.dp,
+    height: Dp = PhoneHeight,
 ) {
     val colors = AppTheme.colors
     val palette = PartColors(
@@ -120,7 +120,7 @@ fun PhoneVisual(
                         .map { (part, fraction) -> part to fraction.within(body).inflate(TOUCH_SLOP) }
                         .filter { (_, area) -> area.contains(tap) }
                         .minByOrNull { (_, area) -> area.width * area.height }
-                    onSelect(hit?.first)
+                    hit?.let { (part, _) -> onSelect(part) }
                 }
             }
             .drawWithCache {
@@ -166,6 +166,30 @@ fun PhoneVisual(
             },
     ) {}
 }
+
+/**
+ * The parts of the phone that can be picked, each of them once, from the front to the back. With each comes the layer
+ * on which it is best seen, or null for the parts of the frame, as those are on every layer.
+ */
+internal fun partsOf(model: PhoneModel): Map<PhonePart, PhoneLayer?> = buildMap {
+    PhoneLayer.entries.forEach { layer ->
+        regions(layer, model).forEach { (part, _) ->
+            // On the front there is only the hole for the sensors.
+            val isBetterLater = part == PhonePart.Sensors && layer == PhoneLayer.Front
+            if (part !in this && !isBetterLater) put(part, layer)
+        }
+    }
+    frameRegions(model).forEach { (part, _) -> if (part !in this) put(part, null) }
+}
+
+/** How far down the drawing the middle of [part] is, from 0 to 1. Null when it cannot be seen on [layer]. */
+internal fun placeOf(part: PhonePart, layer: PhoneLayer, model: PhoneModel): Float? {
+    val (_, area) = (regions(layer, model) + frameRegions(model)).firstOrNull { it.first == part } ?: return null
+    return (1f - BODY_HEIGHT) / 2 + area.center.y * BODY_HEIGHT
+}
+
+/** How high the drawing is. */
+internal val PhoneHeight = 380.dp
 
 /** Where each part of [layer] sits, as fractions of the body. A part may appear more than once. */
 private fun regions(layer: PhoneLayer, model: PhoneModel): List<Pair<PhonePart, Rect>> = when (layer) {
@@ -416,7 +440,7 @@ private fun captionBelow(module: Rect, body: Rect): Rect =
 
 /** The phone's body, centred in the canvas, as tall as fits and as wide as [ratio] makes it. */
 private fun bodyRect(width: Float, height: Float, ratio: Float): Rect {
-    val bodyHeight = height * 0.94f
+    val bodyHeight = height * BODY_HEIGHT
     val bodyWidth = (bodyHeight / ratio).coerceAtMost(width * 0.9f)
     return Rect(Offset((width - bodyWidth) / 2, (height - bodyHeight) / 2), Size(bodyWidth, bodyHeight))
 }
@@ -447,6 +471,9 @@ private val FlashColor = Color(0xFFF2D27A)
 
 /** Type sizes for the part labels, largest first. */
 private val LABEL_SIZES = listOf(12, 11, 10, 9, 8)
+
+/** How much of the drawing's height the phone takes. */
+private const val BODY_HEIGHT = 0.94f
 
 private const val MIN_ASPECT = 1.8f
 private const val MAX_ASPECT = 2.4f

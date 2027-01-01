@@ -47,6 +47,7 @@ import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.DnsServerField
 import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.links.HostRow
 import com.danyt.meerkat.core.links.OpenInButton
@@ -62,6 +63,7 @@ import com.danyt.meerkat.core.net.DnsType
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.dnsServerAt
 import com.danyt.meerkat.core.net.holds
+import com.danyt.meerkat.core.net.isOnLinkOnly
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.net.withPublic
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
@@ -104,7 +106,7 @@ internal fun DnsServerChoice.follow(old: List<DnsServer>, new: List<DnsServer>):
 }
 
 /** Why a lookup gave no answer. */
-enum class DnsProblem { BadName, NoServer, BadServer, NoAnswer, NeedsLocalAccess }
+enum class DnsProblem { BadName, NoServer, BadServer, LinkLocalServer, NoAnswer, NeedsLocalAccess }
 
 @Immutable
 data class DnsUiState(
@@ -184,7 +186,7 @@ class DnsViewModel(
     /** Puts the typed server into the user's list. It is still the one to be asked. */
     fun saveCustomServer() {
         val server = dnsServerAt(_state.value.customServer) ?: return
-        servers.save(server)
+        if (!servers.save(server)) return
         _state.update { it.copy(server = DnsServerChoice.Listed(server), customServer = "") }
     }
 
@@ -201,11 +203,16 @@ class DnsViewModel(
         job = viewModelScope.launch {
             val server = when (form.server) {
                 DnsServerChoice.Network -> networkServer()
-                DnsServerChoice.Custom -> literalAddress(form.customServer)
+                DnsServerChoice.Custom ->
+                    literalAddress(form.customServer).takeUnless { isOnLinkOnly(form.customServer) }
                 is DnsServerChoice.Listed -> literalAddress(form.server.server.address)
             }
             if (server == null) {
-                val problem = if (form.server == DnsServerChoice.Custom) DnsProblem.BadServer else DnsProblem.NoServer
+                val problem = when {
+                    form.server != DnsServerChoice.Custom -> DnsProblem.NoServer
+                    isOnLinkOnly(form.customServer) -> DnsProblem.LinkLocalServer
+                    else -> DnsProblem.BadServer
+                }
                 _state.update { it.copy(problem = problem) }
                 return@launch
             }
@@ -339,18 +346,14 @@ fun DnsScreen(
         item(key = "action") {
             FormColumn(ToolInset.padding(bottom = 22.dp)) {
                 Unfolds(state.server == DnsServerChoice.Custom) {
-                    TextField(
+                    DnsServerField(
                         value = state.customServer,
                         onValueChange = viewModel::setCustomServer,
                         label = stringResource(R.string.tool_dns_custom_server),
-                        placeholder = stringResource(R.string.tool_dns_custom_placeholder),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Uri,
-                            autoCorrectEnabled = false,
-                            imeAction = ImeAction.Search,
-                        ),
+                        // The note below says so once somebody has tried.
+                        isWrong = false,
+                        imeAction = ImeAction.Search,
                         keyboardActions = KeyboardActions(onSearch = { look() }),
-                        clearable = true,
                         trailing = {
                             Unfolds(state.canSaveServer(saved), sideways = true) {
                                 FieldButton(
@@ -481,5 +484,6 @@ private val DnsProblem.message: Int
         DnsProblem.BadName -> R.string.tool_dns_bad_name
         DnsProblem.NoServer -> R.string.tool_dns_no_server
         DnsProblem.BadServer -> R.string.tool_dns_bad_server
+        DnsProblem.LinkLocalServer -> R.string.dns_server_link_local
         DnsProblem.NoAnswer, DnsProblem.NeedsLocalAccess -> R.string.tool_dns_no_answer
     }

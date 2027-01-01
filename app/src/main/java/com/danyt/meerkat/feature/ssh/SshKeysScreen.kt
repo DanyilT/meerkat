@@ -417,7 +417,7 @@ private fun NameField(name: String, onChange: (String) -> Unit, placeholder: Str
         modifier = FormInset,
         label = stringResource(R.string.ssh_name),
         placeholder = placeholder,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
     )
 }
 

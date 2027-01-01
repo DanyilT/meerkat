@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,14 @@ fun LayerSlider(
     val density = LocalDensity.current
     val last = labels.lastIndex.coerceAtLeast(1)
     val current by remember { derivedStateOf { value().roundToInt() } }
-    BoxWithConstraints(modifier.width(SliderWidth).height(height)) {
+    val style = AppTheme.typography.subhead
+    val measurer = rememberTextMeasurer(labels.size)
+    // With large text or a wide font they need more room.
+    val labelWidth = remember(labels, style, measurer, density) {
+        val chosen = style.copy(fontWeight = FontWeight.SemiBold)
+        with(density) { labels.maxOf { measurer.measure(it, chosen).size.width }.toDp() } + LabelGap + LabelEnd
+    }
+    BoxWithConstraints(modifier.width(maxOf(SliderWidth, LabelStart + labelWidth)).height(height)) {
         val heightPx = with(density) { maxHeight.toPx() }
         val insetPx = with(density) { StopInset.toPx() }
         val step = (heightPx - insetPx * 2) / last
@@ -93,8 +101,8 @@ fun LayerSlider(
             val top = insetPx + step * index - with(density) { LabelHeight.toPx() } / 2
             Box(
                 Modifier
-                    .offset { IntOffset(with(density) { (TrackInset + 16.dp).roundToPx() }, top.roundToInt()) }
-                    .width(SliderWidth - TrackInset - 16.dp)
+                    .offset { IntOffset(LabelStart.roundToPx(), top.roundToInt()) }
+                    .width(this@BoxWithConstraints.maxWidth - LabelStart)
                     .height(LabelHeight)
                     .semantics {
                         role = Role.Tab
@@ -105,11 +113,11 @@ fun LayerSlider(
             ) {
                 Text(
                     text = label,
-                    style = AppTheme.typography.subhead,
+                    style = style,
                     fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (chosen) colors.accent else colors.secondaryLabel,
                     maxLines = 1,
-                    modifier = Modifier.padding(start = 4.dp),
+                    modifier = Modifier.padding(start = LabelGap),
                 )
             }
         }
@@ -118,5 +126,8 @@ fun LayerSlider(
 
 private val SliderWidth = 96.dp
 private val TrackInset = 14.dp
+private val LabelStart = TrackInset + 16.dp
+private val LabelGap = 4.dp
+private val LabelEnd = 8.dp
 private val StopInset = 28.dp
 private val LabelHeight = 32.dp

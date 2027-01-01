@@ -61,6 +61,7 @@ import com.danyt.meerkat.core.links.PortRow
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.WithHostsUsedLast
 import com.danyt.meerkat.core.links.hostLinks
+import com.danyt.meerkat.core.links.portIcon
 import com.danyt.meerkat.core.links.portLinks
 import com.danyt.meerkat.core.links.title
 import com.danyt.meerkat.core.net.DNS_PORT
@@ -329,6 +330,7 @@ private fun PortsContent(
                 onOpen = actions.onOpenLink,
                 onClick = { actions.onOpenPort(result) },
                 dns = dns.takeIf { result.port == DNS_PORT },
+                icon = portIcon(result.port, result.protocol),
             )
         }
         if (scan.open.isEmpty() && scan.status != ScanStatus.Idle && !running) {

@@ -40,7 +40,8 @@ object AppIcons {
             Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
             Plug, Send, Key, Eye, EyeOff, Copy, Prompt, Bookmark, SizeSmall, SizeWide, SizeLarge,
             Router, Computer, Server, Printer, Screen, Camera, Speaker, Gadget, Linux,
-            Sheet, Stop, ServerAdd, ServerSaved,
+            Sheet, Stop, ServerAdd, ServerSaved, Mail, Chat, Folder, Database, Lock, House,
+            Chip, Memory, Battery, Sim, Vibration, Compass,
         ).map { it.name to it }
     }
 
@@ -375,6 +376,107 @@ object AppIcons {
             roundRect(6f, 3f, 12f, 18f, 2.5f)
             circle(12f, 14.5f, 3f)
             moveTo(12f, 7.2f); lineTo(12f, 7.3f)
+        }
+    }
+
+    val Mail by lazy {
+        icon("Mail") {
+            roundRect(3f, 5.5f, 18f, 13f, 2.5f)
+            moveTo(4.2f, 7.6f); lineTo(12f, 13f); lineTo(19.8f, 7.6f)
+        }
+    }
+
+    /** What somebody says. */
+    val Chat by lazy {
+        icon("Chat") {
+            moveTo(6f, 4.5f); lineTo(18f, 4.5f); arcTo(2.5f, 2.5f, 0f, false, true, 20.5f, 7f); lineTo(20.5f, 14f)
+            arcTo(2.5f, 2.5f, 0f, false, true, 18f, 16.5f); lineTo(11.5f, 16.5f); lineTo(7.5f, 20f)
+            lineTo(7.5f, 16.5f); lineTo(6f, 16.5f); arcTo(2.5f, 2.5f, 0f, false, true, 3.5f, 14f); lineTo(3.5f, 7f)
+            arcTo(2.5f, 2.5f, 0f, false, true, 6f, 4.5f); close()
+            moveTo(8f, 10.5f); lineTo(16f, 10.5f)
+        }
+    }
+    val Folder by lazy {
+        icon("Folder") {
+            moveTo(3.5f, 7.5f); arcTo(2f, 2f, 0f, false, true, 5.5f, 5.5f); lineTo(9.2f, 5.5f); lineTo(11.7f, 8f)
+            lineTo(18.5f, 8f); arcTo(2f, 2f, 0f, false, true, 20.5f, 10f); lineTo(20.5f, 16.5f)
+            arcTo(2f, 2f, 0f, false, true, 18.5f, 18.5f); lineTo(5.5f, 18.5f)
+            arcTo(2f, 2f, 0f, false, true, 3.5f, 16.5f); close()
+        }
+    }
+
+    /** The cylinder that databases are drawn as. */
+    val Database by lazy {
+        icon("Database") {
+            moveTo(4.5f, 6.5f); arcTo(7.5f, 3f, 0f, false, true, 19.5f, 6.5f)
+            arcTo(7.5f, 3f, 0f, false, true, 4.5f, 6.5f)
+            lineTo(4.5f, 17.5f); arcTo(7.5f, 3f, 0f, false, false, 19.5f, 17.5f); lineTo(19.5f, 6.5f)
+            moveTo(4.5f, 12f); arcTo(7.5f, 3f, 0f, false, false, 19.5f, 12f)
+        }
+    }
+    val Lock by lazy {
+        icon("Lock") {
+            roundRect(5f, 10.5f, 14f, 10f, 2.5f)
+            moveTo(8f, 10.5f); lineTo(8f, 7.5f); arcTo(4f, 4f, 0f, false, true, 16f, 7.5f); lineTo(16f, 10.5f)
+            moveTo(12f, 14.6f); lineTo(12f, 16.4f)
+        }
+    }
+    val House by lazy {
+        icon("House") {
+            moveTo(3.5f, 11.5f); lineTo(12f, 4f); lineTo(20.5f, 11.5f)
+            moveTo(6f, 9.6f); lineTo(6f, 20f); lineTo(18f, 20f); lineTo(18f, 9.6f)
+            moveTo(10f, 20f); lineTo(10f, 14.5f); lineTo(14f, 14.5f); lineTo(14f, 20f)
+        }
+    }
+
+    /** What is inside of a device: its processor, the stick with its memory, and so on. */
+    val Chip by lazy {
+        icon("Chip") {
+            roundRect(6.5f, 6.5f, 11f, 11f, 2.2f)
+            roundRect(10f, 10f, 4f, 4f, 1f)
+            listOf(9.5f, 14.5f).forEach {
+                moveTo(it, 6.5f); lineTo(it, 3.5f)
+                moveTo(it, 17.5f); lineTo(it, 20.5f)
+                moveTo(6.5f, it); lineTo(3.5f, it)
+                moveTo(17.5f, it); lineTo(20.5f, it)
+            }
+        }
+    }
+    val Memory by lazy {
+        icon("Memory") {
+            roundRect(3f, 6.5f, 18f, 9.5f, 1.8f)
+            listOf(7.5f, 12f, 16.5f).forEach { moveTo(it, 9.6f); lineTo(it, 12.9f) }
+            listOf(6f, 10f, 14f, 18f).forEach { moveTo(it, 16f); lineTo(it, 18.5f) }
+        }
+    }
+    val Battery by lazy {
+        icon("Battery") {
+            roundRect(2.5f, 7f, 16.5f, 10f, 2.6f)
+            moveTo(21.8f, 10.6f); lineTo(21.8f, 13.4f)
+            listOf(6.4f, 9.6f, 12.8f).forEach { moveTo(it, 10.4f); lineTo(it, 13.6f) }
+        }
+    }
+    val Sim by lazy {
+        icon("Sim") {
+            moveTo(10.5f, 3f); lineTo(16f, 3f); arcTo(2f, 2f, 0f, false, true, 18f, 5f); lineTo(18f, 19f)
+            arcTo(2f, 2f, 0f, false, true, 16f, 21f); lineTo(8f, 21f); arcTo(2f, 2f, 0f, false, true, 6f, 19f)
+            lineTo(6f, 7.5f); close()
+            roundRect(9.2f, 11.5f, 5.6f, 6f, 1.2f)
+        }
+    }
+    val Vibration by lazy {
+        icon("Vibration") {
+            roundRect(8.2f, 4f, 7.6f, 16f, 2f)
+            moveTo(5.2f, 8f); lineTo(5.2f, 16f)
+            moveTo(2.4f, 10.4f); lineTo(2.4f, 13.6f)
+            moveTo(18.8f, 8f); lineTo(18.8f, 16f)
+            moveTo(21.6f, 10.4f); lineTo(21.6f, 13.6f)
+        }
+    }
+    val Compass by lazy {
+        icon("Compass") {
+            circle(12f, 12f, 9f)
+            moveTo(15.8f, 8.2f); lineTo(13.6f, 13.6f); lineTo(8.2f, 15.8f); lineTo(10.4f, 10.4f); close()
         }
     }
 

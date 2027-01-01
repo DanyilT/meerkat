@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,8 @@ import com.danyt.meerkat.R
  * [figures], and the [actions]. The rest, in [content], comes up when the sheet is dragged or scrolled.
  *
  * @param about what tells it from the others in the list. The sheet begins at its top for something else.
+ * @param which one of several that are the same thing in the list, such as the access points of a network. Another one
+ *   fades in, and the sheet glides to its top, as what leads there is usually further down.
  * @param neighbors its place in the list, and the ways to the others; see [rememberNeighbors]. A swipe sideways goes to
  *   the next one, and a tap on the place, "4 of 14", drops down the numbers of all of them.
  * @param subtitle a line below the name, such as what kind of thing it is.
@@ -66,15 +69,24 @@ fun DetailSheet(
     subtitle: String? = null,
     figures: List<Pair<String, String>> = emptyList(),
     actions: List<SheetAction> = emptyList(),
+    which: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val slide = rememberSideSlide(neighbors)
     val moving = Modifier.movesWith(slide)
+    val before = remember(about) { arrayOf(which) }
+    if (before[0] != which) {
+        before[0] = which
+        // Right now, or it would be seen for a moment before it fades in.
+        slide.hide()
+        SideEffect(slide::comeIn)
+    }
     BottomSheet(
         onDismiss = onDismiss,
         opensHalfWay = true,
         name = title,
         about = about,
+        which = which,
         sideways = if (neighbors != null) Modifier.swipes(slide) else null,
         pinned = {
             Box {
@@ -201,13 +213,13 @@ fun FactSection(header: String?, facts: List<Pair<String, String>>, footer: Stri
 
 /** A label with its value at the other end of the line. Long ones take more lines. A long press copies the value. */
 @Composable
-fun FactRow(label: String, value: String) {
+fun FactRow(label: String, value: String, copied: String = value) {
     val colors = AppTheme.colors
     val copy = rememberCopyText()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .onHold { copy(value) }
+            .onHold { copy(copied) }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {

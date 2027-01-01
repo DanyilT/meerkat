@@ -229,4 +229,16 @@ class TargetTest {
         // An edit in the middle that breaks the address is refused.
         assertEquals("192.168.1.1", formatAddressInput("192.168.1.1", "1992.168.1.1", allowRange = true))
     }
+
+    @Test
+    fun `a number in the middle can be deleted for another one`() {
+        assertEquals("192.168..5", formatAddressInput("192.168.1.5", "192.168..5", allowRange = false))
+        assertEquals("192.168.2.5", formatAddressInput("192.168..5", "192.168.2.5", allowRange = false))
+        assertEquals(".168.1.0/24", formatAddressInput("192.168.1.0/24", ".168.1.0/24", allowRange = true))
+        assertEquals("192.168.1./24", formatAddressInput("192.168.1.0/24", "192.168.1./24", allowRange = true))
+        // The rules are back once it is an address again.
+        assertEquals("192.168.25.5", formatAddressInput("192.168.25.5", "192.168.256.5", allowRange = false))
+        // A dot is not a part of a number.
+        assertEquals("192.168.1.0/24", formatAddressInput("192.168.1.0/24", "192.1681.0/24", allowRange = true))
+    }
 }

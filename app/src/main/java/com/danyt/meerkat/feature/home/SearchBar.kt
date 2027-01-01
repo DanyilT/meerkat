@@ -18,7 +18,6 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -49,13 +47,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -133,7 +128,6 @@ internal class SearchQuery(text: String = "") {
 }
 
 /** The [SearchQuery] of a screen, which shows its findings in [list]. It outlasts the way to a tool and back. */
-@OptIn(ExperimentalLayoutApi::class) // For isImeVisible.
 @Composable
 internal fun rememberSearchQuery(list: LazyListState): SearchQuery {
     val query = rememberSaveable(saver = SearchQuery.Saver) { SearchQuery() }
@@ -148,11 +142,6 @@ internal fun rememberSearchQuery(list: LazyListState): SearchQuery {
             // With nothing typed there are only the hosts used last, which are in the way as well.
             if (query.isActive) software?.hide() else focus.clearFocus()
         }
-    }
-    // Closing the keyboard is the way back for somebody who has typed nothing. It should not take a second step.
-    val isOpen by rememberUpdatedState(WindowInsets.isImeVisible)
-    LaunchedEffect(query, focus) {
-        snapshotFlow { isOpen }.drop(1).collect { if (!it && !query.isActive) focus.clearFocus() }
     }
     query.keyboard.Watch()
     return query

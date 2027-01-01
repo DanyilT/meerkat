@@ -313,7 +313,7 @@
     <string name="intro_tools_what">Small tools for checking a network and this device. Each opens on its own screen.</string>
     <string name="intro_tools_tip">Hold the Tools tile on the dashboard to jump straight to one, or add one as its own tile while editing the dashboard. A new tool shows a New badge until you open it.</string>
     <string name="intro_device_what">Everything Android tells apps about this device, drawn as a phone you can look inside.</string>
-    <string name="intro_device_how">Slide the thumb beside the phone to go from the screen to the board, the battery, and the back. Tap a part for its details. The pills below show one section, or all of them.</string>
+    <string name="intro_device_how">Slide the thumb beside the phone to go from the screen to the board, the battery, and the back. Tap a part for its details, and swipe there for the next part. The pills below show one section, or all of them.</string>
     <string name="intro_device_limits">Where the parts sit is typical, not exact: Android does not say. Back lenses are placed where the phone reports them, when it does.</string>
     <string name="intro_device_privacy">Nothing here needs a permission or leaves the device. Apps cannot read the serial number or IMEI, so they are not shown.</string>
     <string name="intro_speed_internet">Measures latency, then downloads and uploads test data with Cloudflare\'s nearest server for about 8 seconds each way. The first test asks for your agreement.</string>
@@ -363,7 +363,7 @@
     <string name="intro_netcat_privacy">Data goes only to the other side and is not encrypted. While listening, only devices on the local network are let in, and the port closes when you leave the screen.</string>
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_terms">Terms of Use</string>
-    <string name="device_tap_hint">Slide down to look inside the phone. Tap a part for its details; tap elsewhere to clear.</string>
+    <string name="device_tap_hint">Slide down to look inside the phone. Tap a part for its details.</string>
     <string name="device_drawing">the drawing</string>
     <string name="device_phone_description">A drawing of this device. Its details are listed below.</string>
     <string name="device_layer_front">Front</string>
@@ -379,7 +379,6 @@
     <string name="device_section_mobile">Mobile network</string>
     <string name="device_section_audio">Sound and vibration</string>
     <string name="device_section_ports">Ports</string>
-    <string name="device_clear_selection">Clear selection</string>
     <string name="device_all">All</string>
     <string name="device_stereo">Stereo speakers</string>
     <string name="device_mono">One speaker</string>
@@ -638,6 +637,10 @@
     <string name="tool_dns_server">Server</string>
     <string name="tool_dns_custom_server">Server address</string>
     <string name="tool_dns_custom_placeholder">1.1.1.1</string>
+    <string name="dns_server_example_v6">2606:4700:4700::1111</string>
+    <string name="dns_server_type">Type an %1$s address</string>
+    <string name="ipv4">IPv4</string>
+    <string name="ipv6">IPv6</string>
     <string name="tool_dns_asking">Asking…</string>
     <string name="tool_dns_look_up">Look Up</string>
     <string name="tool_dns_answer_header">%1$s · %2$s · %3$d ms</string>
@@ -655,6 +658,7 @@
     <string name="tool_dns_no_server">The network gave no DNS server. Pick another one.</string>
     <string name="tool_dns_bad_name">This cannot be a name. Check it for typing mistakes.</string>
     <string name="tool_dns_bad_server">Enter the server as an address, such as 1.1.1.1.</string>
+    <string name="dns_server_link_local">Addresses that begin with fe80 cannot be used here. Enter another address of the server.</string>
     <string name="tool_dns_no_answer">The server did not answer. Check the connection, or try another server.</string>
     <string name="tool_wol_about">Switches on a computer that waits for Wake-on-LAN. It must be turned on in the computer\'s BIOS or UEFI and network settings, usually works only over a cable, and the computer must be on the same network as this device.</string>
     <string name="tool_wol_sent">Magic packet sent to %1$s. A computer set up for it starts within seconds; nothing answers back.</string>
@@ -961,6 +965,7 @@
     <string name="dns_servers_saved">Your servers</string>
     <string name="dns_servers_help">You can pick them wherever a DNS server is asked for: in DNS Lookup, in the options of the LAN Scanner if they have an IPv4 address, and in the terminal. Tap one to change it.</string>
     <string name="dns_servers_empty">No servers added</string>
+    <string name="dns_servers_full">That is all the list takes: %1$d servers. Remove one to add another.</string>
     <string name="dns_servers_address">Address</string>
     <string name="dns_servers_name">Name (optional)</string>
     <string name="dns_servers_name_placeholder">Pi-hole</string>
@@ -982,6 +987,7 @@
     <string name="scope_own_footer">The network this device is connected to and its own hotspot.</string>
     <string name="scope_own_none">Not connected to a local network</string>
     <string name="scope_empty">No ranges added</string>
+    <string name="scope_full">That is all the list takes: %1$d ranges. Remove one to add another.</string>
     <string name="scope_add_label">Add a range</string>
     <string name="scope_add">Add</string>
     <string name="scope_add_error">Enter an address, a range, or a network such as 10.0.0.0/8.</string>

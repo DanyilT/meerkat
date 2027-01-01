@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.os.storage.StorageManager
+import android.widget.Toast
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.danyt.meerkat.BuildConfig
 import com.danyt.meerkat.R
@@ -23,6 +24,7 @@ import com.danyt.meerkat.core.net.LanScanSession
 import com.danyt.meerkat.core.net.LanScanner
 import com.danyt.meerkat.core.net.LocalHotspot
 import com.danyt.meerkat.core.net.LocalNetwork
+import com.danyt.meerkat.core.net.MAX_DNS_SERVERS
 import com.danyt.meerkat.core.net.NetworkNameResolver
 import com.danyt.meerkat.core.net.Pinger
 import com.danyt.meerkat.core.net.PortScanSession
@@ -129,7 +131,12 @@ class AppContainer(context: Context) {
     private val lanScanner by lazy { LanScanner(SocketProber(localNetwork), NetworkNameResolver(localNetwork)) }
     private val portScanner by lazy { PortScanner(SocketProber(localNetwork)) }
 
-    val dnsServers: DnsServers by lazy { DnsServers(settingsRepository, appScope) }
+    val dnsServers: DnsServers by lazy {
+        DnsServers(settingsRepository, appScope) {
+            val text = appContext.getString(R.string.dns_servers_full, MAX_DNS_SERVERS)
+            Toast.makeText(appContext, text, Toast.LENGTH_LONG).show()
+        }
+    }
 
     // Tools.
     val pinger: Pinger by lazy { Pinger(localNetwork) }

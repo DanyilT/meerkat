@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,7 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -25,21 +28,21 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
-import com.danyt.meerkat.core.design.InfoDialog
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.design.LocalWindowSize
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.QrImage
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.UnfoldsWith
-import com.danyt.meerkat.core.design.qrBackground
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
@@ -102,19 +105,7 @@ fun HotspotScreen(
     // The code goes with the hotspot, and does not come up again with the next one.
     LaunchedEffect(local is HotspotState.On) { if (local !is HotspotState.On) showQr = false }
     if (showQr && local is HotspotState.On && local.ssid != null) {
-        // The card takes the code's own background, so the code sits on one plain surface.
-        InfoDialog(
-            title = stringResource(R.string.hotspot_qr_title),
-            onDismiss = { showQr = false },
-            containerColor = qrBackground(),
-        ) {
-            QrImage(
-                text = wifiQrText(local.ssid, local.passphrase, local.security),
-                description = stringResource(R.string.hotspot_qr_description, local.ssid),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            InfoText(stringResource(R.string.hotspot_qr_hint))
-        }
+        QrSheet(local.ssid, local.passphrase, local.security, onDismiss = { showQr = false })
     }
 
     IntroDialog(intro, stringResource(R.string.feature_hotspot_title)) {
@@ -137,6 +128,34 @@ fun HotspotScreen(
         )
     }
 }
+
+/** The code that another device scans to join the hotspot called [ssid]. All of it can be seen at once. */
+@Composable
+private fun QrSheet(ssid: String, passphrase: String?, security: String?, onDismiss: () -> Unit) =
+    BottomSheet(onDismiss, title = stringResource(R.string.hotspot_qr_title)) {
+        val window = LocalWindowSize.current
+        // Sideways it is the height that it has to fit in, below the title.
+        val side = with(LocalDensity.current) { minOf(window.width * 0.72f, window.height * 0.56f).toDp() }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            QrImage(
+                text = wifiQrText(ssid, passphrase, security),
+                description = stringResource(R.string.hotspot_qr_description, ssid),
+                modifier = Modifier.width(side.coerceAtMost(QrWidth)),
+            )
+            Text(
+                text = stringResource(R.string.hotspot_qr_hint),
+                style = AppTheme.typography.subhead,
+                color = AppTheme.colors.secondaryLabel,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+
+private val QrWidth = 340.dp
 
 @Composable
 private fun HotspotContent(

@@ -206,7 +206,8 @@ internal fun WifiDetails(
     val speed = own?.linkSpeed
     val meters = wifiDistanceMeters(network.dbm, network.frequency)
     DetailSheet(
-        about = network.bssid,
+        about = network.rowKey,
+        which = network.bssid,
         title = resources.networkName(network),
         icon = AppIcons.Wifi,
         onDismiss = onDismiss,

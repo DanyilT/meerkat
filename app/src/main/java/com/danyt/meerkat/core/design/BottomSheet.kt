@@ -1,6 +1,8 @@
 package com.danyt.meerkat.core.design
 
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -33,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -137,6 +140,7 @@ internal fun isSidePanel(): Boolean = LocalWindowSize.current.run { width > heig
  * rest.
  * @param name what screen readers call the sheet, where it has no [title].
  * @param about what the content is about, for a sheet that can go on to something else: that begins at its top.
+ * @param which tells several apart that it can be about. For another one it glides to its top.
  * @param sideways takes swipes to the left and right, on all of the sheet. Without it they push away the panel that the
  *   sheet is in landscape.
  * @param pinned optional controls under the title that stay in place while [content] scrolls, such as tabs.
@@ -153,12 +157,14 @@ fun BottomSheet(
     opensHalfWay: Boolean = false,
     name: String? = title,
     about: Any? = null,
+    which: Any? = null,
     sideways: Modifier? = null,
     pinned: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scroll = rememberSheetScroll(about, which)
     if (isSidePanel()) {
-        SideSheet(onDismiss, title, titleStart, about, name, sideways, pinned, content)
+        SideSheet(onDismiss, title, titleStart, scroll, name, sideways, pinned, content)
         return
     }
     val scope = rememberCoroutineScope()
@@ -212,7 +218,7 @@ fun BottomSheet(
                     CompositionLocalProvider(LocalSheetClose provides close) {
                         val isHalf = opensHalfWay && motion.stop == SheetStop.Half
                         val expand = { motion.goTo(SheetStop.Open) }.takeIf { isHalf }
-                        SheetContent(title, swipeToDismiss, titleStart, about, pinned, expand, content)
+                        SheetContent(title, swipeToDismiss, titleStart, scroll, pinned, expand, content)
                     }
                 }
             }
@@ -323,7 +329,7 @@ private fun SheetContent(
     title: String?,
     showGrabber: Boolean,
     titleStart: (@Composable () -> Unit)? = null,
-    about: Any? = null,
+    scroll: ScrollState = rememberScrollState(),
     pinned: (@Composable ColumnScope.() -> Unit)? = null,
     onExpand: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -355,25 +361,41 @@ private fun SheetContent(
         if (title != null) SheetTitle(title, titleStart)
         pinned?.invoke(this)
         // The bar with Android's buttons lies over the end of the content, which can be scrolled away from under it.
-        ScrollingPart(hasTop = title != null || pinned != null, about, Modifier.weight(1f, fill = false)) {
+        ScrollingPart(hasTop = title != null || pinned != null, scroll, Modifier.weight(1f, fill = false)) {
             content()
             Spacer(Modifier.navigationBarsPadding())
         }
     }
 }
 
+/** How far a sheet is scrolled; see [BottomSheet] for [about] and [which]. It stays when the device is turned. */
+@Composable
+private fun rememberSheetScroll(about: Any?, which: Any?): ScrollState {
+    val scroll = key(about) { rememberScrollState() }
+    val animates = AppTheme.animationsEnabled
+    val before = remember(scroll) { arrayOf(which) }
+    LaunchedEffect(scroll, which) {
+        if (before[0] == which) return@LaunchedEffect
+        before[0] = which
+        if (animates) scroll.animateScrollTo(0, tween(GLIDE_MILLIS)) else scroll.scrollTo(0)
+    }
+    return scroll
+}
+
+/** How long a sheet takes to its top, in milliseconds: long enough to see where one is taken. */
+private const val GLIDE_MILLIS = 420
+
 /**
  * The part of a sheet that scrolls, when it is taller than the room there is, as on a small screen or with the keyboard
- * open. What stays above it ([hasTop]) is then set off by a line. When it is [about] something else, it is at its top.
+ * open. What stays above it ([hasTop]) is then set off by a line.
  */
 @Composable
 internal fun ScrollingPart(
     hasTop: Boolean,
-    about: Any?,
+    scroll: ScrollState,
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scroll = key(about) { rememberScrollState() }
     Box(modifier) {
         // Without the stretching at the end, which looks as if the sheet were pulled up.
         Column(Modifier.verticalScroll(scroll, overscrollEffect = null), content = content)

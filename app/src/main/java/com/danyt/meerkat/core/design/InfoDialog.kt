@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -82,18 +80,12 @@ private val InfoShape = RoundedCornerShape(Corners.Window)
  * Questions that need an answer use [ConfirmDialog] instead, which sits at the bottom edge.
  *
  * @param onDismiss called when the card is closed.
- * @param containerColor the card's color. Defaults to the theme's raised surface.
- * @param pinned optional controls under the title that stay in place while [content] scrolls, such as tabs.
- * @param action an optional button at the right of the title, such as a shortcut to another tool.
  * @param content the explanation, laid out in a column that scrolls when it is taller than the screen.
  */
 @Composable
 fun InfoDialog(
     title: String,
     onDismiss: () -> Unit,
-    containerColor: Color = AppTheme.colors.elevated,
-    pinned: (@Composable ColumnScope.() -> Unit)? = null,
-    action: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -111,9 +103,6 @@ fun InfoDialog(
                         paneTitle = title
                         isTraversalGroup = true
                     },
-                    containerColor = containerColor,
-                    pinned = pinned,
-                    action = action,
                     content = content,
                 )
             }
@@ -126,9 +115,6 @@ private fun InfoCard(
     title: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = AppTheme.colors.elevated,
-    pinned: (@Composable ColumnScope.() -> Unit)? = null,
-    action: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
@@ -146,7 +132,7 @@ private fun InfoCard(
             .widthIn(max = 460.dp)
             .fillMaxWidth()
             .clip(InfoShape)
-            .background(containerColor)
+            .background(colors.elevated)
             .border(1.dp, colors.outline, InfoShape),
     ) {
         Column(
@@ -168,26 +154,7 @@ private fun InfoCard(
         Box(Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = -1f }) {
             GlassSurface(Modifier.matchParentSize().graphicsLayer { alpha = covered }, hazeState = hazeState)
             Hairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = covered })
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { InfoTitle(title, onClose) }
-                    if (action != null) {
-                        Row(
-                            modifier = Modifier.padding(top = 10.dp, end = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            content = action,
-                        )
-                    }
-                }
-                // Controls that stay in place while the text scrolls under them, such as a tab switch.
-                if (pinned != null) {
-                    Column(
-                        modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        content = pinned,
-                    )
-                }
-            }
+            InfoTitle(title, onClose)
         }
     }
 }

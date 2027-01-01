@@ -36,8 +36,9 @@ private const val QUIET_ZONE = 4
 @Composable
 fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
     val code = remember(text) { QrCode.encode(text) }
-    val background = qrBackground()
-    val module = if (AppTheme.colors.isDark) Color.White else Color.Black
+    val isDark = AppTheme.colors.isDark
+    val background = if (isDark) Color.Black else Color.White
+    val module = if (isDark) Color.White else Color.Black
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -62,10 +63,6 @@ fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
         drawPath(shape, module)
     }
 }
-
-/** The light or dark color behind a [QrImage] in the current theme, for surfaces that should blend with it. */
-@Composable
-fun qrBackground(): Color = if (AppTheme.colors.isDark) Color.Black else Color.White
 
 @Preview
 @Composable

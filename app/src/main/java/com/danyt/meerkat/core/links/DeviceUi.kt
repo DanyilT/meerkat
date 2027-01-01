@@ -5,7 +5,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.net.DeviceKind
+import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.ServiceGroup
+import com.danyt.meerkat.core.net.serviceGroup
 
 /** A picture for this kind of device. */
 val DeviceKind.icon: ImageVector
@@ -68,15 +70,60 @@ val ServiceGroup.label: Int
         ServiceGroup.Dns -> R.string.service_dns
     }
 
+/**
+ * A picture for what is usually behind an open [port]. Every port that the app knows by name has one that fits. For all
+ * others it is the one of the port scanner.
+ */
+fun portIcon(port: Int, protocol: Protocol): ImageVector =
+    (if (protocol == Protocol.Tcp) tcpIcon(port) else udpIcon(port))
+        ?: serviceGroup(port, protocol)?.icon
+        ?: AppIcons.Ports
+
+private fun tcpIcon(port: Int): ImageVector? = when (port) {
+    79, 113, 389, 636 -> AppIcons.IdCard
+    88 -> AppIcons.Key
+    111, 135, 427, 1025, 5357, 49152, 49153 -> AppIcons.Nearby
+    119, 5222, 6667 -> AppIcons.Chat
+    179, 1080, 3128 -> AppIcons.Route
+    514, 543, 4444 -> AppIcons.Terminal
+    1194, 1723 -> AppIcons.Lock
+    1883, 8123, 8883 -> AppIcons.House
+    2375, 2376 -> AppIcons.Server
+    5060, 5061, 5555, 62078 -> AppIcons.Phone
+    5666 -> AppIcons.Speed
+    5672 -> AppIcons.Send
+    5985, 5986, 6000, 7070 -> AppIcons.Computer
+    9418 -> AppIcons.Prompt
+    9999 -> AppIcons.Settings
+    else -> null
+}
+
+private fun udpIcon(port: Int): ImageVector? = when (port) {
+    67, 68 -> AppIcons.Router
+    69 -> AppIcons.Folder
+    88 -> AppIcons.Key
+    111, 137, 138, 1900, 3702, 5353, 5355 -> AppIcons.Nearby
+    123 -> AppIcons.Clock
+    161, 162 -> AppIcons.Speed
+    500, 1194, 4500, 51820 -> AppIcons.Lock
+    514 -> AppIcons.Reports
+    520 -> AppIcons.Route
+    631 -> AppIcons.Printer
+    1434 -> AppIcons.Database
+    5060 -> AppIcons.Phone
+    else -> null
+}
+
 /** A picture for a service of this group. */
 val ServiceGroup.icon: ImageVector
     get() = when (this) {
         ServiceGroup.Web, ServiceGroup.Dns -> AppIcons.Dns
         ServiceGroup.Ssh, ServiceGroup.Telnet -> AppIcons.Terminal
-        ServiceGroup.Files, ServiceGroup.Database -> AppIcons.Server
+        ServiceGroup.Files -> AppIcons.Folder
+        ServiceGroup.Database -> AppIcons.Database
         ServiceGroup.Screen -> AppIcons.Computer
         ServiceGroup.Print -> AppIcons.Printer
         ServiceGroup.Media -> AppIcons.Screen
         ServiceGroup.Video -> AppIcons.Camera
-        ServiceGroup.Mail -> AppIcons.Send
+        ServiceGroup.Mail -> AppIcons.Mail
     }

@@ -33,6 +33,7 @@ import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.rememberComingRows
 import com.danyt.meerkat.core.design.rememberNeighbors
+import com.danyt.meerkat.core.design.rememberSheetGate
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
@@ -87,6 +88,7 @@ fun NearbyScreen(
     var filteringBluetooth by rememberSaveable { mutableStateOf(false) }
     // The item whose details are open: an access point's or device's address, or a cell's position in the list.
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val gate = rememberSheetGate()
 
     LaunchedEffect(tab) { onTabShown(tab.key) }
 
@@ -223,7 +225,7 @@ fun NearbyScreen(
     val neighbors = rememberNeighbors(entries, entry, isSteady = false) { key ->
         selected = if (tab == NearbyTab.Wifi) wifi.rows().firstOrNull { it.key == key }?.network?.bssid else key
     }
-    selected?.let { key ->
+    selected?.takeIf { gate.isOpen }?.let { key ->
         val close = { selected = null }
         when (tab) {
             NearbyTab.Wifi -> wifi.networks.firstOrNull { it.bssid == key }?.let { network ->
@@ -236,11 +238,7 @@ fun NearbyScreen(
                     onDismiss = close,
                     neighbors = neighbors,
                     maker = makers?.of(network.bssid),
-                    // The window would stay over the scanner until this screen is taken apart.
-                    onScanNetwork = {
-                        close()
-                        onScanNetwork()
-                    },
+                    onScanNetwork = { gate.leave(onScanNetwork) },
                 )
             }
             NearbyTab.Bluetooth ->

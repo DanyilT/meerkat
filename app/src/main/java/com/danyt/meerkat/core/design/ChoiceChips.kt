@@ -1,6 +1,5 @@
 package com.danyt.meerkat.core.design
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,14 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -130,25 +121,6 @@ private fun Chip(label: String, chosen: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** Lets what scrolls sideways with [scroll] fade out at an edge behind which there is more of it. */
-private fun Modifier.fadingEdges(scroll: ScrollState): Modifier = this
-    // A layer of its own, or the gradient would take away what is behind the chips, too.
-    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-    .drawWithContent {
-        drawContent()
-        val fade = FadeWidth.toPx()
-        if (scroll.canScrollBackward) {
-            val shades = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), endX = fade)
-            drawRect(shades, size = Size(fade, size.height), blendMode = BlendMode.DstIn)
-        }
-        if (scroll.canScrollForward) {
-            val start = size.width - fade
-            val shades = Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), start, endX = size.width)
-            drawRect(shades, Offset(start, 0f), Size(fade, size.height), blendMode = BlendMode.DstIn)
-        }
-    }
-
-private val FadeWidth = 28.dp
 private val ChipGap = 8.dp
 
 @Preview(widthDp = 360)

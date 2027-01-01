@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.delete
 import androidx.compose.ui.text.TextRange
 import com.danyt.meerkat.core.net.formatAddressInput
+import com.danyt.meerkat.core.net.formatIpInput
 import com.danyt.meerkat.core.net.formatMacInput
 import com.danyt.meerkat.core.text.formatHexInput
 import org.junit.Assert.assertEquals
@@ -148,6 +149,22 @@ class FieldSyncTest {
         bytes.backspace(hex)
         bytes.type("9", hex)
         assertEquals("49 2A 1F" to TextRange(2), bytes.text.toString() to bytes.selection)
+    }
+
+    @Test
+    fun `a number of an address can be replaced by another one`() {
+        val field = TextFieldState("192.168.1.5", TextRange(9))
+        field.backspace(address)
+        assertEquals("192.168..5" to TextRange(8), field.text.toString() to field.selection)
+        field.type("2")
+        assertEquals("192.168.2.5" to TextRange(9), field.text.toString() to field.selection)
+
+        val either = transformation { old, new -> formatIpInput(old, new, isV6 = true) }
+        val long = TextFieldState("2606:4700:4::1111", TextRange(11))
+        long.backspace(either)
+        assertEquals("2606:4700:::1111" to TextRange(10), long.text.toString() to long.selection)
+        for (key in "4700") long.type(key.toString(), either)
+        assertEquals("2606:4700:4700::1111" to TextRange(14), long.text.toString() to long.selection)
     }
 
     @Test

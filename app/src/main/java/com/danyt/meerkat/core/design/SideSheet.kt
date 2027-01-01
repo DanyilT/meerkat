@@ -2,6 +2,7 @@ package com.danyt.meerkat.core.design
 
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -59,7 +60,7 @@ internal fun SideSheet(
     onDismiss: () -> Unit,
     title: String?,
     titleStart: (@Composable () -> Unit)?,
-    about: Any?,
+    scroll: ScrollState,
     name: String?,
     sideways: Modifier?,
     pinned: (@Composable ColumnScope.() -> Unit)?,
@@ -141,7 +142,7 @@ internal fun SideSheet(
                     Column(Modifier.fillMaxSize().padding(top = if (typing) 6.dp else 18.dp, end = cameraWidth)) {
                         if (title != null) SheetTitle(title, titleStart, small = typing)
                         pinned?.invoke(this)
-                        ScrollingPart(hasTop = title != null || pinned != null, about, Modifier.weight(1f), content)
+                        ScrollingPart(hasTop = title != null || pinned != null, scroll, Modifier.weight(1f), content)
                     }
                 }
             }

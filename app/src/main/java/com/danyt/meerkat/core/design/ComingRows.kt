@@ -7,12 +7,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -22,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +41,7 @@ import java.util.TreeMap
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The rows of a list, the way they are to be seen: a new one unfolds, and one that is gone folds away before it really
@@ -388,6 +394,39 @@ fun <T> MovingRows(
         key(shown.key) { ComingItem(shown, backing = backing) { row(shown.item) } }
     }
 }
+
+/**
+ * [MovingRows] of a list that somebody adds to with a form below it. They get no higher than a part of the window, and
+ * scroll by themselves then, or the form would be out of reach one day. One that is added at the end comes into sight.
+ */
+@Composable
+fun <T> ScrollingRows(
+    rows: List<T>,
+    rowKey: (T) -> Any,
+    empty: (@Composable () -> Unit)? = null,
+    row: @Composable (T) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    val window = LocalWindowSize.current
+    val most = with(LocalDensity.current) { (window.height * MOST_OF_WINDOW).toDp() }.coerceAtLeast(LeastHeight * 2)
+    val count = remember { intArrayOf(rows.size) }
+    LaunchedEffect(rows.size) {
+        val isAdded = rows.size > count[0]
+        count[0] = rows.size
+        if (!isAdded) return@LaunchedEffect
+        // The list still grows while the row unfolds.
+        withTimeoutOrNull(COMES_MILLIS) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
+    }
+    Column(Modifier.heightIn(max = most).fadingEdges(scroll, isUpright = true).verticalScroll(scroll)) {
+        MovingRows(rows, rowKey, empty, row)
+    }
+}
+
+/** How much of the window's height [ScrollingRows] take. */
+private const val MOST_OF_WINDOW = 0.36f
+
+/** Somewhat longer than a row takes to unfold. */
+private const val COMES_MILLIS = 400L
 
 /**
  * The place of a [row], which is as high as the row is at the moment, or as wide when it unfolds [sideways].

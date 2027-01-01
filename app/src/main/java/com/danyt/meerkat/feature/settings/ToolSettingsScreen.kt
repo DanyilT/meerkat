@@ -129,6 +129,7 @@ private fun ToolSettingsContent(
         item(key = "scanning") {
             val ranges = settings.authorizedRanges.size
             GroupedSection(header = stringResource(R.string.settings_scanning)) {
+                GroupedRow(title = stringResource(R.string.mac_tip_row), chevron = true, onClick = onMacTipClick)
                 GroupedRow(
                     title = stringResource(R.string.scope_title),
                     help = stringResource(R.string.settings_scanning_footer),
@@ -136,7 +137,6 @@ private fun ToolSettingsContent(
                     chevron = true,
                     onClick = onOpenScope,
                 )
-                GroupedRow(title = stringResource(R.string.mac_tip_row), chevron = true, onClick = onMacTipClick)
                 val servers = settings.dnsServers.size
                 GroupedRow(
                     title = stringResource(R.string.dns_servers_title),

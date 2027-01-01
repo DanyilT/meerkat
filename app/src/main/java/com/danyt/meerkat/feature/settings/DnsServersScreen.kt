@@ -1,7 +1,5 @@
 package com.danyt.meerkat.feature.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
@@ -13,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -23,13 +20,18 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
-import com.danyt.meerkat.core.design.MovingRows
+import com.danyt.meerkat.core.design.Note
+import com.danyt.meerkat.core.design.ScrollingRows
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.links.DnsServerField
 import com.danyt.meerkat.core.net.DnsServers
+import com.danyt.meerkat.core.net.MAX_DNS_SERVERS
 import com.danyt.meerkat.core.net.PublicDnsServers
 import com.danyt.meerkat.core.net.dnsServerAt
 import com.danyt.meerkat.core.net.holds
@@ -54,7 +56,10 @@ data class DnsServersUiState(
     val name: String = "",
     val isWrong: Boolean = false,
     val edited: String? = null,
-)
+) {
+    /** Whether the list takes no other one. Those that are in it can still be changed. */
+    val isFull: Boolean get() = edited == null && saved.size >= MAX_DNS_SERVERS
+}
 
 class DnsServersViewModel(private val servers: DnsServers) : ViewModel() {
     private val form = MutableStateFlow(DnsServersUiState(saved = servers.saved.value))
@@ -75,7 +80,10 @@ class DnsServersViewModel(private val servers: DnsServers) : ViewModel() {
         }
     }
 
-    /** Saves what is in the fields and empties them. An address that is none gets marked. True when it was saved. */
+    /**
+     * Saves what is in the fields and empties them. An address that is none gets marked, and with a full list they stay
+     * as they are. True when it was saved.
+     */
     fun save(): Boolean {
         val now = uiState.value
         val server = dnsServerAt(form.value.address, form.value.name)
@@ -83,7 +91,7 @@ class DnsServersViewModel(private val servers: DnsServers) : ViewModel() {
             form.update { it.copy(isWrong = true) }
             return false
         }
-        servers.save(server, before = now.edited)
+        if (!servers.save(server, before = now.edited)) return false
         form.value = DnsServersUiState()
         return true
     }
@@ -123,7 +131,7 @@ private fun DnsServersContent(
                 header = stringResource(R.string.dns_servers_saved),
                 help = stringResource(R.string.dns_servers_help),
             ) {
-                MovingRows(
+                ScrollingRows(
                     rows = state.saved,
                     rowKey = { it.address },
                     empty = { GroupedRow(stringResource(R.string.dns_servers_empty), enabled = false) },
@@ -146,29 +154,21 @@ private fun DnsServersContent(
             }
         }
         item(key = "form") {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TextField(
+            FormColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)) {
+                DnsServerField(
                     value = state.address,
                     onValueChange = onAddress,
                     label = stringResource(R.string.dns_servers_address),
-                    placeholder = stringResource(R.string.tool_dns_custom_placeholder),
-                    error = stringResource(R.string.tool_dns_bad_server).takeIf { state.isWrong },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Next,
-                    ),
-                    clearable = true,
+                    isWrong = state.isWrong,
+                    imeAction = ImeAction.Next,
                 )
                 TextField(
                     value = state.name,
                     onValueChange = onName,
                     label = stringResource(R.string.dns_servers_name),
                     placeholder = stringResource(R.string.dns_servers_name_placeholder),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    // A name such as "pfSense" is no word, and nothing to be corrected.
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onSave() }),
                     clearable = true,
                 )
@@ -177,8 +177,9 @@ private fun DnsServersContent(
                     text = stringResource(action),
                     onClick = onSave,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = state.address.isNotBlank(),
+                    enabled = state.address.isNotBlank() && !state.isFull,
                 )
+                Unfolds(state.isFull) { Note(stringResource(R.string.dns_servers_full, MAX_DNS_SERVERS)) }
             }
         }
         item(key = "public") {

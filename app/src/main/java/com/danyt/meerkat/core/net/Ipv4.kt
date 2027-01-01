@@ -88,10 +88,10 @@ internal fun parseIpv6(text: String): ByteArray? {
     }
 }
 
-private fun isHexDigit(c: Char) = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
+internal fun isHexDigit(c: Char) = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
 
-private const val IPV6_WORDS = 8
-private const val IPV6_WORD_DIGITS = 4
+internal const val IPV6_WORDS = 8
+internal const val IPV6_WORD_DIGITS = 4
 private const val IPV6_WORD_BITS = 16
 private val IPV6_WORD_MASK = 0xFFFFu
 private const val BYTE_BITS = 8

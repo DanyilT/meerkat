@@ -152,6 +152,7 @@ fun linkActions(links: List<ToolLink>, dns: FoundDnsServer?, onOpen: (ToolLink) 
  * @param links the tools for it, the best one first; see [portLinks].
  * @param copyText what is copied, such as "192.168.1.10:22".
  * @param onClick shows more about the port. Without it the whole row is the button for the tool.
+ * @param icon shows what is usually behind the port; see [portIcon].
  * @param dns the DNS server that answers there, if it is one.
  */
 @Composable
@@ -163,6 +164,7 @@ fun PortRow(
     onOpen: (ToolLink) -> Unit,
     onClick: (() -> Unit)? = null,
     dns: FoundDnsServer? = null,
+    icon: ImageVector? = null,
 ) {
     val best = links.firstOrNull()
     val action = best?.actionText()
@@ -172,6 +174,8 @@ fun PortRow(
         GroupedRow(
             title = title,
             titleNote = service,
+            icon = icon,
+            softIcon = true,
             onClick = onClick ?: best?.let { { onOpen(it) } },
             onLongClick = { choosing = true },
             clickLabel = action.takeIf { onClick == null },

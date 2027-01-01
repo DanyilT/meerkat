@@ -14,10 +14,10 @@ import com.danyt.meerkat.core.help.portNote
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.hint
 import com.danyt.meerkat.core.links.icon
+import com.danyt.meerkat.core.links.portIcon
 import com.danyt.meerkat.core.links.title
 import com.danyt.meerkat.core.links.typedLinks
 import com.danyt.meerkat.core.net.MAX_TARGET_SIZE
-import com.danyt.meerkat.core.net.serviceGroup
 import com.danyt.meerkat.core.net.serviceName
 import com.danyt.meerkat.core.ssh.SSH_PORT
 import com.danyt.meerkat.core.ssh.SshHost
@@ -146,7 +146,7 @@ private fun Resources.portNotes(query: String): List<Finding> {
             key = protocol,
             title = listOfNotNull(number, serviceName(port, protocol)).joinToString("  "),
             about = getString(portNote(port, protocol)),
-            icon = serviceGroup(port, protocol)?.icon ?: AppIcons.Ports,
+            icon = portIcon(port, protocol),
             open = null,
         )
     }

@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp as lerpFloat
@@ -123,8 +125,15 @@ private fun SectionHeader(text: String, help: String?, action: (@Composable () -
                 Explanation(text, help, Modifier.height(20.dp).wrapContentHeight(unbounded = true))
             }
         }
-        action?.invoke()
+        // The same goes for a button, which can also come later, without moving what is below.
+        if (action != null) Box(Modifier.withoutHeight()) { action() }
     }
+}
+
+/** Takes no height, and lies over what is above and below its middle. */
+private fun Modifier.withoutHeight(): Modifier = layout { measurable, constraints ->
+    val content = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    layout(content.width, 0) { content.place(0, -content.height / 2) }
 }
 
 @Composable
@@ -284,6 +293,7 @@ private fun CardSlice(
  * @param titleNote optional short remark after the title on the same line, smaller and in the secondary color.
  * @param subtitle optional second line.
  * @param icon optional leading icon, shown on a round accent-colored tile.
+ * @param softIcon only tints that tile, for lists in which every row has one.
  * @param value optional trailing text in the secondary color, for example the current choice.
  * @param chevron show a trailing chevron to signal navigation.
  * @param titleColor overrides the title color, for example the accent for an action or red for a destructive one.
@@ -307,6 +317,7 @@ fun GroupedRow(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    softIcon: Boolean = false,
     titleNote: String? = null,
     onLongClick: (() -> Unit)? = null,
     titleAccessory: (@Composable () -> Unit)? = null,
@@ -342,7 +353,7 @@ fun GroupedRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            RoundIcon(icon, dim)
+            RoundIcon(icon, dim, soft = softIcon)
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {

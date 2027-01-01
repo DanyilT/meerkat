@@ -1,7 +1,5 @@
 package com.danyt.meerkat.feature.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
@@ -20,13 +18,18 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.MovingRows
+import com.danyt.meerkat.core.design.Note
+import com.danyt.meerkat.core.design.ScrollingRows
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
 import com.danyt.meerkat.core.net.formatAddressInput
+import com.danyt.meerkat.core.settings.MAX_AUTHORIZED_RANGES
 
 /** The scope guard list: the ranges the user may scan without being asked first. */
 @Composable
@@ -53,7 +56,7 @@ private fun ScopeContent(
                 header = stringResource(R.string.scope_header),
                 help = stringResource(R.string.scope_footer),
             ) {
-                MovingRows(
+                ScrollingRows(
                     rows = state.ranges,
                     rowKey = { it },
                     empty = { GroupedRow(stringResource(R.string.scope_empty), enabled = false) },
@@ -72,10 +75,7 @@ private fun ScopeContent(
             }
         }
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            FormColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)) {
                 TextField(
                     value = state.input,
                     onValueChange = onInput,
@@ -91,7 +91,13 @@ private fun ScopeContent(
                     transformInput = { old, new -> formatAddressInput(old, new, allowRange = true) },
                     clearable = true,
                 )
-                SecondaryButton(stringResource(R.string.scope_add), onAdd, Modifier.fillMaxWidth())
+                SecondaryButton(
+                    text = stringResource(R.string.scope_add),
+                    onClick = onAdd,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = state.input.isNotBlank() && !state.isFull,
+                )
+                Unfolds(state.isFull) { Note(stringResource(R.string.scope_full, MAX_AUTHORIZED_RANGES)) }
             }
         }
         item {

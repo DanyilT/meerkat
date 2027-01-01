@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -124,7 +126,7 @@ fun TextField(
                     edited = change
                     if (change.text != value) onValueChange(change.text)
                 },
-                modifier = Modifier.fillMaxWidth().named(label).staysInSight(),
+                modifier = Modifier.fillMaxWidth().named(label).staysInSight().goesWithKeyboard(),
                 enabled = enabled,
                 singleLine = singleLine,
                 textStyle = AppTheme.typography.body.copy(color = colors.label),
@@ -250,7 +252,7 @@ private fun TransformingField(
     val action = keyboardActions.forKey(keyboardOptions.imeAction)
     BasicTextField(
         state = field,
-        modifier = Modifier.fillMaxWidth().named(label).staysInSight(),
+        modifier = Modifier.fillMaxWidth().named(label).staysInSight().goesWithKeyboard(),
         enabled = enabled,
         inputTransformation = transformation,
         textStyle = AppTheme.typography.body.copy(color = colors.label),
@@ -434,7 +436,7 @@ fun FieldButton(icon: ImageVector, contentDescription: String, onClick: () -> Un
     }
 }
 
-/** A [FieldButton] that shows any small [content] instead of an icon, such as an emoji. */
+/** A [FieldButton] that shows any small [content] instead of an icon, such as an emoji or a word. */
 @Composable
 fun FieldButton(
     contentDescription: String,
@@ -444,7 +446,8 @@ fun FieldButton(
 ) {
     Box(
         modifier = modifier
-            .size(width = 36.dp, height = 48.dp)
+            .height(48.dp)
+            .widthIn(min = 36.dp)
             .clip(RoundedCornerShape(Corners.Touch))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
@@ -507,7 +510,7 @@ fun SearchField(
     val clearLabel = stringResource(R.string.search_clear)
     BasicTextField(
         state = state,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().goesWithKeyboard(),
         textStyle = AppTheme.typography.body.copy(color = colors.label),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
