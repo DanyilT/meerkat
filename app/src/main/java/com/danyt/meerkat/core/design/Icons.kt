@@ -39,6 +39,7 @@ object AppIcons {
             Lan, Ports, Terminal, Traffic, Tools, Reports, Settings, Hotspot, Export, Trash, Wifi, Ethernet,
             Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
             Plug, Send, Key, Eye, EyeOff, Copy, Prompt, Bookmark, SizeSmall, SizeWide, SizeLarge,
+            Router, Computer, Server, Printer, Screen, Camera, Speaker, Gadget,
         ).map { it.name to it }
     }
 
@@ -266,6 +267,80 @@ object AppIcons {
         }
     }
 
+    /** A box with an antenna. */
+    val Router by lazy {
+        icon("Router") {
+            roundRect(3f, 13f, 18f, 7f, 2f)
+            moveTo(7f, 16.5f); lineTo(7f, 16.6f)
+            moveTo(11f, 16.5f); lineTo(11f, 16.6f)
+            moveTo(17f, 13f); lineTo(17f, 8f)
+            moveTo(14f, 6f); arcTo(4.2f, 4.2f, 0f, false, true, 20f, 6f)
+        }
+    }
+
+    /** An open laptop. */
+    val Computer by lazy {
+        icon("Computer") {
+            moveTo(5f, 15f); lineTo(5f, 6.5f); arcTo(1.5f, 1.5f, 0f, false, true, 6.5f, 5f); lineTo(17.5f, 5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 19f, 6.5f); lineTo(19f, 15f); close()
+            moveTo(2.5f, 18.5f); lineTo(21.5f, 18.5f)
+        }
+    }
+
+    /** A stack of three drives. */
+    val Server by lazy {
+        icon("Server") {
+            roundRect(4f, 3.5f, 16f, 17f, 2f)
+            moveTo(4f, 9.2f); lineTo(20f, 9.2f)
+            moveTo(4f, 14.8f); lineTo(20f, 14.8f)
+            moveTo(7.5f, 6.3f); lineTo(7.5f, 6.4f)
+            moveTo(7.5f, 12f); lineTo(7.5f, 12.1f)
+            moveTo(7.5f, 17.6f); lineTo(7.5f, 17.7f)
+        }
+    }
+    val Printer by lazy {
+        icon("Printer") {
+            moveTo(7f, 9f); lineTo(7f, 3.5f); lineTo(17f, 3.5f); lineTo(17f, 9f)
+            moveTo(7f, 17f); lineTo(5f, 17f); arcTo(2f, 2f, 0f, false, true, 3f, 15f); lineTo(3f, 11f)
+            arcTo(2f, 2f, 0f, false, true, 5f, 9f); lineTo(19f, 9f); arcTo(2f, 2f, 0f, false, true, 21f, 11f)
+            lineTo(21f, 15f); arcTo(2f, 2f, 0f, false, true, 19f, 17f); lineTo(17f, 17f)
+            moveTo(7f, 14f); lineTo(17f, 14f); lineTo(17f, 20.5f); lineTo(7f, 20.5f); close()
+        }
+    }
+
+    /** A television, or the screen of a computer. */
+    val Screen by lazy {
+        icon("Screen") {
+            roundRect(3f, 5f, 18f, 12f, 2f)
+            moveTo(8f, 20.5f); lineTo(16f, 20.5f)
+        }
+    }
+    val Camera by lazy {
+        icon("Camera") {
+            moveTo(4f, 7f); lineTo(8f, 7f); lineTo(9.5f, 5f); lineTo(14.5f, 5f); lineTo(16f, 7f); lineTo(20f, 7f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 21.5f, 8.5f); lineTo(21.5f, 17.5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 20f, 19f); lineTo(4f, 19f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 2.5f, 17.5f); lineTo(2.5f, 8.5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 4f, 7f); close()
+            circle(12f, 13f, 3.4f)
+        }
+    }
+    val Speaker by lazy {
+        icon("Speaker") {
+            roundRect(6f, 3f, 12f, 18f, 2.5f)
+            circle(12f, 14.5f, 3f)
+            moveTo(12f, 7.2f); lineTo(12f, 7.3f)
+        }
+    }
+
+    /** Some device or other. */
+    val Gadget by lazy {
+        icon("Gadget") {
+            roundRect(4.5f, 4.5f, 15f, 15f, 4f)
+            circle(12f, 12f, 2.4f)
+        }
+    }
+
     /** A gauge, for the speed test. */
     val Speed by lazy {
         icon("Speed") {
@@ -439,8 +514,8 @@ private fun IconGrid() {
                         Box(
                             modifier = Modifier
                                 .size(60.dp)
-                                .background(colors.card, RoundedCornerShape(18.dp))
-                                .border(1.dp, colors.outline, RoundedCornerShape(18.dp)),
+                                .background(colors.card, RoundedCornerShape(Corners.Menu))
+                                .border(1.dp, colors.outline, RoundedCornerShape(Corners.Menu)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(icon, contentDescription = name, tint = colors.label, modifier = Modifier.size(30.dp))

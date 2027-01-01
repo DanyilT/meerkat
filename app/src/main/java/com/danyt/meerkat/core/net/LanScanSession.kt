@@ -1,6 +1,7 @@
 package com.danyt.meerkat.core.net
 
 import java.util.TreeMap
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -20,6 +21,9 @@ enum class ScanStatus { Idle, Running, Finished, Cancelled }
  * @property startedAt when the scan was started, in milliseconds since 1970 UTC. Null before the first scan.
  * @property scanned how many of the [total] addresses are finished.
  * @property devices the hosts found so far, sorted by address.
+ * @property known the hosts that earlier scans of the same target with the same settings have found, or null when none
+ *   of them has finished since the app was started.
+ * @property network the network this device was on at the start, in CIDR form, or null when it was on none.
  */
 data class LanScanState(
     val target: String? = null,
@@ -29,7 +33,12 @@ data class LanScanState(
     val devices: List<Device> = emptyList(),
     val startedAt: Long? = null,
     val mode: String? = null,
-)
+    val known: Set<Ipv4>? = null,
+    val network: String? = null,
+) {
+    /** Whether [device] was not there before. Nothing is new as long as there is nothing to compare with. */
+    fun isNew(device: Device): Boolean = known != null && device.address !in known
+}
 
 /**
  * Runs one network scan at a time and keeps its results.
@@ -50,11 +59,14 @@ class LanScanSession(
     private var job: Job? = null
     private val generation = AtomicInteger()
 
+    /** What the finished scans have found. With other settings a scan finds others, so they are no measure for it. */
+    private val seen = ConcurrentHashMap<Pair<IpRange, ScanConfig>, Set<Ipv4>>()
+
     /**
      * Starts scanning [range], replacing any earlier scan and its results. [target] is the text to show for it,
-     * and [mode] a name for the settings used.
+     * [mode] a name for the settings used, and [network] the network this device is on.
      */
-    fun start(target: String, range: IpRange, config: ScanConfig, mode: String? = null) {
+    fun start(target: String, range: IpRange, config: ScanConfig, mode: String? = null, network: String? = null) {
         job?.cancel()
         val id = generation.incrementAndGet()
         _state.value = LanScanState(
@@ -63,6 +75,8 @@ class LanScanSession(
             total = range.size.toInt(),
             startedAt = clock(),
             mode = mode,
+            known = seen[range to config],
+            network = network,
         )
         job = scope.launch {
             val found = TreeMap<Ipv4, Device>()
@@ -77,6 +91,9 @@ class LanScanSession(
                     }
                 }
             }
+            // Only of one that was not stopped, because it has looked everywhere. And before it counts as finished, so
+            // that the next one can be compared with it.
+            seen.merge(range to config, found.keys.toSet()) { before, now -> before + now }
             update(id) { it.copy(status = ScanStatus.Finished) }
         }
     }

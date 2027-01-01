@@ -40,6 +40,7 @@ import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.StatRow
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys

@@ -81,4 +81,73 @@ class LanScanSessionTest {
         session.cancel()
         assertEquals(ScanStatus.Finished, session.state.value.status)
     }
+
+    // ---- What is new since the last time ----
+
+    /** Answers for the addresses in [hosts], which can change between two scans. */
+    private class Network(var hosts: Set<String>) : Prober {
+        override fun ping(address: Ipv4, timeoutMillis: Int): Long? = if (address.toString() in hosts) 1 else null
+
+        override fun tcp(address: Ipv4, port: Int, timeoutMillis: Int) =
+            PortResult(port, Protocol.Tcp, PortState.Filtered)
+
+        override fun udp(address: Ipv4, port: Int, timeoutMillis: Int) =
+            PortResult(port, Protocol.Udp, PortState.OpenOrFiltered)
+    }
+
+    private val range = IpRange(ip("10.0.0.1"), ip("10.0.0.9"))
+    private val pingOnly = ScanConfig(tcpPorts = emptyList())
+
+    /** Scans [network] as often as [block] asks for it, and gives it the addresses that were new. */
+    private fun withNetwork(network: Network, block: suspend (suspend (ScanConfig) -> List<String>) -> Unit) =
+        runBlocking {
+            val job = Job()
+            val scanner = LanScanner(network, NameResolver { _, _, _ -> HostIdentity() })
+            var time = 0L
+            val session = LanScanSession(scanner, CoroutineScope(Dispatchers.Default + job)) { ++time }
+            try {
+                block { config ->
+                    session.start("10.0.0.1-9", range, config)
+                    val state = session.awaitFinished()
+                    state.devices.filter(state::isNew).map { it.address.toString() }
+                }
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+
+    @Test
+    fun `the first scan has nothing to compare with`() = withNetwork(Network(setOf("10.0.0.1"))) { scan ->
+        assertEquals(emptyList<String>(), scan(pingOnly))
+    }
+
+    @Test
+    fun `a device that was never there before is new, once`() {
+        val network = Network(setOf("10.0.0.1", "10.0.0.2"))
+        withNetwork(network) { scan ->
+            scan(pingOnly)
+            network.hosts = setOf("10.0.0.1", "10.0.0.7")
+            assertEquals(listOf("10.0.0.7"), scan(pingOnly))
+            // One that had only been away for a scan is not new either.
+            network.hosts = setOf("10.0.0.1", "10.0.0.2", "10.0.0.7")
+            assertEquals(emptyList<String>(), scan(pingOnly))
+        }
+    }
+
+    @Test
+    fun `scans with other settings find others, and are not compared`() {
+        val network = Network(setOf("10.0.0.1"))
+        withNetwork(network) { scan ->
+            scan(pingOnly)
+            network.hosts = setOf("10.0.0.1", "10.0.0.7")
+            assertEquals(emptyList<String>(), scan(pingOnly.copy(udpPorts = listOf(53))))
+            assertEquals(listOf("10.0.0.7"), scan(pingOnly))
+        }
+    }
+
+    @Test
+    fun `keeps the network it was started on`() = withSession { session ->
+        session.start("10.0.0.1", IpRange(ip("10.0.0.1"), ip("10.0.0.1")), pingOnly, network = "10.0.0.0/24")
+        assertEquals("10.0.0.0/24", session.awaitFinished().network)
+    }
 }

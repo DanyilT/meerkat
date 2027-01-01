@@ -100,7 +100,7 @@ fun GlassSurface(
 private fun GlassSurfacePreview() {
     AppTheme {
         Box(Modifier.background(AppTheme.colors.accent).padding(24.dp)) {
-            GlassSurface(Modifier.fillMaxWidth().height(64.dp), shape = RoundedCornerShape(16.dp)) {
+            GlassSurface(Modifier.fillMaxWidth().height(64.dp), shape = RoundedCornerShape(Corners.Field)) {
                 Text("Glass", Modifier.align(Alignment.Center), style = AppTheme.typography.headline)
             }
         }

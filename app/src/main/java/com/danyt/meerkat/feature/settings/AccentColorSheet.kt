@@ -62,13 +62,14 @@ import com.danyt.meerkat.core.design.AppSwitch
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.ColorPicker
+import com.danyt.meerkat.core.design.Corners
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.TextButton
 import com.danyt.meerkat.core.design.toHexString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val RowShape = RoundedCornerShape(22.dp)
+private val RowShape = RoundedCornerShape(Corners.Card)
 
 /**
  * Sheet for choosing the accent: presets, an HSV picker, and a monochrome option, with a preview at the bottom.
@@ -269,7 +270,7 @@ private fun HexValue(color: Color, onColorChange: (Color) -> Unit) {
                 style = AppTheme.typography.headline,
                 color = colors.label,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(Corners.Tag))
                     .combinedClickable(
                         onClickLabel = stringResource(R.string.accent_hex_edit),
                         onLongClickLabel = stringResource(R.string.accent_hex_copy),

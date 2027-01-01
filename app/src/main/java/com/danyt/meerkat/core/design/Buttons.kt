@@ -1,5 +1,8 @@
 package com.danyt.meerkat.core.design
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,16 +19,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -53,7 +65,11 @@ fun PrimaryButton(
     )
 }
 
-/** Outlined button with accent text, for secondary actions. */
+/**
+ * Outlined button with accent text, for secondary actions.
+ *
+ * @param progress how far that is what the button stops, from 0 to 1. It fills with color accordingly.
+ */
 @Composable
 fun SecondaryButton(
     text: String,
@@ -61,6 +77,7 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     destructive: Boolean = false,
+    progress: Float? = null,
 ) {
     val colors = AppTheme.colors
     BaseButton(
@@ -71,6 +88,25 @@ fun SecondaryButton(
         background = Color.Transparent,
         contentColor = if (destructive) colors.destructive else colors.accent,
         outline = colors.outline,
+        progress = progress,
+    )
+}
+
+/** A smaller button, for the end of a line on a card. Its place is as high as one needs it to be for a finger. */
+@Composable
+fun CompactButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, outlined: Boolean = false) {
+    val colors = AppTheme.colors
+    BaseButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier.minimumInteractiveComponentSize(),
+        enabled = true,
+        background = if (outlined) Color.Transparent else colors.accent,
+        contentColor = if (outlined) colors.accent else colors.onAccent,
+        outline = if (outlined) colors.outline else Color.Transparent,
+        minHeight = 40.dp,
+        horizontalPadding = 16.dp,
+        textStyle = AppTheme.typography.subhead.copy(fontWeight = FontWeight.SemiBold),
     )
 }
 
@@ -170,12 +206,15 @@ private fun BaseButton(
     horizontalPadding: Dp = 22.dp,
     textStyle: TextStyle = AppTheme.typography.headline,
     outline: Color = Color.Transparent,
+    progress: Float? = null,
 ) {
+    val density = LocalDensity.current
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
             .background(background)
+            .fillsUp(progress)
             .border(1.dp, outline, CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = minHeight)
@@ -189,14 +228,38 @@ private fun BaseButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             // Two buttons next to each other leave little room on a narrow phone. Smaller is better than half the text.
-            autoSize = remember(textStyle) {
-                TextAutoSize.StepBased(minFontSize = MinTextSize, maxFontSize = textStyle.fontSize, stepSize = 0.5.sp)
+            autoSize = remember(textStyle, density) {
+                val isLarge = density.fontScale > 1
+                val smallest = if (isLarge) with(density) { MIN_TEXT_SIZE.dp.toSp() } else MIN_TEXT_SIZE.sp
+                TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = textStyle.fontSize, stepSize = 0.5.sp)
             },
         )
     }
 }
 
-private val MinTextSize = 12.sp
+private const val MIN_TEXT_SIZE = 12
+
+/**
+ * Fills what it is put on with the accent color, from the left, as [progress] goes from 0 to 1. Unlike a bar it takes
+ * no room, so nothing moves when something starts or ends. Null for what is not running.
+ */
+@Composable
+internal fun Modifier.fillsUp(progress: Float?): Modifier {
+    val color = AppTheme.colors.accent.copy(alpha = FILL_ALPHA)
+    val part = progress?.coerceIn(0f, 1f)
+    val filled by animateFloatAsState(
+        targetValue = part ?: 0f,
+        // It is gone at once when it has ended, and does not run back.
+        animationSpec = if (AppTheme.animationsEnabled && part != null) tween(FILL_MILLIS) else snap(),
+        label = "progress",
+    )
+    val filling = drawBehind { drawRect(color, size = Size(size.width * filled, size.height)) }
+    if (part == null) return filling
+    return filling.semantics { progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f) }
+}
+
+private const val FILL_ALPHA = 0.16f
+private const val FILL_MILLIS = 200
 
 @Preview
 @Composable
@@ -209,7 +272,12 @@ private fun ButtonsPreview() {
             PrimaryButton("Start Scan", onClick = {}, modifier = Modifier.fillMaxWidth())
             PrimaryButton("Delete", onClick = {}, modifier = Modifier.fillMaxWidth(), destructive = true)
             SecondaryButton("Cancel", onClick = {}, modifier = Modifier.fillMaxWidth())
+            SecondaryButton("Stop", onClick = {}, modifier = Modifier.fillMaxWidth(), progress = 0.4f)
             PrimaryButton("Disabled", onClick = {}, modifier = Modifier.fillMaxWidth(), enabled = false)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CompactButton("Scan Again", onClick = {})
+                CompactButton("Stop", onClick = {}, outlined = true)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton("Never Show", onClick = {}, modifier = Modifier.width(140.dp))
                 PrimaryButton("Wi-Fi Settings", onClick = {}, modifier = Modifier.width(140.dp))

@@ -42,7 +42,7 @@ fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Corners.Field))
             .background(background)
             .semantics { contentDescription = description },
     ) {

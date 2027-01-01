@@ -69,7 +69,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 
-private val InfoShape = RoundedCornerShape(28.dp)
+private val InfoShape = RoundedCornerShape(Corners.Window)
 
 /**
  * A card in the middle of the screen that explains something.
@@ -230,7 +230,7 @@ private fun InfoTitle(title: String, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Corners.Touch))
             .clickable(
                 interactionSource = presses,
                 indication = LocalIndication.current,

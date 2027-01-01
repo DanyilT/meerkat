@@ -139,7 +139,7 @@ fun ColorPicker(color: Color, onColorChange: (Color) -> Unit, modifier: Modifier
                     }
                 },
         ) {
-            val corner = CornerRadius(14.dp.toPx())
+            val corner = CornerRadius(Corners.Figure.toPx())
             val hueColor = Color.hsv(hsv.hue.coerceIn(0f, 360f), 1f, 1f)
             drawRoundRect(Brush.horizontalGradient(listOf(Color.White, hueColor)), cornerRadius = corner)
             drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)), cornerRadius = corner)

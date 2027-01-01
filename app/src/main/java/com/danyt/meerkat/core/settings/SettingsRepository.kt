@@ -204,6 +204,21 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         write { it[Keys.keepsCommandHistory] = keep }
     }
 
+    /** Remembers the [profile] of the network scanner, by name. */
+    suspend fun setScanProfile(profile: String) {
+        write { it[Keys.scanProfile] = profile }
+    }
+
+    /** Remembers what the port scanner is used with. */
+    suspend fun setPortScan(options: SavedPortScan) = write {
+        fun put(key: Preferences.Key<String>, value: String?) {
+            if (value == null) it.remove(key) else it[key] = value
+        }
+        put(Keys.portProtocol, options.protocol)
+        put(Keys.portPreset, options.preset)
+        put(Keys.portList, options.ports.ifEmpty { null })
+    }
+
     /** Remembers whether the user agreed to the internet speed test contacting Cloudflare. */
     suspend fun setSpeedTestConsent(agreed: Boolean) {
         write { it[Keys.speedTestConsent] = agreed }
@@ -319,6 +334,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             speedTestConsent = preferences[Keys.speedTestConsent] ?: defaults.speedTestConsent,
             sshNotificationExplained = preferences[Keys.sshNotificationExplained] ?: defaults.sshNotificationExplained,
             keepsCommandHistory = preferences[Keys.keepsCommandHistory] ?: defaults.keepsCommandHistory,
+            scanProfile = preferences[Keys.scanProfile],
+            portScan = SavedPortScan(
+                protocol = preferences[Keys.portProtocol],
+                preset = preferences[Keys.portPreset],
+                ports = preferences[Keys.portList].orEmpty(),
+            ),
             wakeDevices = preferences[Keys.wakeDevices].orEmpty().split(RANGE_SEPARATOR).mapNotNull { line ->
                 val fields = line.split(FIELD_SEPARATOR)
                 val port = fields.getOrNull(3)?.toIntOrNull() ?: return@mapNotNull null
@@ -372,6 +393,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val speedTestConsent = booleanPreferencesKey("speed_test_consent")
         val sshNotificationExplained = booleanPreferencesKey("ssh_notification_explained")
         val keepsCommandHistory = booleanPreferencesKey("keeps_command_history")
+        val scanProfile = stringPreferencesKey("scan_profile")
+        val portProtocol = stringPreferencesKey("port_scan_protocol")
+        val portPreset = stringPreferencesKey("port_scan_preset")
+        val portList = stringPreferencesKey("port_scan_list")
         val wakeDevices = stringPreferencesKey("wake_devices")
         val terminalTextSize = floatPreferencesKey("terminal_text_size")
     }

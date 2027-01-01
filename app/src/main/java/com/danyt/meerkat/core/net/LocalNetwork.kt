@@ -24,8 +24,14 @@ import kotlinx.coroutines.withContext
  * The local network the phone is on: its own [address] and the network's [prefixLength].
  *
  * @property wired true for Ethernet, false for Wi-Fi.
+ * @property gateway the device that leads out of this network, usually the router. Null when there is none.
  */
-data class LocalSubnet(val address: Ipv4, val prefixLength: Int, val wired: Boolean = false) {
+data class LocalSubnet(
+    val address: Ipv4,
+    val prefixLength: Int,
+    val wired: Boolean = false,
+    val gateway: Ipv4? = null,
+) {
     /** The whole network, for the scope guard. */
     val block: IpRange get() = cidrRange(address, prefixLength, hostsOnly = false)
 
@@ -355,7 +361,13 @@ class LocalNetwork(context: Context) : NetworkChoice {
             val link = manager.getLinkProperties(network)?.takeIf { it.interfaceName !in sharing }
             val address = link?.linkAddresses?.firstOrNull { it.address is Inet4Address }
                 ?: return@firstNotNullOfOrNull null
-            LocalSubnet(address.address.address.toIpv4(), address.prefixLength, wired)
+            val gateway = link.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway
+            LocalSubnet(
+                address = address.address.address.toIpv4(),
+                prefixLength = address.prefixLength,
+                wired = wired,
+                gateway = gateway?.takeUnless { it.isAnyLocalAddress }?.address?.toIpv4(),
+            )
         }
     }
 

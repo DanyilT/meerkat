@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
-private val FieldShape = RoundedCornerShape(16.dp)
+private val FieldShape = RoundedCornerShape(Corners.Field)
 
 /**
  * Rounded, outlined text field with the label above it.
@@ -437,7 +437,7 @@ fun FieldButton(
     Box(
         modifier = modifier
             .size(width = 36.dp, height = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Corners.Touch))
             .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
@@ -479,11 +479,16 @@ fun HelpButton(
     }
 }
 
-/** Compact search field with a magnifier icon and a clear button once there is text. */
+/**
+ * Compact search field with a magnifier icon and a clear button once there is text. Its keyboard has the signs that
+ * addresses are made of, and corrects nothing.
+ *
+ * @param state holds the text, so that no key gets lost, however fast somebody types.
+ * @param onSearch called with the keyboard's search key.
+ */
 @Composable
 fun SearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = stringResource(R.string.search),
     onSearch: (() -> Unit)? = null,
@@ -491,15 +496,18 @@ fun SearchField(
     val colors = AppTheme.colors
     val clearLabel = stringResource(R.string.search_clear)
     BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        state = state,
         modifier = modifier.fillMaxWidth(),
-        singleLine = true,
         textStyle = AppTheme.typography.body.copy(color = colors.label),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Uri,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Search,
+        ),
+        onKeyboardAction = { performDefault -> onSearch?.invoke() ?: performDefault() },
+        lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(colors.accent),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
-        decorationBox = { innerTextField ->
+        decorator = { innerTextField ->
             Row(
                 modifier = Modifier
                     .background(colors.card, CircleShape)
@@ -516,17 +524,18 @@ fun SearchField(
                 )
                 Spacer(Modifier.width(7.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
+                    if (state.text.isEmpty()) {
                         Text(placeholder, style = AppTheme.typography.body, color = colors.secondaryLabel, maxLines = 1)
                     }
                     innerTextField()
                 }
-                if (query.isNotEmpty()) {
+                if (state.text.isNotEmpty()) {
                     Box(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = clearLabel) { onQueryChange("") },
+                            .clickable(role = Role.Button) { state.clearText() }
+                            .semantics { contentDescription = clearLabel },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -556,8 +565,8 @@ private fun TextFieldsPreview() {
             modifier = Modifier.background(AppTheme.colors.background).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SearchField(query = "", onQueryChange = {})
-            SearchField(query = "router", onQueryChange = {})
+            SearchField(remember { TextFieldState() })
+            SearchField(remember { TextFieldState("router") })
             TextField(value = text, onValueChange = { text = it }, label = "Target")
             TextField(value = "", onValueChange = {}, label = "Host", placeholder = "example.com")
             TextField(value = "10.0.0.999", onValueChange = {}, label = "Address", error = "Not a valid IP address")

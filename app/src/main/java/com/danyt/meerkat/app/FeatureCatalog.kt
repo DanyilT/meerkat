@@ -69,7 +69,6 @@ object Routes {
 
     /** The LAN scanner with a target filled in. */
     fun lan(target: String) = "$LAN?$ARG_TARGET=${Uri.encode(target)}"
-    const val DEVICE = "lan/device/{address}"
     const val PORTS = "ports"
     const val SSH = "ssh"
     const val SSH_KEYS = "ssh/keys"
@@ -94,11 +93,8 @@ object Routes {
 
     fun report(id: String) = "reports/$id"
 
-    /** The address of [DEVICE], and the host that tools can be opened with. */
-    const val ARG_ADDRESS = "address"
+    /** The host that tools can be opened with. */
     const val ARG_HOST = "host"
-
-    fun device(address: String) = "lan/device/$address"
 
     const val CREDITS = "settings/credits"
     const val NOTICES = "settings/credits/notices"

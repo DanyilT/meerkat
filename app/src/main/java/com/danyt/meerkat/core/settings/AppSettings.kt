@@ -21,6 +21,8 @@ enum class MainScreen { Dashboard, Terminal }
  * a range, or a CIDR block). Scans outside these ask for confirmation first.
  * @property macTipDismissed true once the user chose not to see the MAC address privacy tip again.
  * @property customScan the Custom profile of the network scanner.
+ * @property scanProfile the profile that the network scanner was used with last, by name, or null before that.
+ * @property portScan what the port scanner was used with last.
  * @property introsEnabled whether screens introduce themselves to a new user and show an info button.
  * @property seenIntros keys of the introductions the user has already acknowledged.
  * @property newTools routes of tools that recently became available and show a "New" badge until opened.
@@ -53,6 +55,8 @@ data class AppSettings(
     val authorizedRanges: List<String> = emptyList(),
     val macTipDismissed: Boolean = false,
     val customScan: SavedScanOptions = SavedScanOptions(),
+    val scanProfile: String? = null,
+    val portScan: SavedPortScan = SavedPortScan(),
     val introsEnabled: Boolean = true,
     val seenIntros: Set<String> = emptySet(),
     val newTools: Set<String> = emptySet(),
@@ -87,6 +91,15 @@ data class AppSettings(
         const val DEFAULT_ACCENT_COLOR: Int = 0xFF7C5CFC.toInt()
     }
 }
+
+/**
+ * What the port scanner was used with last. The names are the scanner's own; one that it does not know counts as none.
+ *
+ * @property protocol TCP or UDP, by name, or null before the first time.
+ * @property preset the set of ports, by name, or null before the first time.
+ * @property ports the user's own list of ports, as typed.
+ */
+data class SavedPortScan(val protocol: String? = null, val preset: String? = null, val ports: String = "")
 
 /**
  * The network scanner's Custom profile as the user typed it. The fields are kept as text, so a value the

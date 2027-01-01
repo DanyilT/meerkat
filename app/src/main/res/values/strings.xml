@@ -34,11 +34,45 @@
 
     <!-- Links from a result to another tool. -->
     <string name="link_open_in">Open In</string>
+    <string name="link_open_in_section">Open in</string>
     <string name="link_open">Open %1$s</string>
     <string name="link_browser">Browser</string>
     <string name="link_open_browser">Open in Browser</string>
     <string name="link_show">show tools for this</string>
     <string name="link_copy">copy</string>
+    <string name="link_hint_ports">Which ports are open</string>
+    <string name="link_hint_ping">Whether it answers, and how fast</string>
+    <string name="link_hint_traceroute">The way there</string>
+    <string name="link_hint_dns">The names and addresses that belong to it</string>
+    <string name="link_hint_dns_server">Ask this DNS server</string>
+    <string name="link_hint_whois">Who registered it</string>
+    <string name="link_hint_ssh">Log in to a command line</string>
+    <string name="link_hint_telnet">A command line without encryption</string>
+    <string name="link_hint_netcat">Send and receive raw data</string>
+    <string name="link_hint_web">Its web page</string>
+
+    <!-- What the services of a device are for, in one word -->
+    <string name="service_web">Web</string>
+    <string name="service_ssh">SSH</string>
+    <string name="service_files">Files</string>
+    <string name="service_screen">Screen</string>
+    <string name="service_print">Print</string>
+    <string name="service_media">Media</string>
+    <string name="service_video">Video</string>
+    <string name="service_telnet">Telnet</string>
+    <string name="service_mail">Mail</string>
+    <string name="service_database">Database</string>
+    <string name="service_dns">DNS</string>
+
+    <!-- What a device probably is -->
+    <string name="device_kind_router">Probably a router</string>
+    <string name="device_kind_computer">Probably a computer</string>
+    <string name="device_kind_server">Probably a server or storage</string>
+    <string name="device_kind_printer">Probably a printer</string>
+    <string name="device_kind_tv">Probably a TV</string>
+    <string name="device_kind_camera">Probably a camera</string>
+    <string name="device_kind_speaker">Probably a speaker</string>
+    <string name="device_kind_phone">Probably a phone or tablet</string>
 
     <string name="password_show">Show the text</string>
     <string name="password_hide">Hide the text</string>
@@ -70,6 +104,7 @@
     <!-- Design components -->
     <string name="search">Search</string>
     <string name="search_clear">Clear search</string>
+
     <string name="sort_by">Sort by %1$s</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
@@ -144,6 +179,10 @@
     <string name="tool_netcat_title">Netcat</string>
     <string name="tool_netcat_description">Send and receive raw data over TCP or UDP, or wait for it on a port.</string>
     <string name="action_stop">Stop</string>
+    <string name="form_open">change it</string>
+    <string name="form_close">close the form</string>
+    <string name="sheet_expand">Show everything</string>
+    <string name="sheet_close">Close</string>
     <string name="tool_whois_input">Domain or address</string>
     <string name="tool_whois_placeholder">example.com or 8.8.8.8</string>
     <string name="tool_whois_failed">No answer from the whois servers. Check the connection and the name.</string>
@@ -438,6 +477,7 @@
     <string name="tool_speed_tests_here">Tests of this device</string>
     <string name="tool_speed_test_result">Downloaded %1$s · Uploaded %2$s</string>
     <string name="device_wake">Wake (Wake-on-LAN)</string>
+    <string name="device_wake_hint">Switch it on when it sleeps</string>
     <string name="device_wake_sent">Magic packet sent. A computer set up for Wake-on-LAN starts within seconds; nothing answers back.</string>
     <string name="device_wake_failed">Could not send the magic packet. Check the network.</string>
     <string name="action_edit">Edit</string>
@@ -634,19 +674,6 @@
     <string name="lan_profile_custom_description">Your own probes, ports, and timing.</string>
     <string name="lan_options">Scan Options</string>
     <string name="lan_scan">Scan</string>
-    <string name="lan_cancel_scan">Cancel Scan</string>
-    <plurals name="lan_status_running">
-        <item quantity="one">Checked %1$d of %2$d address.</item>
-        <item quantity="other">Checked %1$d of %2$d addresses.</item>
-    </plurals>
-    <plurals name="lan_status_cancelled">
-        <item quantity="one">Cancelled after %1$d of %2$d address.</item>
-        <item quantity="other">Cancelled after %1$d of %2$d addresses.</item>
-    </plurals>
-    <plurals name="lan_status_finished">
-        <item quantity="one">Finished. %1$d address checked.</item>
-        <item quantity="other">Finished. %1$d addresses checked.</item>
-    </plurals>
     <plurals name="lan_result_devices">
         <item quantity="one">%1$d device found.</item>
         <item quantity="other">%1$d devices found.</item>
@@ -655,10 +682,24 @@
         <item quantity="one">%1$d device</item>
         <item quantity="other">%1$d devices</item>
     </plurals>
+    <plurals name="lan_progress">
+        <item quantity="one">%1$d of %2$d address</item>
+        <item quantity="other">%1$d of %2$d addresses</item>
+    </plurals>
+    <string name="lan_stopped">%1$s, stopped at %2$d of %3$d</string>
+    <string name="lan_scan_again">Scan Again</string>
+    <string name="lan_moved">You are on another network now</string>
+    <string name="lan_all">All</string>
+    <string name="lan_new">New</string>
+    <string name="lan_search">Search devices</string>
+    <string name="lan_search_close">Close the search</string>
+    <string name="lan_no_match">Nothing Matches</string>
+    <string name="lan_this_device">This device</string>
+    <string name="lan_devices_footer">What a device is, and what its ports are for, is a guess from its name and the port numbers.</string>
+    <string name="lan_gateway">Router of this network</string>
     <string name="lan_none_title">No Devices Found</string>
     <string name="lan_none_message">Nothing answered. Devices that ignore every probe cannot be seen without root.</string>
     <string name="lan_device_me">me</string>
-    <string name="lan_open_ports">Open: %1$s</string>
     <string name="lan_port_udp">%1$d/udp</string>
     <string name="lan_latency">%1$d ms</string>
     <string name="lan_latency_under_one">&lt;1 ms</string>
@@ -688,8 +729,8 @@
     <string name="device_open_ports">Open ports</string>
     <string name="device_open_ports_footer">Only the ports the network scan tried. Service names are guessed from the port number. Run a port scan to check more.</string>
     <string name="device_no_open_ports">None found</string>
-    <string name="device_port_scan">Port Scan</string>
-    <string name="device_gone">This device is not in the current scan results.</string>
+    <string name="device_scan_ports">Scan Ports</string>
+    <string name="device_more_ports">%1$d more in the Port Scanner</string>
 
     <!-- Port scanner -->
     <string name="ports_host">Host</string>
@@ -717,10 +758,91 @@
         <item quantity="other">Cancelled after %1$d of %2$d ports.</item>
     </plurals>
     <string name="ports_summary">%1$d open, %2$d closed, %3$d no answer.</string>
+    <plurals name="ports_progress">
+        <item quantity="one">%1$d of %2$d port</item>
+        <item quantity="other">%1$d of %2$d ports</item>
+    </plurals>
+    <string name="ports_stopped">stopped at %1$d of %2$d</string>
+    <plurals name="ports_open">
+        <item quantity="one">%1$d open port</item>
+        <item quantity="other">%1$d open ports</item>
+    </plurals>
+    <string name="ports_none_title">No Open Ports</string>
+    <string name="ports_protocol">Protocol</string>
+    <string name="ports_unknown_service">Unknown Service</string>
+    <string name="ports_usual">What it is usually for</string>
+    <string name="ports_usual_footer">Going by the port number alone. Any program can use any port.</string>
     <string name="ports_column_port">Port</string>
     <string name="ports_column_service">Service</string>
     <string name="ports_column_time">Time</string>
     <string name="ports_service_unknown">Unknown</string>
+
+    <!-- What an open port is usually for, and what to look out for -->
+    <string name="port_note_ftp">Transfers files. Passwords and files travel unencrypted; SFTP, which goes over SSH, is the safe way.</string>
+    <string name="port_note_ssh">A command line on another machine, over an encrypted connection.</string>
+    <string name="port_note_telnet">A command line on another machine, without encryption: whoever is on the way can read the password.</string>
+    <string name="port_note_smtp">Takes in mail, usually from other mail servers.</string>
+    <string name="port_note_dns">Finds the addresses that belong to names. At home that is usually the router, or a filter such as Pi-hole.</string>
+    <string name="port_note_finger">Tells something about who uses this machine. A leftover from the early internet.</string>
+    <string name="port_note_kerberos">Checks logins in a Windows domain. Macs that share something have it open too.</string>
+    <string name="port_note_mail">Lets mail apps fetch mail. The connection begins without encryption.</string>
+    <string name="port_note_mail_tls">Lets mail apps fetch mail, over an encrypted connection.</string>
+    <string name="port_note_submission">Takes the mail that people send with their mail apps.</string>
+    <string name="port_note_rpc">Tells other machines where services such as shared folders (NFS) are to be found.</string>
+    <string name="port_note_news">Newsgroups: discussions from before there was a web.</string>
+    <string name="port_note_msrpc">Tells other computers where the services of Windows are to be found. It is meant for the local network only.</string>
+    <string name="port_note_smb">Shared folders and printers of Windows and of many storage devices. It should never be reachable from the internet.</string>
+    <string name="port_note_bgp">Routers tell each other the ways through the internet here.</string>
+    <string name="port_note_ldap">A directory of people and computers, as companies have it.</string>
+    <string name="port_note_slp">Devices announce here what they offer, mostly printers and servers.</string>
+    <string name="port_note_rsh">Runs commands from other machines with hardly any protection. Long outdated.</string>
+    <string name="port_note_print">Takes print jobs, usually from everyone in the network.</string>
+    <string name="port_note_afp">Shared folders of older Macs and of storage devices.</string>
+    <string name="port_note_video">Live pictures, usually from a security camera.</string>
+    <string name="port_note_rsync">Keeps copies of files up to date between machines.</string>
+    <string name="port_note_ftps">Transfers files over an encrypted connection.</string>
+    <string name="port_note_proxy">Passes on the traffic of others. Open to everyone, it can be misused.</string>
+    <string name="port_note_vpn">A VPN: an encrypted way into a network.</string>
+    <string name="port_note_pptp">An old kind of VPN. Its encryption has been broken for years.</string>
+    <string name="port_note_database">A database. Only the programs that work with it should be able to reach it.</string>
+    <string name="port_note_mqtt">Messages between the devices of a smart home.</string>
+    <string name="port_note_nfs">Shared folders of Linux machines and storage devices.</string>
+    <string name="port_note_docker">Controls Docker without any login: whoever reaches this port controls the machine.</string>
+    <string name="port_note_docker_tls">Controls Docker, for those who have the right certificate.</string>
+    <string name="port_note_rdp">Remote control of a Windows computer. It is a popular target when it can be reached from the internet.</string>
+    <string name="port_note_media">Films, music, and pictures for the other devices in the network.</string>
+    <string name="port_note_metasploit">No usual service. Tools for testing security use it by default, so find out why it is open.</string>
+    <string name="port_note_5000">Several things use it: the settings page of Synology storage, AirPlay on Macs, and UPnP.</string>
+    <string name="port_note_synology">The settings page of Synology storage, over an encrypted connection.</string>
+    <string name="port_note_sip">Phone calls over the internet.</string>
+    <string name="port_note_chat">Chat: apps connect here to send and receive messages.</string>
+    <string name="port_note_discovery">Windows finds printers and other devices with it.</string>
+    <string name="port_note_adb">Android debugging over the network. Whoever is let in controls the device, so switch it off when nobody needs it.</string>
+    <string name="port_note_pcanywhere">Remote control of a computer, with a program that was given up in 2014.</string>
+    <string name="port_note_nagios">Tells a monitoring server how this machine is doing.</string>
+    <string name="port_note_amqp">Passes messages between the programs on servers.</string>
+    <string name="port_note_vnc">Remote control of a screen. Often it has only a short password, and no encryption.</string>
+    <string name="port_note_winrm">Administration of Windows computers over the network.</string>
+    <string name="port_note_x11">Lets programs on other machines show their windows here.</string>
+    <string name="port_note_airplay">Takes sound and pictures from Apple devices.</string>
+    <string name="port_note_cast">Takes what apps cast to it, as a TV or a Chromecast does.</string>
+    <string name="port_note_home">Home Assistant: a smart home in the browser.</string>
+    <string name="port_note_git">Source code for everyone who can reach it. There is no login.</string>
+    <string name="port_note_admin">Administration of some devices and programs. It has no fixed meaning.</string>
+    <string name="port_note_webmin">Webmin: administration of a server in the browser.</string>
+    <string name="port_note_upnp">Lets devices find each other, and lets programs ask a router to open ports.</string>
+    <string name="port_note_iphone">Every iPhone and iPad has this open, for syncing over Wi-Fi.</string>
+    <string name="port_note_http">A web page, often with the settings of a device. It has no encryption: what you type there can be read on the way.</string>
+    <string name="port_note_https">A web page over an encrypted connection. Devices at home often have a certificate that browsers do not know, and warn about.</string>
+    <string name="port_note_dhcp">Gives devices their addresses. Usually only the router does that.</string>
+    <string name="port_note_tftp">Files without any login, used to start devices over the network.</string>
+    <string name="port_note_ntp">Tells other devices the exact time.</string>
+    <string name="port_note_netbios">Names and announcements of Windows computers.</string>
+    <string name="port_note_snmp">Tells how a network device is doing. In older versions only a word that travels unencrypted protects it.</string>
+    <string name="port_note_syslog">Collects the messages of other devices.</string>
+    <string name="port_note_rip">Routers tell each other about networks here. An old way of doing it.</string>
+    <string name="port_note_mdns">Devices tell each other their names and services here.</string>
+    <string name="port_note_unknown">No common use that this app knows of. Some programs introduce themselves when you connect with Netcat.</string>
 
     <!-- Scope guard and privacy -->
     <string name="settings_scanning">Scanning</string>
@@ -862,21 +984,21 @@
     <string name="intro_report">When a scan has ended, the report button at the top right saves the results in the app or exports them as text, CSV, or JSON.</string>
     <string name="intro_scope">The shield button opens your authorized ranges. Scans outside them, and outside your own network, ask you to confirm first.</string>
     <string name="intro_home_title">Welcome to Meerkat Toolbox</string>
-    <string name="intro_home_what">A toolkit for looking at networks you own or manage. It has no ads, no tracking, and sends nothing anywhere unless you start a scan or action.</string>
-    <string name="intro_home_tools">Tools that work today</string>
-    <string name="intro_home_dashboard" formatted="false">To arrange the dashboard, scroll to its end or hold an empty spot, and tap %1$s Edit Dashboard. Tools marked “Soon” are not built yet.</string>
-    <string name="intro_home_all" formatted="false">Tap the title of the main screen for the Toolbox, the list of all tools. The %1$s opens a terminal with all of them as commands.</string>
-    <string name="intro_home_back">To go back, tap the page title or use the system back gesture. Tap this title, or anywhere outside, to close windows like this one.</string>
+    <string name="intro_home_what">A toolkit for looking at networks you own or manage. It has no ads and no tracking, and sends nothing anywhere unless you start a scan or action.</string>
+    <string name="intro_home_tools">Tools</string>
+    <string name="intro_home_dashboard" formatted="false">%1$s Hold an empty spot of the dashboard, or scroll to its end, to arrange it.</string>
+    <string name="intro_home_all" formatted="false">%1$s Tap the title of the main screen for Meerkat Toolbox, the list of all tools.</string>
+    <string name="intro_home_back">A tap on the title of a page goes back, like the back gesture. That closes this window, too.</string>
     <string name="intro_home_main_screen_title">Main screen</string>
-    <string name="intro_home_main_screen">If you would rather type than tap, let the app open with the terminal, which has all tools as commands. A button at the top leads from there to the dashboard, and back.</string>
+    <string name="intro_home_main_screen">If you would rather type than tap, the app can open with the terminal, which has all tools as commands.</string>
     <string name="intro_home_more">More choices, including any accent color, are in Settings.</string>
     <string name="intro_lan_what">Finds the devices on a network. Type an address, a range, or a network such as 192.168.1.0/24, or use the buttons in the field to fill in your Wi-Fi network or hotspot.</string>
-    <string name="intro_lan_features">Tap a device to see its details, scan its ports, or open one in the tool that fits. Your own device is listed first, marked “me”. The “?” next to the mode tells you exactly what a scan sends.</string>
+    <string name="intro_lan_features">Tap a device for its details, its open ports, and the tools that fit. The pills above the list show only the new devices, or those with a web page, SSH, and so on. To scan something else, tap the card with the target. The “?” next to the mode tells you exactly what a scan sends.</string>
     <string name="intro_ports_what" formatted="false">Checks which ports are open on one device, over TCP or UDP. The %1$s button in the field fills in this device’s own address, to see what it exposes.</string>
     <string name="intro_ports_common">About 100 ports with a well-known use.</string>
     <string name="intro_ports_well_known">Every port from 1 to 1024.</string>
     <string name="intro_ports_custom">Your own list, such as 22, 80, 8000-8010.</string>
-    <string name="intro_ports_features">Results show each open port with the service that usually runs there. That name is a guess from the port number. Tap a port to open it in the tool that fits, with the fields filled in.</string>
+    <string name="intro_ports_features">Results show each open port with the service that usually runs there, which is a guess from the port number. Tap a port to read what it is for, or the tool next to it to go on there. To scan something else, tap the card with the host.</string>
     <string name="intro_reports_what">Keeps the scan results you saved from the other tools.</string>
     <string name="intro_reports_features">Open a report to give it your own title and notes, export it, or delete it. The plus button imports a report that was exported as JSON. Hold a value to copy it.</string>
     <string name="intro_reports_encrypted">Saved reports are encrypted with a key that never leaves this device, and they are not backed up. Exported files are not encrypted.</string>
@@ -1064,6 +1186,7 @@
     <string name="nearby_ago_now">just now</string>
     <string name="nearby_ago_seconds">%1$d s ago</string>
     <string name="nearby_ago_minutes">%1$d min ago</string>
+    <string name="ago_hours">%1$d h ago</string>
     <string name="nearby_dbm">%1$d dBm</string>
     <string name="nearby_db">%1$d dB</string>
     <string name="nearby_mhz">%1$d MHz</string>
@@ -1198,7 +1321,7 @@
     <string name="nearby_bt_beacons">Android leaves out beacons (devices that mark a place), because this app promises not to use Bluetooth to locate you.</string>
     <string name="nearby_bt_unnamed">Unnamed device</string>
     <string name="nearby_bt_type">Type</string>
-    <string name="nearby_bt_address_type">Address</string>
+    <string name="nearby_bt_address_type">Address type</string>
     <string name="nearby_bt_address_public">The device\'s own</string>
     <string name="nearby_bt_address_random">Made up for privacy (no maker)</string>
     <string name="nearby_bt_classic">Classic</string>

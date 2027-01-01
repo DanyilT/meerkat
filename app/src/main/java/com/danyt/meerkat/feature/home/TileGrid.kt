@@ -76,6 +76,7 @@ import androidx.compose.ui.zIndex
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.Corners
 import com.danyt.meerkat.core.design.HoldMenu
 import com.danyt.meerkat.core.design.HoldMenuOption
 import com.danyt.meerkat.core.design.SegmentedControl
@@ -92,7 +93,7 @@ import kotlinx.coroutines.launch
 
 private val MinTileWidth = 170.dp
 private val TileGap = 12.dp
-private val TileBacking = RoundedCornerShape(26.dp)
+private val TileBacking = RoundedCornerShape(Corners.Tile)
 private val RemoveTouchTarget = 48.dp
 
 /** How visible tiles are in edit mode: slightly dimmed at rest, and dimmed further while another is held. */

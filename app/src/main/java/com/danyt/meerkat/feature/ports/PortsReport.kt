@@ -2,6 +2,7 @@ package com.danyt.meerkat.feature.ports
 
 import android.content.res.Resources
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.net.PortPreset
 import com.danyt.meerkat.core.net.ScanStatus
 import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.results.ScanSummary

@@ -1,23 +1,17 @@
 package com.danyt.meerkat.feature.ports
 
-import android.content.res.Resources
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -35,30 +29,34 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.EmptyState
 import com.danyt.meerkat.core.design.FieldButton
+import com.danyt.meerkat.core.design.FoldingForm
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.InfoTextWithIcon
 import com.danyt.meerkat.core.design.PrimaryButton
-import com.danyt.meerkat.core.design.ProgressBar
-import com.danyt.meerkat.core.design.SecondaryButton
+import com.danyt.meerkat.core.design.RunSummary
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.TextField
-import com.danyt.meerkat.core.design.dataTableItems
-import com.danyt.meerkat.core.design.rememberColumnWidths
+import com.danyt.meerkat.core.design.groupedItems
+import com.danyt.meerkat.core.design.rememberSheetGate
+import com.danyt.meerkat.core.design.roughAgoText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.PortsHelpDialog
 import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.links.OpenInButton
+import com.danyt.meerkat.core.links.PortRow
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.hostLinks
 import com.danyt.meerkat.core.links.portLink
 import com.danyt.meerkat.core.links.title
 import com.danyt.meerkat.core.net.Ipv4
+import com.danyt.meerkat.core.net.PortPreset
 import com.danyt.meerkat.core.net.PortResult
 import com.danyt.meerkat.core.net.PortScanState
 import com.danyt.meerkat.core.net.PortState
@@ -71,7 +69,10 @@ import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 import com.danyt.meerkat.core.privacy.MacPrivacyDialog
 import com.danyt.meerkat.core.reports.ToolReportSheet
 
-/** The port scanner: pick a host and a set of ports, run the scan, and list what is open. */
+/**
+ * The port scanner: pick a host and a set of ports, run the scan, and list what is open. The form folds away for the
+ * results, and a tap on one of them opens a sheet about that port.
+ */
 @Composable
 fun PortsScreen(
     viewModel: PortsViewModel,
@@ -96,31 +97,50 @@ fun PortsScreen(
     val intro = rememberIntro(intros, IntroKeys.PORTS)
     val resources = LocalResources.current
     var showMacTip by rememberSaveable { mutableStateOf(false) }
-    val requestAccess = rememberLocalNetworkRequest { granted ->
-        if (granted) viewModel.startScan() else accessDenied = true
+    var formOpen by rememberSaveable { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf<Int?>(null) }
+    val gate = rememberSheetGate()
+    val start = {
+        viewModel.startScan()
+        // Room for what it finds.
+        formOpen = false
     }
+    val requestAccess = rememberLocalNetworkRequest { granted -> if (granted) start() else accessDenied = true }
 
     // Only local addresses are behind the permission. Hosts on the internet need none.
-    val proceed = { if (viewModel.hostIsLocal()) requestAccess() else viewModel.startScan() }
+    val proceed = { if (viewModel.hostIsLocal()) requestAccess() else start() }
     // The order before a scan: the MAC address tip (local hosts only), then the scope guard, then the permission.
     val afterTip = { if (viewModel.hostIsOutsideScope()) confirmScope = true else proceed() }
-
+    val scan = {
+        focusManager.clearFocus()
+        if (viewModel.validate()) {
+            if (viewModel.shouldShowMacTip()) showMacTip = true else afterTip()
+        }
+    }
 
     PortsContent(
         state = state,
+        formOpen = formOpen,
         actions = PortsActions(
             onBack = onBack,
+            onToggleForm = {
+                focusManager.clearFocus()
+                formOpen = !formOpen
+            },
             onHost = viewModel::setHost,
             onPreset = viewModel::setPreset,
             onCustomPorts = viewModel::setCustomPorts,
             onProtocol = viewModel::setProtocol,
-            onScan = {
-                focusManager.clearFocus()
-                if (viewModel.validate()) {
-                    if (viewModel.shouldShowMacTip()) showMacTip = true else afterTip()
-                }
+            onScan = scan,
+            onScanAgain = {
+                viewModel.repeatLast()
+                scan()
             },
             onCancel = viewModel::cancelScan,
+            onOpenPort = {
+                focusManager.clearFocus()
+                opened = it.port
+            },
             onUseOwnAddress = viewModel::useOwnAddress,
             onReport = { showReport = true },
             onOpenScope = onOpenScope,
@@ -129,6 +149,19 @@ fun PortsScreen(
             onOpenLink = onOpenLink,
         ),
     )
+
+    val result = state.scan.open.firstOrNull { it.port == opened }
+    LaunchedEffect(opened, result == null) { if (result == null) opened = null }
+    state.scan.host?.let { host ->
+        if (result == null || !gate.isOpen) return@let
+        PortSheet(
+            host = host,
+            result = result,
+            // The browser covers the whole app, so the sheet can stay as it is.
+            onOpen = { link -> if (link is ToolLink.Web) onOpenLink(link) else gate.leave { onOpenLink(link) } },
+            onDismiss = { opened = null },
+        )
+    }
 
     IntroDialog(intro, stringResource(R.string.feature_ports_title)) {
         InfoTextWithIcon(stringResource(R.string.intro_ports_what), AppIcons.Pin)
@@ -196,12 +229,15 @@ fun PortsScreen(
 
 private class PortsActions(
     val onBack: () -> Unit = {},
+    val onToggleForm: () -> Unit = {},
     val onHost: (String) -> Unit = {},
     val onPreset: (PortPreset) -> Unit = {},
     val onCustomPorts: (String) -> Unit = {},
     val onProtocol: (Protocol) -> Unit = {},
     val onScan: () -> Unit = {},
+    val onScanAgain: () -> Unit = {},
     val onCancel: () -> Unit = {},
+    val onOpenPort: (PortResult) -> Unit = {},
     val onUseOwnAddress: () -> Unit = {},
     val onReport: () -> Unit = {},
     val onOpenScope: () -> Unit = {},
@@ -211,24 +247,13 @@ private class PortsActions(
 )
 
 @Composable
-private fun PortsContent(state: PortsUiState, actions: PortsActions) {
+private fun PortsContent(state: PortsUiState, formOpen: Boolean, actions: PortsActions) {
     val scan = state.scan
     val running = scan.status == ScanStatus.Running
-    // Of the host that was scanned, which may differ from what is in the form now.
-    val links = remember(scan.open, scan.host) {
-        scan.open.map { result -> scan.host?.let { portLink(it, result.port, result.protocol) } }
+    // The tools for the host that was scanned, which may differ from what is in the form now.
+    val links = remember(scan.host) {
+        scan.host?.let { hostLinks(it.toString()) }.orEmpty().filterNot { it is ToolLink.Ports }
     }
-    val resources = LocalResources.current
-    val rows = remember(scan.open, links, resources) {
-        scan.open.mapIndexed { index, result -> portRow(result, links[index], resources) }
-    }
-    val columns = listOf(
-        stringResource(R.string.ports_column_port),
-        stringResource(R.string.ports_column_service),
-        stringResource(R.string.ports_column_time),
-        stringResource(R.string.link_open_in),
-    )
-    val widths = rememberColumnWidths(columns, rows)
     AppScaffold(
         title = stringResource(R.string.feature_ports_title),
         onTitleClick = actions.onBack,
@@ -243,150 +268,135 @@ private fun PortsContent(state: PortsUiState, actions: PortsActions) {
             )
         },
     ) {
-        item(key = "setup") { PortsSetup(state, running, actions) }
-        if (scan.status != ScanStatus.Idle) {
-            item(key = "status") { PortsProgress(scan, running, actions.onOpenLink) }
-            if (rows.isNotEmpty()) {
-                dataTableItems(
-                    key = "results",
-                    columns = columns,
-                    rows = rows,
-                    widths = widths,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    onLinkClick = { index -> links[index]?.let(actions.onOpenLink) },
-                    rowKey = { index -> scan.open[index].port },
+        item(key = "setup") {
+            FoldingForm(
+                summary = if (scan.status == ScanStatus.Idle) null else summaryOf(scan, running, actions),
+                isOpen = formOpen,
+                onToggle = actions.onToggleForm.takeIf { !running },
+            ) { PortsSetup(state, running, actions) }
+        }
+        groupedItems(
+            key = "ports",
+            rows = scan.open,
+            rowKey = { it.port },
+            header = { pluralStringResource(R.plurals.ports_open, scan.open.size, scan.open.size) },
+            headerAction = { OpenInButton(links, actions.onOpenLink) },
+            footer = { countsOf(scan) },
+        ) { result ->
+            PortRow(
+                title = result.port.toString(),
+                service = serviceName(result.port, result.protocol),
+                link = scan.host?.let { portLink(it, result.port, result.protocol) },
+                onOpen = actions.onOpenLink,
+                onClick = { actions.onOpenPort(result) },
+            )
+        }
+        if (scan.open.isEmpty() && scan.status != ScanStatus.Idle && !running) {
+            item(key = "none") {
+                EmptyState(
+                    title = stringResource(R.string.ports_none_title),
+                    icon = AppIcons.Ports,
+                    message = countsOf(scan),
+                    action = { OpenInButton(links, actions.onOpenLink) },
                 )
-                item(key = "results-end") { Spacer(Modifier.height(22.dp)) }
             }
         }
     }
 }
 
-/** An open port as a row of the table: its number, service, and time, and the tool that fits. */
-private fun portRow(result: PortResult, link: ToolLink?, resources: Resources): List<String> = listOf(
-    result.port.toString(),
-    serviceName(result.port, result.protocol) ?: resources.getString(R.string.ports_service_unknown),
-    when (val millis = result.latencyMillis) {
-        null -> ""
-        0L -> resources.getString(R.string.lan_latency_under_one)
-        else -> resources.getString(R.string.lan_latency, millis)
-    },
-    link?.let { resources.getString(it.title) }.orEmpty(),
-)
+/** What the results belong to, which may differ from what is in the form now, and how the scan went. */
+@Composable
+private fun summaryOf(scan: PortScanState, running: Boolean, actions: PortsActions): RunSummary {
+    val preset = PortPreset.entries.firstOrNull { it.name == scan.preset }?.let { stringResource(it.label) }
+    val protocol = stringResource(scan.protocol.label)
+    return RunSummary(
+        title = scan.host?.toString().orEmpty(),
+        detail = {
+            val rest = when (scan.status) {
+                ScanStatus.Running ->
+                    pluralStringResource(R.plurals.ports_progress, scan.total, scan.scanned, scan.total)
+                ScanStatus.Cancelled -> stringResource(R.string.ports_stopped, scan.scanned, scan.total)
+                else -> roughAgoText(scan.startedAt ?: 0)
+            }
+            listOfNotNull(protocol, preset, rest).joinToString(" · ")
+        },
+        progress = if (running) scan.scanned.toFloat() / scan.total.coerceAtLeast(1) else null,
+        action = stringResource(if (running) R.string.action_stop else R.string.lan_scan_again),
+        onAction = if (running) actions.onCancel else actions.onScanAgain,
+    )
+}
+
+/** How many ports were open, refused, and silent. */
+@Composable
+private fun countsOf(scan: PortScanState): String =
+    stringResource(R.string.ports_summary, scan.open.size, scan.closed, scan.silent)
 
 @Composable
 private fun PortsSetup(state: PortsUiState, running: Boolean, actions: PortsActions) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    TextField(
+        value = state.host,
+        onValueChange = actions.onHost,
+        label = stringResource(R.string.ports_host),
+        placeholder = stringResource(R.string.ports_host_placeholder),
+        error = stringResource(R.string.ports_host_error).takeIf { state.hostError },
+        enabled = !running,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Phone,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Go,
+        ),
+        keyboardActions = KeyboardActions(onGo = { actions.onScan() }),
+        transformInput = { old, new -> formatAddressInput(old, new, allowRange = false) },
+        clearable = true,
+        // Hidden while scanning, and once the field already holds this device's address.
+        trailing = if (running || state.hostIsOwn) {
+            null
+        } else {
+            {
+                FieldButton(
+                    icon = AppIcons.Pin,
+                    contentDescription = stringResource(R.string.ports_use_own),
+                    onClick = actions.onUseOwnAddress,
+                )
+            }
+        },
+    )
+    SegmentedControl(
+        options = listOf(stringResource(R.string.ports_tcp), stringResource(R.string.ports_udp)),
+        selectedIndex = state.protocol.ordinal,
+        onSelected = { if (!running) actions.onProtocol(Protocol.entries[it]) },
+    )
+    SegmentedControl(
+        options = PortPreset.entries.map { stringResource(it.label) },
+        selectedIndex = state.preset.ordinal,
+        onSelected = { if (!running) actions.onPreset(PortPreset.entries[it]) },
+    )
+    if (state.preset == PortPreset.Custom) {
         TextField(
-            value = state.host,
-            onValueChange = actions.onHost,
-            label = stringResource(R.string.ports_host),
-            placeholder = stringResource(R.string.ports_host_placeholder),
-            error = stringResource(R.string.ports_host_error).takeIf { state.hostError },
+            value = state.customPorts,
+            onValueChange = actions.onCustomPorts,
+            label = stringResource(R.string.ports_custom),
+            placeholder = stringResource(R.string.lan_options_ports_placeholder),
+            error = stringResource(R.string.ports_custom_error).takeIf { state.customPortsError },
             enabled = !running,
+            onHelp = actions.onPortsHelp,
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Phone,
+                keyboardType = KeyboardType.Uri,
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Go,
             ),
             keyboardActions = KeyboardActions(onGo = { actions.onScan() }),
-            transformInput = { old, new -> formatAddressInput(old, new, allowRange = false) },
-            clearable = true,
-            // Hidden while scanning, and once the field already holds this device's address.
-            trailing = if (running || state.hostIsOwn) {
-                null
-            } else {
-                {
-                    FieldButton(
-                        icon = AppIcons.Pin,
-                        contentDescription = stringResource(R.string.ports_use_own),
-                        onClick = actions.onUseOwnAddress,
-                    )
-                }
-            },
         )
-        SegmentedControl(
-            options = listOf(stringResource(R.string.ports_tcp), stringResource(R.string.ports_udp)),
-            selectedIndex = state.protocol.ordinal,
-            onSelected = { if (!running) actions.onProtocol(Protocol.entries[it]) },
-        )
-        SegmentedControl(
-            options = PortPreset.entries.map { stringResource(it.label) },
-            selectedIndex = state.preset.ordinal,
-            onSelected = { if (!running) actions.onPreset(PortPreset.entries[it]) },
-        )
-        if (state.preset == PortPreset.Custom) {
-            TextField(
-                value = state.customPorts,
-                onValueChange = actions.onCustomPorts,
-                label = stringResource(R.string.ports_custom),
-                placeholder = stringResource(R.string.lan_options_ports_placeholder),
-                error = stringResource(R.string.ports_custom_error).takeIf { state.customPortsError },
-                enabled = !running,
-                onHelp = actions.onPortsHelp,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Go,
-                ),
-                keyboardActions = KeyboardActions(onGo = { actions.onScan() }),
-            )
-        }
-        if (state.protocol == Protocol.Udp) {
-            Text(
-                text = stringResource(R.string.ports_udp_hint),
-                style = AppTheme.typography.subhead,
-                color = AppTheme.colors.secondaryLabel,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-        if (running) {
-            SecondaryButton(stringResource(R.string.lan_cancel_scan), actions.onCancel, Modifier.fillMaxWidth())
-        } else {
-            PrimaryButton(stringResource(R.string.lan_scan), actions.onScan, Modifier.fillMaxWidth())
-        }
     }
-}
-
-/**
- * What the results below belong to: the host, protocol, and port set of the scan that produced them, which
- * may differ from what is in the form now, and how the scan went.
- */
-@Composable
-private fun PortsProgress(scan: PortScanState, running: Boolean, onOpenLink: (ToolLink) -> Unit) {
-    val colors = AppTheme.colors
-    val preset = PortPreset.entries.firstOrNull { it.name == scan.preset }?.let { stringResource(it.label) }
-    val protocol = stringResource(if (scan.protocol == Protocol.Udp) R.string.ports_udp else R.string.ports_tcp)
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = listOfNotNull(scan.host?.toString(), protocol, preset).joinToString(" \u00b7 "),
-                style = AppTheme.typography.headline,
-                color = colors.label,
-                modifier = Modifier.weight(1f),
-            )
-            val links = scan.host?.let { hostLinks(it.toString()) }.orEmpty()
-            OpenInButton(links.filterNot { it is ToolLink.Ports }, onOpenLink)
-        }
-        if (running) ProgressBar(if (scan.total == 0) 0f else scan.scanned.toFloat() / scan.total)
-        val status = when (scan.status) {
-            ScanStatus.Cancelled -> R.plurals.ports_status_cancelled
-            ScanStatus.Finished -> R.plurals.ports_status_finished
-            else -> R.plurals.ports_status_running
-        }
+    if (state.protocol == Protocol.Udp) {
         Text(
-            text = pluralStringResource(status, scan.total, scan.scanned, scan.total) + " " +
-                stringResource(R.string.ports_summary, scan.open.size, scan.closed, scan.silent),
+            text = stringResource(R.string.ports_udp_hint),
             style = AppTheme.typography.subhead,
-            color = colors.secondaryLabel,
+            color = AppTheme.colors.secondaryLabel,
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
+    PrimaryButton(stringResource(R.string.lan_scan), actions.onScan, Modifier.fillMaxWidth(), enabled = !running)
 }
 
 /** The name shown for each set of ports. */
@@ -408,6 +418,7 @@ private fun PortsScreenPreview() {
                 host = "192.168.1.20",
                 scan = PortScanState(host, Protocol.Tcp, ScanStatus.Finished, 100, open, closed = 98),
             ),
+            formOpen = false,
             actions = PortsActions(),
         )
     }

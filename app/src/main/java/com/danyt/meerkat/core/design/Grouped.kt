@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,10 +58,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp as lerpFloat
 
-private val SectionShape = RoundedCornerShape(22.dp)
+private val SectionShape = RoundedCornerShape(Corners.Card)
 private val RowInset = 16.dp
 
 /**
@@ -86,26 +90,7 @@ fun GroupedSection(
     val colors = AppTheme.colors
     val animate = AppTheme.animationsEnabled
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)) {
-        if (header != null || headerAction != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = RowInset, end = RowInset, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = header.orEmpty(),
-                        style = AppTheme.typography.subhead.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.secondaryLabel,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    // Its room to tap reaches over the line, which stays as low as others.
-                    if (help != null) {
-                        Explanation(header.orEmpty(), help, Modifier.height(20.dp).wrapContentHeight(unbounded = true))
-                    }
-                }
-                headerAction?.invoke()
-            }
-        }
+        if (header != null || headerAction != null) SectionHeader(header.orEmpty(), help, headerAction)
         AnimatedVisibility(
             visible = expanded,
             enter = if (animate) expandVertically(tween(240)) + fadeIn(tween(240)) else EnterTransition.None,
@@ -122,17 +107,116 @@ fun GroupedSection(
                 ) {
                     content()
                 }
-                if (footer != null) {
-                    Text(
-                        text = footer,
-                        style = AppTheme.typography.caption,
-                        color = colors.secondaryLabel,
-                        modifier = Modifier.padding(start = RowInset, end = RowInset, top = 8.dp),
-                    )
-                }
+                if (footer != null) SectionFooter(footer)
             }
         }
     }
+}
+
+@Composable
+private fun SectionHeader(text: String, help: String?, action: (@Composable () -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = RowInset, end = RowInset, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = text,
+                style = AppTheme.typography.subhead.copy(fontWeight = FontWeight.SemiBold),
+                color = AppTheme.colors.secondaryLabel,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            // Its room to tap reaches over the line, which stays as low as others.
+            if (help != null) {
+                Explanation(text, help, Modifier.height(20.dp).wrapContentHeight(unbounded = true))
+            }
+        }
+        action?.invoke()
+    }
+}
+
+@Composable
+private fun SectionFooter(text: String) {
+    Text(
+        text = text,
+        style = AppTheme.typography.caption,
+        color = AppTheme.colors.secondaryLabel,
+        modifier = Modifier.padding(start = RowInset, end = RowInset, top = 8.dp),
+    )
+}
+
+/**
+ * Adds a [GroupedSection] to a lazy list one row at a time: only the rows on the screen are laid out, so a section with
+ * hundreds of them scrolls as easily as a short one, also while more are coming in.
+ *
+ * @param key names the section among the list's items.
+ * @param rows what the rows are about. Nothing is shown, not even the [header], when there are none.
+ * @param rowKey what identifies a row, where rows can come in between: a finger on one then stays on that one.
+ * @param headerAction an optional small control at the right end of the header line, such as a [HeaderButton].
+ */
+fun <T> LazyListScope.groupedItems(
+    key: String,
+    rows: List<T>,
+    rowKey: (T) -> Any,
+    header: (@Composable () -> String)? = null,
+    footer: (@Composable () -> String)? = null,
+    headerAction: (@Composable () -> Unit)? = null,
+    row: @Composable (T) -> Unit,
+) {
+    if (rows.isEmpty()) return
+    if (header != null || headerAction != null) {
+        item(key = "$key-header") {
+            Box(SectionInset) { SectionHeader(header?.invoke().orEmpty(), help = null, headerAction) }
+        }
+    }
+    itemsIndexed(rows, key = { _, it -> "$key-${rowKey(it)}" }, contentType = { _, _ -> key }) { index, it ->
+        CardSlice(SectionInset, isFirst = index == 0, isLast = index == rows.lastIndex, edge = 5.dp) { row(it) }
+    }
+    item(key = "$key-end") {
+        Column(SectionInset.padding(bottom = 22.dp)) { footer?.let { SectionFooter(it()) } }
+    }
+}
+
+private val SectionInset = Modifier.padding(horizontal = 16.dp)
+
+/**
+ * One row's part of a card in a lazy list. Together the slices look like one card with one outline.
+ *
+ * @param edge the space above the first row and below the last one.
+ */
+@Composable
+internal fun CardSlice(
+    modifier: Modifier,
+    isFirst: Boolean,
+    isLast: Boolean,
+    edge: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val top = if (isFirst) Corners.Card else 0.dp
+    val bottom = if (isLast) Corners.Card else 0.dp
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+            .background(colors.card)
+            .drawWithContent {
+                drawContent()
+                // The whole card's outline, of which only the part on this slice is seen.
+                val radius = Corners.Card.toPx()
+                val width = 1.dp.toPx()
+                val start = if (isFirst) width / 2 else -radius * 2
+                val end = if (isLast) size.height - width / 2 else size.height + radius * 2
+                drawRoundRect(
+                    color = colors.outline,
+                    topLeft = Offset(width / 2, start),
+                    size = Size(size.width - width, end - start),
+                    cornerRadius = CornerRadius(radius - width / 2),
+                    style = Stroke(width),
+                )
+            }
+            .padding(top = if (isFirst) edge else 0.dp, bottom = if (isLast) edge else 0.dp),
+    ) { content() }
 }
 
 /**
@@ -197,12 +281,7 @@ fun GroupedRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Box(
-                modifier = dim.size(32.dp).background(colors.accent, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(19.dp))
-            }
+            RoundIcon(icon, dim)
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -249,14 +328,18 @@ fun GroupedRow(
  * beyond the text, so it stays easy to hit.
  */
 @Composable
-fun HeaderButton(text: String, onClick: () -> Unit) {
+fun HeaderButton(text: String, onClick: () -> Unit) = HeaderButton(text, clickLabel = null, onClick = onClick)
+
+/** A [HeaderButton] whose [text] alone does not say what a tap does. Screen readers say [clickLabel], too. */
+@Composable
+fun HeaderButton(text: String, clickLabel: String?, onClick: () -> Unit) {
     Text(
         text = text,
         style = AppTheme.typography.subhead,
         color = AppTheme.colors.accent,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clip(RoundedCornerShape(Corners.Tag))
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 4.dp),
     )
 }

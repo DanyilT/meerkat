@@ -45,7 +45,8 @@ val ToolLink.title: Int
         is ToolLink.Web -> R.string.link_browser
     }
 
-private val ToolLink.icon: ImageVector
+/** The icon of the tool a link leads to. */
+val ToolLink.icon: ImageVector
     get() = when (this) {
         is ToolLink.Ports -> AppIcons.Ports
         is ToolLink.Ping -> AppIcons.Ping
@@ -54,6 +55,21 @@ private val ToolLink.icon: ImageVector
         is ToolLink.Whois -> AppIcons.IdCard
         is ToolLink.Ssh, is ToolLink.Telnet -> AppIcons.Terminal
         is ToolLink.Netcat -> AppIcons.Plug
+    }
+
+/** What the tool can tell or do for the host, in a few words. */
+@get:StringRes
+val ToolLink.hint: Int
+    get() = when (this) {
+        is ToolLink.Ports -> R.string.link_hint_ports
+        is ToolLink.Ping -> R.string.link_hint_ping
+        is ToolLink.Traceroute -> R.string.link_hint_traceroute
+        is ToolLink.Dns -> if (server == null) R.string.link_hint_dns else R.string.link_hint_dns_server
+        is ToolLink.Whois -> R.string.link_hint_whois
+        is ToolLink.Ssh -> R.string.link_hint_ssh
+        is ToolLink.Telnet -> R.string.link_hint_telnet
+        is ToolLink.Netcat -> R.string.link_hint_netcat
+        is ToolLink.Web -> R.string.link_hint_web
     }
 
 /** What a button for this link says, such as "Open SSH". */
@@ -105,19 +121,52 @@ fun HostRow(
     }
 }
 
-/** A row for an open port, with a button for the tool that fits it, where there is one. The whole row is the button. */
+/**
+ * A row for an open port, with a button for the tool that fits it, where there is one.
+ *
+ * @param onClick shows more about the port. Without it the whole row is the button for the tool.
+ */
 @Composable
-fun PortRow(title: String, service: String?, link: ToolLink?, onOpen: (ToolLink) -> Unit) {
+fun PortRow(
+    title: String,
+    service: String?,
+    link: ToolLink?,
+    onOpen: (ToolLink) -> Unit,
+    onClick: (() -> Unit)? = null,
+) {
     val action = link?.actionText()
     GroupedRow(
         title = title,
         titleNote = service,
-        onClick = link?.let { { onOpen(it) } },
-        clickLabel = action,
-        trailing = action?.let {
-            { Text(it, style = AppTheme.typography.body, color = AppTheme.colors.accent, maxLines = 1) }
+        onClick = onClick ?: link?.let { { onOpen(it) } },
+        clickLabel = action.takeIf { onClick == null },
+        chevron = onClick != null,
+        // Only the tool's name: there can be many of these below each other.
+        trailing = link?.let {
+            {
+                val tool = stringResource(it.title)
+                if (onClick != null) {
+                    HeaderButton(tool, clickLabel = action) { onOpen(it) }
+                } else {
+                    Text(tool, style = AppTheme.typography.subhead, color = AppTheme.colors.accent, maxLines = 1)
+                }
+            }
         },
     )
+}
+
+/** Rows for the tools that [links] lead to, each with a word on what it is good for. */
+@Composable
+fun LinkRows(links: List<ToolLink>, onOpen: (ToolLink) -> Unit) {
+    links.forEach { link ->
+        GroupedRow(
+            title = stringResource(link.title),
+            subtitle = stringResource(link.hint),
+            icon = link.icon,
+            chevron = true,
+            onClick = { onOpen(link) },
+        )
+    }
 }
 
 /** A small button for the header of a result, offering the tools that can go on with its host. Gone without [links]. */
@@ -177,8 +226,9 @@ private fun LinkRowsPreview() {
             GroupedSection(header = "Open ports") {
                 PortRow("22", "SSH", portLink(host, 22, Protocol.Tcp), onOpen = {})
                 PortRow("993", "IMAPS", portLink(host, 993, Protocol.Tcp), onOpen = {})
-                PortRow("8080", "HTTP proxy", portLink(host, 8080, Protocol.Tcp), onOpen = {})
+                PortRow("8080", "HTTP proxy", portLink(host, 8080, Protocol.Tcp), onOpen = {}, onClick = {})
             }
+            GroupedSection(header = "Open in") { LinkRows(hostLinks("192.168.1.20"), onOpen = {}) }
         }
     }
 }

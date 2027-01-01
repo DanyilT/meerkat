@@ -30,7 +30,7 @@ fun Note(text: String, modifier: Modifier = Modifier, icon: ImageVector = AppIco
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.fill, RoundedCornerShape(18.dp))
+            .background(colors.fill, RoundedCornerShape(Corners.Menu))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

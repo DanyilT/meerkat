@@ -13,28 +13,30 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
+import com.danyt.meerkat.core.design.DetailSheet
 import com.danyt.meerkat.core.design.EmptyState
+import com.danyt.meerkat.core.design.FactSection
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.HeaderButton
-import com.danyt.meerkat.core.design.InfoDialog
-import com.danyt.meerkat.core.design.InfoHeading
-import com.danyt.meerkat.core.design.InfoItem
-import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.RangeDiagram
 import com.danyt.meerkat.core.design.RangePoint
 import com.danyt.meerkat.core.design.RangeRing
 import com.danyt.meerkat.core.design.SecondaryButton
+import com.danyt.meerkat.core.design.agoText
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.design.rememberNow
 import com.danyt.meerkat.core.design.stableAngle
 import com.danyt.meerkat.core.nearby.BluetoothFailure
 import com.danyt.meerkat.core.nearby.BluetoothSighting
+import com.danyt.meerkat.core.nearby.approxDistance
 import com.danyt.meerkat.core.nearby.bluetoothDetails
 import com.danyt.meerkat.core.nearby.bluetoothDistanceMeters
 import com.danyt.meerkat.core.nearby.deviceKind
@@ -190,17 +192,30 @@ internal fun LazyListScope.bluetoothItems(
 internal fun BluetoothDetails(device: BluetoothSighting, onDismiss: () -> Unit, maker: String? = null) {
     val now = rememberNow()
     val resources = LocalResources.current
-    InfoDialog(title = resources.deviceName(device), onDismiss = onDismiss) {
-        resources.bluetoothDetails(device, maker, lastSeen = agoText(device.seenAt, now)).forEach { (label, value) ->
-            InfoItem(label, value, labelWidth = DetailWidth)
+    val battery = device.battery?.let { stringResource(R.string.nearby_percent, it) }
+    DetailSheet(
+        title = resources.deviceName(device),
+        icon = AppIcons.Bluetooth,
+        onDismiss = onDismiss,
+        subtitle = resources.deviceSummary(device),
+        figures = listOfNotNull(
+            stringResource(R.string.nearby_signal) to stringResource(R.string.nearby_dbm, device.dbm),
+            stringResource(R.string.nearby_distance) to
+                resources.approxDistance(bluetoothDistanceMeters(device.dbm, device.txPower)),
+            battery?.let { stringResource(R.string.nearby_bt_battery) to it },
+        ),
+    ) {
+        GroupedSection(header = stringResource(R.string.nearby_bt_signal_history)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { SignalHistory(device.history, now) }
         }
-        if (device.apple?.messages?.isNotEmpty() == true) InfoText(stringResource(R.string.nearby_bt_apple_hint))
-        InfoHeading(stringResource(R.string.nearby_bt_signal_history))
-        SignalHistory(device.history, now)
+        FactSection(
+            header = stringResource(R.string.device_details),
+            facts = resources.bluetoothDetails(device, maker, lastSeen = agoText(device.seenAt, now)),
+            footer = stringResource(R.string.nearby_bt_apple_hint)
+                .takeUnless { device.apple?.messages.isNullOrEmpty() },
+        )
     }
 }
-
-private val DetailWidth = 120.dp
 
 /**
  * The devices around this device by estimated distance, on a log scale so near ones do not crowd the centre.

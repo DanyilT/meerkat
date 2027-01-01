@@ -51,7 +51,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
-private val MenuShape = RoundedCornerShape(18.dp)
+private val MenuShape = RoundedCornerShape(Corners.Menu)
 private val MenuGap = 4.dp
 private val MenuMaxHeight = 380.dp
 

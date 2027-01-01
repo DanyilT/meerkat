@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,6 +35,7 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.Corners
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderButton
@@ -377,7 +377,7 @@ private fun LogEntry(entry: NetcatEntry, showHex: Boolean, clock: SimpleDateForm
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
         )
         is NetcatData -> {
-            val shape = RoundedCornerShape(18.dp)
+            val shape = RoundedCornerShape(Corners.Menu)
             // The rest of a very long packet is counted here and is whole in the report.
             val hidden = entry.bytes.size - SHOWN_BYTES
             fun textOf(bytes: ByteArray) = if (showHex) hexListing(bytes) else readableText(bytes).trimEnd('\n')
@@ -415,8 +415,7 @@ private fun LogEntry(entry: NetcatEntry, showHex: Boolean, clock: SimpleDateForm
                 if (text.isNotEmpty()) {
                     Text(
                         text = text,
-                        style = AppTheme.typography.caption,
-                        fontFamily = FontFamily.Monospace,
+                        style = AppTheme.typography.raw,
                         color = colors.label,
                     )
                 }

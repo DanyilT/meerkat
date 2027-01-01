@@ -11,11 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,9 +30,6 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SignalBars
-import java.text.DateFormat
-import java.util.Date
-import kotlinx.coroutines.delay
 
 /** Side padding of everything that is not a grouped card. */
 internal val NearbyInset = Modifier.padding(horizontal = 16.dp)
@@ -130,31 +122,3 @@ internal fun SignalHistory(samples: List<Pair<Long, Int>>, now: Long, modifier: 
 
 /** How far back [SignalHistory] reaches. */
 private const val WINDOW_MILLIS = 120_000L
-
-/** The current time, updated every second while shown, for "seen 5 s ago" texts. */
-@Composable
-internal fun rememberNow(): Long {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1_000)
-            now = System.currentTimeMillis()
-        }
-    }
-    return now
-}
-
-/** How long ago [at] was, such as "just now", "12 s ago", or "3 min ago". */
-@Composable
-internal fun agoText(at: Long, now: Long): String {
-    val seconds = ((now - at) / 1000).coerceAtLeast(0)
-    return when {
-        seconds < 2 -> stringResource(R.string.nearby_ago_now)
-        seconds < 60 -> stringResource(R.string.nearby_ago_seconds, seconds)
-        seconds < 3600 -> stringResource(R.string.nearby_ago_minutes, seconds / 60)
-        else -> clockTime(at)
-    }
-}
-
-/** A time of day in the user's format, with seconds. */
-internal fun clockTime(at: Long): String = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(at))

@@ -10,12 +10,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Which ports to scan: the ones with a common use, the range 1 to 1024, or the user's own list. */
+enum class PortPreset { Common, WellKnown, Custom }
+
 /**
  * A port scan as the UI sees it.
  *
  * @property host the address being scanned. Null before the first scan.
  * @property startedAt when the scan was started, in milliseconds since 1970 UTC. Null before the first scan.
  * @property preset a name for the set of ports, chosen by the caller, so results can say which set made them.
+ * @property ports the ports to check, for doing it once more.
  * @property open the open ports found so far, lowest first.
  * @property closed how many ports the host refused.
  * @property silent how many ports gave no answer: filtered, or for UDP possibly open.
@@ -30,6 +34,7 @@ data class PortScanState(
     val silent: Int = 0,
     val startedAt: Long? = null,
     val preset: String? = null,
+    val ports: List<Int> = emptyList(),
 ) {
     /** How many ports are finished. */
     val scanned: Int get() = open.size + closed + silent
@@ -75,6 +80,7 @@ class PortScanSession(
             total = ports.size,
             startedAt = clock(),
             preset = preset,
+            ports = ports,
         )
         job = scope.launch {
             val open = TreeMap<Int, PortResult>()

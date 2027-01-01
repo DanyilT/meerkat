@@ -109,6 +109,8 @@ private const val SMALLEST_TITLE = 20
  * @param actions buttons on the right of the title, for example [IconButton]s.
  * @param listState scroll state, hoist it to control or observe scrolling.
  * @param hazeState what the top row blurs: the list. Hoist it for something else that floats above the list.
+ * @param givesWay whether the top row and the status bar go away while the keyboard leaves little of the height, as on
+ *   a phone held sideways. For a screen that is all about what one types just then.
  * @param content list items placed below the top row.
  */
 @Composable
@@ -121,9 +123,12 @@ fun AppScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     hazeState: HazeState = rememberHazeState(),
+    givesWay: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
+    val tight = givesWay && isTight()
+    if (givesWay) HideStatusBar(active = tight)
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val topInset = insets.calculateTopPadding()
     val collapsePx = with(LocalDensity.current) { CollapseDistance.toPx() }
@@ -149,13 +154,13 @@ fun AppScaffold(
             modifier = Modifier.fillMaxSize().then(blurSource).then(sideInsets),
             state = listState,
             contentPadding = PaddingValues(
-                top = topInset + BarHeight + 8.dp,
+                top = topInset + (if (tight) 0.dp else BarHeight) + 8.dp,
                 bottom = insets.calculateBottomPadding() + 32.dp,
             ),
             content = content,
         )
 
-        TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = { collapsed }, hazeState)
+        if (!tight) TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = { collapsed }, hazeState)
     }
 }
 
@@ -181,15 +186,7 @@ fun AppPane(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val density = LocalDensity.current
-    val window = LocalWindowSize.current
-    val keyboard = WindowInsets.ime
-    val tight by remember(density, window, keyboard) {
-        derivedStateOf {
-            val covered = keyboard.getBottom(density)
-            covered > 0 && window.height - covered < with(density) { TightHeight.roundToPx() }
-        }
-    }
+    val tight = isTight()
     HideStatusBar(active = tight)
     Box(modifier.fillMaxSize().background(AppTheme.colors.background)) {
         Box(
@@ -201,6 +198,21 @@ fun AppPane(
         )
         if (!tight) TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = null, hazeState = null)
     }
+}
+
+/** Whether the keyboard is open and leaves little of the height, as on a phone held sideways. */
+@Composable
+private fun isTight(): Boolean {
+    val density = LocalDensity.current
+    val window = LocalWindowSize.current
+    val keyboard = WindowInsets.ime
+    val tight by remember(density, window, keyboard) {
+        derivedStateOf {
+            val covered = keyboard.getBottom(density)
+            covered > 0 && window.height - covered < with(density) { TightHeight.roundToPx() }
+        }
+    }
+    return tight
 }
 
 /** Where tapping a title leads, for a place with an icon of its own; see [AppScaffold]. */
@@ -228,9 +240,10 @@ private fun TopRow(
     val smallness = collapsed ?: { 1f }
     val density = LocalDensity.current
     // Large text is made smaller again rather than cut.
-    val titleSizes = remember(density) {
+    val largest = AppTheme.typography.largeTitle.fontSize
+    val titleSizes = remember(density, largest) {
         val smallest = if (density.fontScale > 1) with(density) { SMALLEST_TITLE.dp.toSp() } else SMALLEST_TITLE.sp
-        TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = 34.sp, stepSize = 1.sp)
+        TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = largest, stepSize = 1.sp)
     }
     val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
     // Tapping the title goes back, and slides a back chevron in from the left, pushing the title aside.
@@ -299,7 +312,7 @@ private fun TopRow(
                             scaleY = scale
                             transformOrigin = TransformOrigin(0f, 0.5f)
                         }
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Corners.Touch))
                         .then(titleClick)
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

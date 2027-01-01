@@ -1,47 +1,43 @@
 package com.danyt.meerkat.feature.nearby
 
 import android.provider.Settings
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.DetailSheet
 import com.danyt.meerkat.core.design.EmptyState
+import com.danyt.meerkat.core.design.FactSection
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.Hairline
 import com.danyt.meerkat.core.design.HeaderButton
-import com.danyt.meerkat.core.design.InfoDialog
-import com.danyt.meerkat.core.design.InfoHeading
-import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.agoText
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.design.rememberNow
 import com.danyt.meerkat.core.nearby.WifiBand
 import com.danyt.meerkat.core.nearby.WifiConnection
 import com.danyt.meerkat.core.nearby.WifiNetwork
+import com.danyt.meerkat.core.nearby.approxDistance
 import com.danyt.meerkat.core.nearby.band
 import com.danyt.meerkat.core.nearby.networkName
 import com.danyt.meerkat.core.nearby.networkSummary
+import com.danyt.meerkat.core.nearby.securityShort
 import com.danyt.meerkat.core.nearby.signalLevel
+import com.danyt.meerkat.core.nearby.standard
 import com.danyt.meerkat.core.nearby.wifiDetails
+import com.danyt.meerkat.core.nearby.wifiDistanceMeters
 
 /** The channel chart's remembered choices and how to change them. */
 internal class ChartChoice(val band: WifiBand?, val onPickBand: (WifiBand) -> Unit, val fold: Fold)
@@ -230,53 +226,56 @@ internal fun WifiDetails(
     onScanNetwork: (() -> Unit)? = null,
 ) {
     val resources = LocalResources.current
-    val connected = connection?.isOn(network) == true
-    InfoDialog(
+    val own = connection?.takeIf { it.isOn(network) }
+    val speed = own?.linkSpeed
+    val meters = wifiDistanceMeters(network.dbm, network.frequency)
+    DetailSheet(
         title = resources.networkName(network),
+        icon = AppIcons.Wifi,
         onDismiss = onDismiss,
+        subtitle = listOfNotNull(
+            stringResource(R.string.nearby_wifi_connected).takeIf { own != null },
+            resources.standard(network).ifEmpty { null },
+            resources.securityShort(network.security),
+        ).joinToString(" · "),
+        figures = listOfNotNull(
+            stringResource(R.string.nearby_signal) to stringResource(R.string.nearby_dbm, network.dbm),
+            // How fast it is where this device is on it, and how far away the others are.
+            when {
+                speed != null ->
+                    stringResource(R.string.nearby_wifi_link_speed) to stringResource(R.string.nearby_mbps, speed)
+                meters > 0f -> stringResource(R.string.nearby_distance) to resources.approxDistance(meters)
+                else -> null
+            },
+            network.channel?.let { stringResource(R.string.nearby_channel) to it.toString() },
+        ),
         // On the network this device is on, a shortcut to scanning it for devices.
-        action = onScanNetwork?.takeIf { connected }?.let { scan ->
-            { HeaderButton(stringResource(R.string.nearby_wifi_scan_network), onClick = scan) }
+        actions = onScanNetwork?.takeIf { own != null }?.let { scan ->
+            { PrimaryButton(stringResource(R.string.nearby_wifi_scan_network), scan, Modifier.weight(1f)) }
         },
     ) {
-        resources.wifiDetails(network, connection, maker).forEach { group ->
-            InfoHeading(stringResource(group.title))
-            group.facts.forEach { (label, value) -> InfoItem(label, value, labelWidth = DetailLabelWidth) }
-        }
+        resources.wifiDetails(network, connection, maker).forEach { FactSection(stringResource(it.title), it.facts) }
 
         // Other access points of the same network. Tapping one shows its details here instead.
         if (accessPoints.size > 1) {
-            InfoHeading(stringResource(R.string.nearby_wifi_access_points_heading))
-            accessPoints.forEach { point ->
-                val current = point.bssid == network.bssid
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (current) AppTheme.colors.fill else Color.Transparent)
-                        .clickable(enabled = !current, role = Role.Button) { onSelect(point.bssid) }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(point.bssid, style = AppTheme.typography.subhead, color = AppTheme.colors.label)
-                        Text(
-                            text = listOfNotNull(
-                                point.channel?.let { stringResource(R.string.nearby_channel_short, it) },
-                                resources.band(point.band).ifEmpty { null },
-                            ).joinToString(" · "),
-                            style = AppTheme.typography.caption,
-                            color = AppTheme.colors.secondaryLabel,
-                        )
-                    }
-                    SignalValue(point.dbm, signalLevel(point.dbm))
+            GroupedSection(header = stringResource(R.string.nearby_wifi_access_points_heading)) {
+                accessPoints.forEach { point ->
+                    val current = point.bssid == network.bssid
+                    GroupedRow(
+                        title = point.bssid,
+                        titleColor = if (current) AppTheme.colors.accent else AppTheme.colors.label,
+                        subtitle = listOfNotNull(
+                            point.channel?.let { stringResource(R.string.nearby_channel_short, it) },
+                            resources.band(point.band).ifEmpty { null },
+                        ).joinToString(" · "),
+                        trailing = { SignalValue(point.dbm, signalLevel(point.dbm)) },
+                        onClick = { onSelect(point.bssid) }.takeIf { !current },
+                    )
                 }
             }
         }
     }
 }
-
-private val DetailLabelWidth = 120.dp
 
 /** Access points grouped into networks by name, keeping the list's order. Hidden networks stay single. */
 internal fun groupByNetwork(points: List<WifiNetwork>): List<List<WifiNetwork>> =

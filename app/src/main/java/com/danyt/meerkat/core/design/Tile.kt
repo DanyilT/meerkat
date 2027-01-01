@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The shape of a [Tile], shared with things laid over one, such as a covering [HoldMenu]. */
-internal val TileShape = RoundedCornerShape(26.dp)
-private val SmallTileShape = RoundedCornerShape(20.dp)
+internal val TileShape = RoundedCornerShape(Corners.Tile)
+private val SmallTileShape = RoundedCornerShape(Corners.SmallTile)
 private val CompactTileWidth = 160.dp
 
 /**
@@ -229,7 +229,7 @@ private fun LargeTileContent(
                     text = subtitle,
                     style = if (compact) AppTheme.typography.caption else AppTheme.typography.subhead,
                     color = colors.secondaryLabel,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

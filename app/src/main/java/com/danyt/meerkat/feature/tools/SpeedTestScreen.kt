@@ -41,7 +41,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,6 +59,7 @@ import com.danyt.meerkat.core.design.LeaveEffect
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.StatRow
 import com.danyt.meerkat.core.design.TextButton
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.help.IntroDialog
@@ -509,7 +509,7 @@ private fun SpeedGauge(current: Double?, phase: SpeedPhase?) {
                 style = AppTheme.typography.title,
                 fontWeight = FontWeight.Bold,
                 color = colors.label,
-                fontSize = 28.sp,
+                fontSize = AppTheme.typography.title.fontSize * 1.27f,
                 textAlign = TextAlign.Center,
             )
             phaseText?.let { Text(it, style = AppTheme.typography.caption, color = colors.secondaryLabel) }

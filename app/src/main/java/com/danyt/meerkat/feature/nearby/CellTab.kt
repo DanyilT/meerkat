@@ -12,22 +12,26 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.DetailSheet
 import com.danyt.meerkat.core.design.EmptyState
+import com.danyt.meerkat.core.design.FactSection
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
-import com.danyt.meerkat.core.design.InfoDialog
-import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.LoadingIndicator
 import com.danyt.meerkat.core.design.RangeDiagram
 import com.danyt.meerkat.core.design.RangePoint
 import com.danyt.meerkat.core.design.RangeRing
+import com.danyt.meerkat.core.design.agoText
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
+import com.danyt.meerkat.core.design.rememberNow
 import com.danyt.meerkat.core.design.stableAngle
 import com.danyt.meerkat.core.nearby.CellReading
 import com.danyt.meerkat.core.nearby.CellTech
 import com.danyt.meerkat.core.nearby.CellTower
+import com.danyt.meerkat.core.nearby.approxDistance
 import com.danyt.meerkat.core.nearby.cellDetails
 import com.danyt.meerkat.core.nearby.cellSummary
 import com.danyt.meerkat.core.nearby.cellTech
@@ -148,8 +152,21 @@ private fun CellRow(cell: CellTower, onClick: () -> Unit) {
 @Composable
 internal fun CellDetails(cell: CellTower, onDismiss: () -> Unit) {
     val resources = LocalResources.current
-    InfoDialog(title = resources.cellTech(cell.tech), onDismiss = onDismiss) {
-        resources.cellDetails(cell).forEach { (label, value) -> InfoItem(label, value, labelWidth = 112.dp) }
+    val role = if (cell.registered) R.string.nearby_cell_serving_one else R.string.nearby_cell_neighbour_one
+    DetailSheet(
+        title = resources.cellTech(cell.tech),
+        icon = AppIcons.Cell,
+        onDismiss = onDismiss,
+        subtitle = listOfNotNull(cell.operator, stringResource(role)).joinToString(" · "),
+        figures = listOfNotNull(
+            cell.dbm?.let { stringResource(R.string.nearby_signal) to stringResource(R.string.nearby_dbm, it) },
+            cell.distanceMeters()?.takeIf { it > 0 }
+                ?.let { stringResource(R.string.nearby_distance) to resources.approxDistance(it.toFloat()) },
+            cell.bands.takeIf { it.isNotEmpty() }
+                ?.let { stringResource(R.string.nearby_cell_bands) to it.joinToString(", ") },
+        ),
+    ) {
+        FactSection(stringResource(R.string.device_details), resources.cellDetails(cell))
     }
 }
 

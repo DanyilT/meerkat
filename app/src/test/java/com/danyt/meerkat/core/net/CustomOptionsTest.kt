@@ -54,4 +54,21 @@ class CustomOptionsTest {
         assertFalse(nothing.copy(udpPorts = "53").hasNoProbe)
         assertNotNull(nothing.copy(udpPorts = "53").config)
     }
+
+    @Test
+    fun `ports are written the way they can be read again`() {
+        val written = mapOf(
+            emptyList<Int>() to "",
+            listOf(22) to "22",
+            listOf(22, 23) to "22, 23",
+            listOf(22, 23, 24, 80) to "22-24, 80",
+            listOf(1, 3, 5, 6, 7, 8, 100, 101) to "1, 3, 5-8, 100, 101",
+            (1..1024).toList() to "1-1024",
+            (1..MAX_PORT).toList() to "1-65535",
+        )
+        written.forEach { (ports, text) ->
+            assertEquals(text, formatPorts(ports))
+            assertEquals(ports, parsePorts(text))
+        }
+    }
 }

@@ -53,7 +53,6 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.danyt.meerkat.R
 
-private val HintRadius = 18.dp
 private val HintMaxWidth = 340.dp
 
 /** On a screen that is lower than this, as that of a phone held sideways, a hint gets wider instead of higher. */
@@ -176,7 +175,7 @@ private fun hintOutline(size: Size, tip: Float, isAbove: Boolean, density: Densi
     val half = TipHalfWidth.toPx()
     // The line around it is drawn on its edge, so half of that would be cut off.
     val inset = 0.5.dp.toPx()
-    val radius = HintRadius.toPx()
+    val radius = Corners.Menu.toPx()
     val card = Path().apply {
         val corner = CornerRadius(radius.coerceAtMost((size.height - 2 * height) / 2))
         addRoundRect(RoundRect(inset, height, size.width - inset, size.height - height, corner))

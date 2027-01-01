@@ -69,8 +69,6 @@ import com.danyt.meerkat.feature.home.HomeViewModel
 import com.danyt.meerkat.feature.home.Welcome
 import com.danyt.meerkat.feature.hotspot.HotspotScreen
 import com.danyt.meerkat.feature.hotspot.HotspotViewModel
-import com.danyt.meerkat.feature.lan.DeviceScreen
-import com.danyt.meerkat.feature.lan.DeviceViewModel
 import com.danyt.meerkat.feature.lan.LanScreen
 import com.danyt.meerkat.feature.lan.LanViewModel
 import com.danyt.meerkat.feature.nearby.NearbyScreen
@@ -431,9 +429,12 @@ fun AppNavHost(
                     initializer {
                         LanViewModel(
                             session = container.lanScanSession,
+                            portSession = container.portScanSession,
                             localNetwork = container.localNetwork,
                             settingsRepository = container.settingsRepository,
                             reportStore = container.reportStore,
+                            makerList = container.makerList,
+                            wakeOnLan = container.wakeOnLan,
                             initialTarget = target,
                         )
                     }
@@ -443,29 +444,8 @@ fun AppNavHost(
                 viewModel = viewModel,
                 intros = container.intros,
                 onBack = back,
-                onOpenDevice = { open(Routes.device(it)) },
                 onOpenScope = { open(Routes.SCOPE) },
                 onOpenReport = { open(Routes.report(it)) },
-            )
-        }
-        screen(Routes.DEVICE) { entry ->
-            val address = entry.arguments?.getString(Routes.ARG_ADDRESS).orEmpty()
-            val viewModel: DeviceViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        DeviceViewModel(
-                            session = container.lanScanSession,
-                            localNetwork = container.localNetwork,
-                            address = address,
-                            makerList = container.makerList,
-                            wakeOnLan = container.wakeOnLan,
-                        )
-                    }
-                },
-            )
-            DeviceScreen(
-                viewModel = viewModel,
-                onBack = back,
                 onOpenLink = linksFrom(entry),
             )
         }
@@ -579,7 +559,12 @@ fun AppNavHost(
             val viewModel: PingViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer {
-                        PingViewModel(container.pinger, container.localNetwork, container.reportStore, host)
+                        PingViewModel(
+                            pinger = container.pinger,
+                            localNetwork = container.localNetwork,
+                            reportStore = container.reportStore,
+                            host = host,
+                        )
                     }
                 },
             )
@@ -596,7 +581,12 @@ fun AppNavHost(
             val viewModel: TracerouteViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer {
-                        TracerouteViewModel(container.tracer, container.localNetwork, container.reportStore, host)
+                        TracerouteViewModel(
+                            tracer = container.tracer,
+                            localNetwork = container.localNetwork,
+                            reportStore = container.reportStore,
+                            host = host,
+                        )
                     }
                 },
             )
@@ -614,7 +604,13 @@ fun AppNavHost(
             val viewModel: DnsViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer {
-                        DnsViewModel(container.dnsLookup, container.localNetwork, container.reportStore, name, server)
+                        DnsViewModel(
+                            lookup = container.dnsLookup,
+                            localNetwork = container.localNetwork,
+                            reportStore = container.reportStore,
+                            name = name,
+                            server = server,
+                        )
                     }
                 },
             )
@@ -630,7 +626,9 @@ fun AppNavHost(
             val input = entry.arguments?.getString(Routes.ARG_HOST)
             val viewModel: WhoisViewModel = viewModel(
                 factory = viewModelFactory {
-                    initializer { WhoisViewModel(container.whois, container.reportStore, input) }
+                    initializer {
+                        WhoisViewModel(container.whois, container.reportStore, input)
+                    }
                 },
             )
             WhoisScreen(

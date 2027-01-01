@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -219,8 +218,7 @@ fun WhoisScreen(
 internal fun RawText(text: String, onLongClick: () -> Unit) {
     Text(
         text = text,
-        style = AppTheme.typography.caption,
-        fontFamily = FontFamily.Monospace,
+        style = AppTheme.typography.raw,
         color = AppTheme.colors.label,
         modifier = Modifier
             .fillMaxWidth()

@@ -201,4 +201,23 @@ class SettingsRepositoryTest {
         // "Last used" with nothing used yet: the first tab.
         assertEquals(null, AppSettings(startTabs = mapOf("nearby" to AppSettings.LAST_TAB)).startTabOf("nearby"))
     }
+
+    @Test
+    fun `the scanners remember what they were used with`() {
+        val file = newFile()
+        withStore(file) { store ->
+            val repository = SettingsRepository(store)
+            assertEquals(null, repository.settings.first().scanProfile)
+            assertEquals(SavedPortScan(), repository.settings.first().portScan)
+            repository.setScanProfile("Full")
+            repository.setPortScan(SavedPortScan("Udp", "Custom", "22, 80-90"))
+        }
+        withStore(file) { store ->
+            val repository = SettingsRepository(store)
+            assertEquals("Full", repository.settings.first().scanProfile)
+            assertEquals(SavedPortScan("Udp", "Custom", "22, 80-90"), repository.settings.first().portScan)
+            repository.setPortScan(SavedPortScan("Tcp", "Common"))
+            assertEquals("Without a list", SavedPortScan("Tcp", "Common"), repository.settings.first().portScan)
+        }
+    }
 }

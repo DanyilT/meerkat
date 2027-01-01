@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -41,6 +40,7 @@ import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.Corners
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HideFromScreenshots
@@ -344,11 +344,11 @@ private fun KeyDetails(key: SshKey, viewModel: SshKeysViewModel, onDismiss: () -
         val line = key.copy(name = name).line
         Text(
             text = line,
-            style = AppTheme.typography.caption.copy(fontFamily = FontFamily.Monospace),
+            style = AppTheme.typography.raw,
             color = AppTheme.colors.label,
             modifier = FormInset
                 .fillMaxWidth()
-                .background(AppTheme.colors.fill, RoundedCornerShape(14.dp))
+                .background(AppTheme.colors.fill, RoundedCornerShape(Corners.Figure))
                 .padding(12.dp),
         )
         Column(

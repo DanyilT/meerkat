@@ -27,15 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +79,7 @@ fun DataTable(
     onRowLongClick: ((Int) -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
-    val shape = RoundedCornerShape(TableRadius)
+    val shape = RoundedCornerShape(Corners.Card)
     Column(modifier.fillMaxWidth().clip(shape).background(colors.card).border(1.dp, colors.outline, shape)) {
         TableRow(minHeight = 36) {
             columns.forEachIndexed { index, column ->
@@ -201,9 +195,6 @@ internal fun fitColumns(natural: List<Float>, available: Float): List<Float> {
  * @param rawOutput whether the rows are lines another device printed. They are set close together in a fixed-width
  *   font, so they read as they did there.
  * @param onRowLongClick called with a row's index on a long press, for example to copy the row.
- * @param onLinkClick makes the last column say where a row leads, in the accent color, and is called with the index of
- *   a row that is tapped. A row where that column is empty leads nowhere.
- * @param rowKey what identifies a row, where rows can come in between: a finger on one then stays on that one.
  */
 fun LazyListScope.dataTableItems(
     key: String,
@@ -213,11 +204,9 @@ fun LazyListScope.dataTableItems(
     modifier: Modifier = Modifier,
     rawOutput: Boolean = false,
     onRowLongClick: ((Int) -> Unit)? = null,
-    onLinkClick: ((Int) -> Unit)? = null,
-    rowKey: (Int) -> Any = { it },
 ) {
     item(key = "$key-header") {
-        TableSlice(modifier, first = true, last = rows.isEmpty()) {
+        CardSlice(modifier, isFirst = true, isLast = rows.isEmpty()) {
             TableRow(minHeight = 36) {
                 columns.forEachIndexed { column, title ->
                     Text(
@@ -231,18 +220,13 @@ fun LazyListScope.dataTableItems(
             }
         }
     }
-    items(count = rows.size, key = { "$key-${rowKey(it)}" }, contentType = { key }) { index ->
-        TableSlice(modifier, first = false, last = index == rows.lastIndex) {
+    items(count = rows.size, key = { "$key-$it" }, contentType = { key }) { index ->
+        CardSlice(modifier, isFirst = false, isLast = index == rows.lastIndex) {
             if (!rawOutput || index == 0) Hairline()
-            val link = onLinkClick?.takeIf { rows[index].getOrNull(columns.lastIndex)?.isNotEmpty() == true }
-            val press = when {
-                onRowLongClick != null -> Modifier.combinedClickable(
-                    role = if (link != null) Role.Button else null,
-                    onLongClick = { onRowLongClick(index) },
-                    onClick = { link?.invoke(index) },
-                )
-                link != null -> Modifier.clickable(role = Role.Button) { link(index) }
-                else -> Modifier
+            val press = if (onRowLongClick != null) {
+                Modifier.combinedClickable(onLongClick = { onRowLongClick(index) }, onClick = {})
+            } else {
+                Modifier
             }
             val edges = when {
                 !rawOutput -> Modifier.padding(vertical = 10.dp)
@@ -251,19 +235,12 @@ fun LazyListScope.dataTableItems(
                     bottom = if (index == rows.lastIndex) 10.dp else 0.dp,
                 )
             }
-            val height = when {
-                rawOutput -> 16
-                onLinkClick != null -> 28
-                else -> 24
-            }
-            TableRow(height, press.then(edges)) {
+            TableRow(minHeight = if (rawOutput) 16 else 24, press.then(edges)) {
                 columns.indices.forEach { column ->
-                    val leads = onLinkClick != null && column == columns.lastIndex
                     Text(
                         text = rows[index].getOrElse(column) { "" },
-                        style = if (rawOutput) AppTheme.typography.caption else AppTheme.typography.subhead,
-                        fontFamily = if (rawOutput) FontFamily.Monospace else null,
-                        color = if (leads) AppTheme.colors.accent else AppTheme.colors.label,
+                        style = if (rawOutput) AppTheme.typography.raw else AppTheme.typography.subhead,
+                        color = AppTheme.colors.label,
                         modifier = Modifier.weight(widths[column]),
                     )
                 }
@@ -272,40 +249,6 @@ fun LazyListScope.dataTableItems(
     }
 }
 
-/** One row's part of the card a table sits on. Together the slices look like one card with one outline. */
-@Composable
-private fun TableSlice(modifier: Modifier, first: Boolean, last: Boolean, content: @Composable () -> Unit) {
-    val colors = AppTheme.colors
-    val shape = RoundedCornerShape(
-        topStart = if (first) TableRadius else 0.dp,
-        topEnd = if (first) TableRadius else 0.dp,
-        bottomStart = if (last) TableRadius else 0.dp,
-        bottomEnd = if (last) TableRadius else 0.dp,
-    )
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.card)
-            .drawWithContent {
-                drawContent()
-                // The whole card's outline, of which only the part on this slice is seen.
-                val radius = TableRadius.toPx()
-                val width = 1.dp.toPx()
-                val top = if (first) width / 2 else -radius * 2
-                val bottom = if (last) size.height - width / 2 else size.height + radius * 2
-                drawRoundRect(
-                    color = colors.outline,
-                    topLeft = Offset(width / 2, top),
-                    size = Size(size.width - width, bottom - top),
-                    cornerRadius = CornerRadius(radius - width / 2),
-                    style = Stroke(width),
-                )
-            },
-    ) { content() }
-}
-
-private val TableRadius = 22.dp
 
 /** The space left and right of a row's text, and between its columns. */
 private val TableInset = 16.dp

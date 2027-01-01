@@ -25,7 +25,7 @@ val AccentPresets: List<Color> = listOf(
 private const val THEME_FADE_MILLIS = 320
 
 private val LocalAppColors = staticCompositionLocalOf { appColors(dark = false, accent = DefaultAccent) }
-private val LocalAppTypography = staticCompositionLocalOf { AppTypography() }
+private val LocalAppTypography = staticCompositionLocalOf { appTypography() }
 private val LocalAnimationsEnabled = staticCompositionLocalOf { true }
 private val LocalBlurEnabled = staticCompositionLocalOf { true }
 
@@ -73,7 +73,7 @@ fun AppTheme(
 ) {
     val target = remember(darkTheme, accent, monochrome) { appColors(darkTheme, accent, monochrome) }
     val colors = if (fadeColorChanges && animationsEnabled) target.faded() else target
-    val typography = remember { AppTypography() }
+    val typography = remember { appTypography() }
     val scheme = remember(colors) {
         if (colors.isDark) {
             darkColorScheme(

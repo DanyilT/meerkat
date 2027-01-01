@@ -37,9 +37,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.BottomSheet
+import com.danyt.meerkat.core.design.Corners
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderButton
-import com.danyt.meerkat.core.design.InfoDialog
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.nearby.WifiBand
 import com.danyt.meerkat.core.nearby.WifiNetwork
@@ -108,7 +109,7 @@ internal fun ChannelsSection(
             Text(summary, style = AppTheme.typography.subhead, color = AppTheme.colors.secondaryLabel)
         }
     }
-    if (allChannels) AllChannelsDialog(networks, startBand = band, onDismiss = { allChannels = false })
+    if (allChannels) AllChannelsSheet(networks, startBand = band, onDismiss = { allChannels = false })
 }
 
 /**
@@ -116,25 +117,26 @@ internal fun ChannelsSection(
  * reach it, with the channel load the access points report where they do.
  */
 @Composable
-private fun AllChannelsDialog(networks: List<WifiNetwork>, startBand: WifiBand, onDismiss: () -> Unit) {
+private fun AllChannelsSheet(networks: List<WifiNetwork>, startBand: WifiBand, onDismiss: () -> Unit) {
     val resources = LocalResources.current
     // 2.4 and 5 GHz always, 6 GHz when a network uses it.
     val bands = listOf(WifiBand.Band2Ghz, WifiBand.Band5Ghz) +
         listOfNotNull(WifiBand.Band6Ghz.takeIf { band -> networks.any { it.band == band } })
     var band by rememberSaveable { mutableStateOf(startBand.takeIf { it in bands } ?: bands.first()) }
-    InfoDialog(
-        title = stringResource(R.string.nearby_channels_all),
+    BottomSheet(
         onDismiss = onDismiss,
+        title = stringResource(R.string.nearby_channels_all),
         // The band switch stays at the top while the channels scroll.
         pinned = {
             SegmentedControl(
                 options = bands.map { resources.band(it) },
                 selectedIndex = bands.indexOf(band),
                 onSelected = { band = bands[it] },
+                modifier = NearbyInset.padding(bottom = 12.dp),
             )
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(NearbyInset, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             channelCrowding(networks, band).forEach { (channel, count) ->
                 // The load the access points on this channel report, averaged, where any report it.
                 val loads = networks.filter { it.band == band && it.channel == channel }
@@ -153,6 +155,7 @@ private fun AllChannelsDialog(networks: List<WifiNetwork>, startBand: WifiBand, 
             text = stringResource(R.string.nearby_channels_all_hint),
             style = AppTheme.typography.caption,
             color = AppTheme.colors.secondaryLabel,
+            modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
         )
     }
 }
@@ -166,7 +169,7 @@ private fun ChannelRow(channel: Int, frequency: Int, count: Int, load: Int?, cro
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Corners.Touch))
             .background(tint.copy(alpha = 0.22f))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

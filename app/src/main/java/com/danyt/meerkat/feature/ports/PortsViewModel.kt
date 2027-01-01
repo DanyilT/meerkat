@@ -6,12 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.net.IpRange
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.LocalNetwork
+import com.danyt.meerkat.core.net.PortPreset
 import com.danyt.meerkat.core.net.PortScanSession
 import com.danyt.meerkat.core.net.PortScanState
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.ScanStatus
 import com.danyt.meerkat.core.net.WellKnownPorts
 import com.danyt.meerkat.core.net.commonPorts
+import com.danyt.meerkat.core.net.formatPorts
 import com.danyt.meerkat.core.net.isInScope
 import com.danyt.meerkat.core.net.isLoopback
 import com.danyt.meerkat.core.net.parsePorts
@@ -20,6 +22,7 @@ import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportHashes
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.AppSettings
+import com.danyt.meerkat.core.settings.SavedPortScan
 import com.danyt.meerkat.core.settings.SettingsRepository
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +32,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** Which ports to scan: the ones with a common use, the range 1 to 1024, or the user's own list. */
-enum class PortPreset { Common, WellKnown, Custom }
 
 /**
  * @property host the address as typed.
@@ -67,9 +67,9 @@ class PortsViewModel(
 
     private val form = MutableStateFlow(
         session.state.value.let { last ->
+            val form = PortsUiState().of(settingsRepository.latest.portScan)
             // Opened by a link: start with its host. Opened on its own: show the last scan again.
-            if (initialHost != null) PortsUiState(host = initialHost)
-            else PortsUiState(host = last.host?.toString().orEmpty(), protocol = last.protocol)
+            if (initialHost != null) form.copy(host = initialHost) else form.of(last)
         },
     )
 
@@ -123,11 +123,29 @@ class PortsViewModel(
 
     fun setHost(text: String) = form.update { it.copy(host = text, hostError = false, hostIsOwn = isOwn(text)) }
 
-    fun setPreset(preset: PortPreset) = form.update { it.copy(preset = preset) }
+    fun setPreset(preset: PortPreset) {
+        form.update { it.copy(preset = preset) }
+        remember()
+    }
 
     fun setCustomPorts(text: String) = form.update { it.copy(customPorts = text, customPortsError = false) }
 
-    fun setProtocol(protocol: Protocol) = form.update { it.copy(protocol = protocol) }
+    fun setProtocol(protocol: Protocol) {
+        form.update { it.copy(protocol = protocol) }
+        remember()
+    }
+
+    /** Remembers the options for the next time. The list of ports only once it was used, and not while it is typed. */
+    private fun remember(ports: String = settingsRepository.latest.portScan.ports) {
+        val options = SavedPortScan(form.value.protocol.name, form.value.preset.name, ports)
+        viewModelScope.launch { settingsRepository.setPortScan(options) }
+    }
+
+    private fun PortsUiState.of(saved: SavedPortScan) = copy(
+        protocol = Protocol.entries.firstOrNull { it.name == saved.protocol } ?: protocol,
+        preset = PortPreset.entries.firstOrNull { it.name == saved.preset } ?: preset,
+        customPorts = saved.ports,
+    )
 
     /** Checks the host and the port list, and marks what is wrong. Returns true when a scan can start. */
     fun validate(): Boolean {
@@ -168,8 +186,24 @@ class PortsViewModel(
         val state = form.value
         val host = Ipv4.parse(state.host.trim()) ?: return
         val ports = portsFor(state)?.takeIf { it.isNotEmpty() } ?: return
+        remember(state.customPorts)
         session.start(host, ports, state.protocol, state.preset.name)
         shown.value = session.state.value
+    }
+
+    /** Puts what the results belong to into the form again, which may have been changed since, for one more scan. */
+    fun repeatLast() = form.update { it.of(shown.value).copy(hostError = false, customPortsError = false) }
+
+    /** This form, filled in the way that led to [scan], if there was one. */
+    private fun PortsUiState.of(scan: PortScanState): PortsUiState {
+        if (scan.host == null) return this
+        val used = PortPreset.entries.firstOrNull { it.name == scan.preset } ?: preset
+        return copy(
+            host = scan.host.toString(),
+            protocol = scan.protocol,
+            preset = used,
+            customPorts = if (used == PortPreset.Custom) formatPorts(scan.ports) else customPorts,
+        )
     }
 
     fun cancelScan() = session.cancel()

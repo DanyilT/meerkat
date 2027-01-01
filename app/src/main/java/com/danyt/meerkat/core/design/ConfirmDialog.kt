@@ -30,7 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.danyt.meerkat.R
 
-private val CardShape = RoundedCornerShape(28.dp)
+private val CardShape = RoundedCornerShape(Corners.Window)
 
 /**
  * A prompt that asks the user to confirm an action, or simply informs them.
