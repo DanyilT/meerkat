@@ -13,6 +13,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.danyt.meerkat.core.settings.AppFont
 
 /** The default accent, a violet. Used in previews and before settings load. */
 val DefaultAccent = Color(0xFF7C5CFC)
@@ -56,6 +57,7 @@ object AppTheme {
  * @param darkTheme use the dark palette.
  * @param accent accent color for buttons, switches, selection, and links.
  * @param monochrome replace the accent with black (light) or white (dark).
+ * @param font what the text is set in.
  * @param animationsEnabled whether components and navigation may animate.
  * @param blurEnabled whether glass surfaces and transitions may blur.
  * @param fadeColorChanges cross-fade every color when the palette changes, for example light to dark. Leave
@@ -66,6 +68,7 @@ fun AppTheme(
     darkTheme: Boolean = false,
     accent: Color = DefaultAccent,
     monochrome: Boolean = false,
+    font: AppFont = AppFont.System,
     animationsEnabled: Boolean = true,
     blurEnabled: Boolean = true,
     fadeColorChanges: Boolean = false,
@@ -73,7 +76,7 @@ fun AppTheme(
 ) {
     val target = remember(darkTheme, accent, monochrome) { appColors(darkTheme, accent, monochrome) }
     val colors = if (fadeColorChanges && animationsEnabled) target.faded() else target
-    val typography = remember { appTypography() }
+    val typography = remember(font) { appTypography(font) }
     val scheme = remember(colors) {
         if (colors.isDark) {
             darkColorScheme(

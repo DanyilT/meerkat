@@ -29,13 +29,26 @@ private val Libraries = listOf(
     R.string.credits_bouncycastle to R.string.credits_bouncycastle_line,
 )
 
-/** Lists the libraries the app is built with, one line each, and leads to their licenses. */
+/** The same for the fonts that come with the app. */
+private val Fonts = listOf(
+    R.string.font_opendyslexic to R.string.credits_opendyslexic_line,
+    R.string.font_lexend to R.string.credits_lexend_line,
+)
+
+/** Lists the libraries and fonts the app is built with, one line each, and leads to their licenses. */
 @Composable
 fun CreditsScreen(onBack: () -> Unit, onOpenNotices: () -> Unit) {
     AppScaffold(title = stringResource(R.string.credits), onTitleClick = onBack) {
         item {
             GroupedSection(header = stringResource(R.string.credits_libraries)) {
                 Libraries.forEach { (name, line) ->
+                    GroupedRow(title = stringResource(name), subtitle = stringResource(line))
+                }
+            }
+        }
+        item {
+            GroupedSection(header = stringResource(R.string.credits_fonts)) {
+                Fonts.forEach { (name, line) ->
                     GroupedRow(title = stringResource(name), subtitle = stringResource(line))
                 }
             }
@@ -53,7 +66,7 @@ fun CreditsScreen(onBack: () -> Unit, onOpenNotices: () -> Unit) {
     }
 }
 
-/** The licenses of the libraries, word for word, as most of them ask of an app that contains them. */
+/** The licenses of the libraries and fonts, word for word, as most of them ask of an app that contains them. */
 @Composable
 fun NoticesScreen(onBack: () -> Unit) {
     val resources = LocalResources.current

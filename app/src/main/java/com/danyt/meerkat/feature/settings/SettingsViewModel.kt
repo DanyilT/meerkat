@@ -2,6 +2,7 @@ package com.danyt.meerkat.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danyt.meerkat.core.settings.AppFont
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.SettingsRepository
@@ -32,6 +33,10 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
 
     fun setMainScreen(screen: MainScreen) {
         viewModelScope.launch { settingsRepository.setMainScreen(screen) }
+    }
+
+    fun setFont(font: AppFont) {
+        viewModelScope.launch { settingsRepository.setFont(font) }
     }
 
     /** Applies the accent across the app right away. Safe to call on every drag event. */

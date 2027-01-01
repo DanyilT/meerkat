@@ -50,6 +50,7 @@ fun SettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var showAccentSheet by rememberSaveable { mutableStateOf(false) }
+    var showFonts by rememberSaveable { mutableStateOf(false) }
 
     SettingsContent(
         settings = settings,
@@ -58,6 +59,7 @@ fun SettingsScreen(
             onThemeMode = viewModel::setThemeMode,
             onMainScreen = viewModel::setMainScreen,
             onAccentClick = { showAccentSheet = true },
+            onFontClick = { showFonts = true },
             onAnimations = viewModel::setAnimationsEnabled,
             onBlur = viewModel::setBlurEnabled,
             onOpenTools = onOpenTools,
@@ -67,6 +69,7 @@ fun SettingsScreen(
         ),
     )
 
+    if (showFonts) FontSheet(settings.font, viewModel::setFont, onDismiss = { showFonts = false })
     if (showAccentSheet) {
         AccentColorSheet(
             initialColor = Color(settings.accentColor),
@@ -83,6 +86,7 @@ private class SettingsActions(
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onMainScreen: (MainScreen) -> Unit = {},
     val onAccentClick: () -> Unit = {},
+    val onFontClick: () -> Unit = {},
     val onAnimations: (Boolean) -> Unit = {},
     val onBlur: (Boolean) -> Unit = {},
     val onOpenTools: () -> Unit = {},
@@ -172,6 +176,12 @@ private fun AppearanceSection(settings: AppSettings, actions: SettingsActions) {
             onClick = actions.onAccentClick,
             trailing = { Box(Modifier.size(22.dp).background(AppTheme.colors.accent, CircleShape)) },
         )
+        GroupedRow(
+            title = stringResource(R.string.settings_font),
+            value = stringResource(settings.font.title),
+            chevron = true,
+            onClick = actions.onFontClick,
+        )
         GroupedSwitchRow(
             title = stringResource(R.string.settings_animations),
             checked = settings.animationsEnabled,
@@ -188,6 +198,7 @@ private fun AppearanceSection(settings: AppSettings, actions: SettingsActions) {
         )
     }
 }
+
 
 /** A setting with a few choices, which are all there to be seen below its [title]. */
 @Composable

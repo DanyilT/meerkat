@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
                 darkTheme = dark,
                 accent = Color(current.accentColor),
                 monochrome = current.monochrome,
+                font = current.font,
                 animationsEnabled = current.animationsEnabled,
                 blurEnabled = current.blurEnabled,
                 fadeColorChanges = true,

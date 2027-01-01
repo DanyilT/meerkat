@@ -8,6 +8,7 @@ import com.danyt.meerkat.core.design.deviceSupportsBlur
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.net.parseScopeRange
 import com.danyt.meerkat.core.reports.formatReportDate
+import com.danyt.meerkat.core.settings.AppFont
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.SettingsRepository
@@ -92,6 +93,16 @@ class SettingsCommand(
             change = { words ->
                 val wanted = choice(words, ThemeMode.entries.map { it.word })
                 settings.setThemeMode(ThemeMode.entries.first { it.word == wanted })
+            },
+        ),
+        Setting(
+            name = "font",
+            about = R.string.settings_font_footer,
+            choices = AppFont.entries.map { it.word },
+            show = { it.font.word },
+            change = { words ->
+                val wanted = choice(words, AppFont.entries.map { it.word })
+                settings.setFont(AppFont.entries.first { it.word == wanted })
             },
         ),
         Setting(

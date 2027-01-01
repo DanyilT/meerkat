@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.danyt.meerkat.core.settings.AppFont
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -219,6 +220,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         put(Keys.portList, options.ports.ifEmpty { null })
     }
 
+    /** Sets what the app's text is set in. */
+    suspend fun setFont(font: AppFont) {
+        write { it[Keys.font] = font.name }
+    }
+
     /** Remembers whether the user agreed to the internet speed test contacting Cloudflare. */
     suspend fun setSpeedTestConsent(agreed: Boolean) {
         write { it[Keys.speedTestConsent] = agreed }
@@ -340,6 +346,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 preset = preferences[Keys.portPreset],
                 ports = preferences[Keys.portList].orEmpty(),
             ),
+            font = AppFont.entries.firstOrNull { it.name == preferences[Keys.font] } ?: defaults.font,
             wakeDevices = preferences[Keys.wakeDevices].orEmpty().split(RANGE_SEPARATOR).mapNotNull { line ->
                 val fields = line.split(FIELD_SEPARATOR)
                 val port = fields.getOrNull(3)?.toIntOrNull() ?: return@mapNotNull null
@@ -397,6 +404,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val portProtocol = stringPreferencesKey("port_scan_protocol")
         val portPreset = stringPreferencesKey("port_scan_preset")
         val portList = stringPreferencesKey("port_scan_list")
+        val font = stringPreferencesKey("font")
         val wakeDevices = stringPreferencesKey("wake_devices")
         val terminalTextSize = floatPreferencesKey("terminal_text_size")
     }

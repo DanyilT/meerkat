@@ -40,6 +40,15 @@
     <string name="link_open_browser">Open in Browser</string>
     <string name="link_show">show tools for this</string>
     <string name="link_copy">copy</string>
+    <string name="settings_font">Font</string>
+    <string name="settings_font_footer">OpenDyslexic and Lexend come with the app. Both are made for easier reading. Terminals and raw output keep a font in which all characters are equally wide.</string>
+    <string name="font_system">System</string>
+    <string name="font_opendyslexic" translatable="false">OpenDyslexic</string>
+    <string name="font_lexend" translatable="false">Lexend</string>
+    <string name="font_system_about">The font of this device</string>
+    <string name="font_opendyslexic_about">Heavy at the bottom, so that letters are harder to confuse</string>
+    <string name="font_lexend_about">Plain and wide letters, for reading fluently</string>
+    <string name="font_sample" translatable="false">192.168.1.10 · router.lan · bdpq Il1 O0</string>
     <string name="link_hint_ports">Which ports are open</string>
     <string name="link_hint_ping">Whether it answers, and how fast</string>
     <string name="link_hint_traceroute">The way there</string>
@@ -1155,8 +1164,11 @@
     <string name="credits_jsch_line">SSH connections, by JCraft and Matthias Wiede. BSD-3-Clause, with parts under BSD and ISC licenses.</string>
     <string name="credits_bouncycastle" translatable="false">Bouncy Castle</string>
     <string name="credits_bouncycastle_line">Newer cryptography for SSH, by the Legion of the Bouncy Castle. MIT.</string>
+    <string name="credits_fonts">Fonts</string>
+    <string name="credits_opendyslexic_line">For readers with dyslexia, by Abbie Gonzalez. SIL Open Font License 1.1.</string>
+    <string name="credits_lexend_line">For fluent reading, by the Lexend Project Authors. SIL Open Font License 1.1.</string>
     <string name="credits_notices">License Texts</string>
-    <string name="credits_notices_line">The licenses of these libraries in full.</string>
+    <string name="credits_notices_line">The licenses of these libraries and fonts in full.</string>
 
     <!-- License -->
     <string name="license_footer">Meerkat Toolbox is free software: you can redistribute and modify it under the GNU General Public License, version 3 or any later version. It comes with no warranty. The full text is in the LICENSE file of the source code.</string>

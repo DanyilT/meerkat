@@ -6,6 +6,9 @@ enum class ThemeMode { System, Light, Dark }
 /** What the app opens with: the tiles, or the command line. The other one is always a tap away. */
 enum class MainScreen { Dashboard, Terminal }
 
+/** What the app's text is set in: the font of the device, or one of two that are made for easier reading. */
+enum class AppFont { System, OpenDyslexic, Lexend }
+
 /**
  * User preferences that apply to the whole app.
  *
@@ -13,6 +16,7 @@ enum class MainScreen { Dashboard, Terminal }
  * @property mainScreen what the app opens with.
  * @property accentColor accent as an opaque ARGB integer.
  * @property monochrome when true the accent is replaced by the label color (black or white).
+ * @property font what the app's text is set in.
  * @property animationsEnabled when false, transitions and component animations are skipped.
  * @property blurEnabled when false, glass surfaces and screen transitions are drawn without blur.
  * @property dashboardTiles routes of the tools on the dashboard, in display order, or null if the user never
@@ -49,6 +53,7 @@ data class AppSettings(
     val mainScreen: MainScreen = MainScreen.Dashboard,
     val accentColor: Int = DEFAULT_ACCENT_COLOR,
     val monochrome: Boolean = false,
+    val font: AppFont = AppFont.System,
     val animationsEnabled: Boolean = true,
     val blurEnabled: Boolean = true,
     val dashboardTiles: List<String>? = null,

@@ -2,14 +2,18 @@ package com.danyt.meerkat.core.design
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.danyt.meerkat.R
+import com.danyt.meerkat.core.settings.AppFont
 
 /**
  * The app's type scale.
  *
- * @property raw for what another device or program has printed, and for keys. It has a fixed width.
+ * @property raw for what another device or program has printed, and for keys. It has a fixed width, and is the same in
+ *   every font.
  */
 @Immutable
 data class AppTypography(
@@ -22,11 +26,11 @@ data class AppTypography(
     val raw: TextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp),
 )
 
-/** The type scale in the font of the device. */
-fun appTypography(): AppTypography {
+/** The type scale in [font]. */
+fun appTypography(font: AppFont = AppFont.System): AppTypography {
     fun style(size: Int, weight: FontWeight, lineHeight: Int) = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontSize = size.sp,
+        fontFamily = font.family,
+        fontSize = (size * font.scale).sp,
         fontWeight = weight,
         lineHeight = lineHeight.sp,
     )
@@ -39,3 +43,29 @@ fun appTypography(): AppTypography {
         caption = style(12, FontWeight.Normal, lineHeight = 16),
     )
 }
+
+private val AppFont.family: FontFamily
+    get() = when (this) {
+        AppFont.System -> FontFamily.Default
+        AppFont.OpenDyslexic -> OpenDyslexic
+        AppFont.Lexend -> Lexend
+    }
+
+/** Both are wider than the system's font: OpenDyslexic takes 1.7 times its room, and Lexend 1.1 times. */
+private val AppFont.scale: Float
+    get() = when (this) {
+        AppFont.System -> 1f
+        AppFont.OpenDyslexic -> 0.84f
+        AppFont.Lexend -> 0.95f
+    }
+
+private val OpenDyslexic = FontFamily(
+    Font(R.font.opendyslexic_regular),
+    Font(R.font.opendyslexic_bold, FontWeight.Bold),
+)
+
+private val Lexend = FontFamily(
+    Font(R.font.lexend_regular),
+    Font(R.font.lexend_semibold, FontWeight.SemiBold),
+    Font(R.font.lexend_bold, FontWeight.Bold),
+)
