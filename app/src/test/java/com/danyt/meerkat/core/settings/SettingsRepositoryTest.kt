@@ -220,4 +220,15 @@ class SettingsRepositoryTest {
             assertEquals("Without a list", SavedPortScan("Tcp", "Common"), repository.settings.first().portScan)
         }
     }
+
+    @Test
+    fun `the search bar has a place, and one on the dashboard if wanted`() = withStore(newFile()) { store ->
+        val repository = SettingsRepository(store)
+        assertEquals(SearchBarPlace.Top, repository.settings.first().searchBar)
+        assertEquals(false, repository.settings.first().searchOnDashboard)
+        repository.setSearchBar(SearchBarPlace.Bottom)
+        repository.setSearchOnDashboard(true)
+        assertEquals(SearchBarPlace.Bottom, repository.settings.first().searchBar)
+        assertEquals(true, repository.settings.first().searchOnDashboard)
+    }
 }

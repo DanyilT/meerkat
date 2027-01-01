@@ -36,6 +36,7 @@ import com.danyt.meerkat.core.design.deviceSupportsBlur
 import com.danyt.meerkat.core.design.toHexString
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.MainScreen
+import com.danyt.meerkat.core.settings.SearchBarPlace
 import com.danyt.meerkat.core.settings.ThemeMode
 
 /** How the app looks, the ways to the other settings, and what it is. */
@@ -62,6 +63,8 @@ fun SettingsScreen(
             onFontClick = { showFonts = true },
             onAnimations = viewModel::setAnimationsEnabled,
             onBlur = viewModel::setBlurEnabled,
+            onSearchBar = viewModel::setSearchBar,
+            onSearchOnDashboard = viewModel::setSearchOnDashboard,
             onOpenTools = onOpenTools,
             onOpenStorage = onOpenStorage,
             onOpenCredits = onOpenCredits,
@@ -89,6 +92,8 @@ private class SettingsActions(
     val onFontClick: () -> Unit = {},
     val onAnimations: (Boolean) -> Unit = {},
     val onBlur: (Boolean) -> Unit = {},
+    val onSearchBar: (SearchBarPlace) -> Unit = {},
+    val onSearchOnDashboard: (Boolean) -> Unit = {},
     val onOpenTools: () -> Unit = {},
     val onOpenStorage: () -> Unit = {},
     val onOpenCredits: () -> Unit = {},
@@ -99,6 +104,7 @@ private class SettingsActions(
 private fun SettingsContent(settings: AppSettings, actions: SettingsActions) {
     AppScaffold(title = stringResource(R.string.settings), onTitleClick = actions.onBack) {
         item { AppearanceSection(settings, actions) }
+        item { NavigationSection(settings, actions) }
         item {
             GroupedSection(header = stringResource(R.string.settings_more)) {
                 GroupedRow(
@@ -158,13 +164,6 @@ private fun AppearanceSection(settings: AppSettings, actions: SettingsActions) {
             selectedIndex = settings.themeMode.ordinal,
             onSelected = { actions.onThemeMode(ThemeMode.entries[it]) },
         )
-        ChoiceRow(
-            title = stringResource(R.string.settings_main_screen),
-            help = stringResource(R.string.settings_main_screen_about),
-            options = MainScreen.entries.map { stringResource(it.label) },
-            selectedIndex = settings.mainScreen.ordinal,
-            onSelected = { actions.onMainScreen(MainScreen.entries[it]) },
-        )
         GroupedRow(
             title = stringResource(R.string.settings_accent),
             value = if (settings.monochrome) {
@@ -199,6 +198,37 @@ private fun AppearanceSection(settings: AppSettings, actions: SettingsActions) {
     }
 }
 
+/** What the app opens with, and how one gets around from there. */
+@Composable
+private fun NavigationSection(settings: AppSettings, actions: SettingsActions) {
+    GroupedSection(header = stringResource(R.string.settings_navigation)) {
+        ChoiceRow(
+            title = stringResource(R.string.settings_main_screen),
+            help = stringResource(R.string.settings_main_screen_about),
+            options = MainScreen.entries.map { stringResource(it.label) },
+            selectedIndex = settings.mainScreen.ordinal,
+            onSelected = { actions.onMainScreen(MainScreen.entries[it]) },
+        )
+        ChoiceRow(
+            title = stringResource(R.string.settings_search_bar),
+            help = stringResource(R.string.settings_search_bar_about),
+            options = SearchBarPlace.entries.map { stringResource(it.label) },
+            selectedIndex = settings.searchBar.ordinal,
+            onSelected = { actions.onSearchBar(SearchBarPlace.entries[it]) },
+        )
+        GroupedSwitchRow(
+            title = stringResource(R.string.settings_search_dashboard),
+            checked = settings.searchOnDashboard,
+            onCheckedChange = actions.onSearchOnDashboard,
+        )
+    }
+}
+
+private val SearchBarPlace.label: Int
+    get() = when (this) {
+        SearchBarPlace.Top -> R.string.settings_search_top
+        SearchBarPlace.Bottom -> R.string.settings_search_bottom
+    }
 
 /** A setting with a few choices, which are all there to be seen below its [title]. */
 @Composable

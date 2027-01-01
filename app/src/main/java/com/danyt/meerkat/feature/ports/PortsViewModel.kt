@@ -3,6 +3,7 @@ package com.danyt.meerkat.feature.ports
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.net.IpRange
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.LocalNetwork
@@ -60,6 +61,7 @@ class PortsViewModel(
     private val localNetwork: LocalNetwork,
     private val settingsRepository: SettingsRepository,
     private val reportStore: ReportStore,
+    private val memory: HostMemory,
     private val initialHost: String?,
 ) : ViewModel() {
 
@@ -186,6 +188,7 @@ class PortsViewModel(
         val state = form.value
         val host = Ipv4.parse(state.host.trim()) ?: return
         val ports = portsFor(state)?.takeIf { it.isNotEmpty() } ?: return
+        memory.used(state.host)
         remember(state.customPorts)
         session.start(host, ports, state.protocol, state.preset.name)
         shown.value = session.state.value

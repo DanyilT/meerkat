@@ -66,6 +66,8 @@ import com.danyt.meerkat.feature.home.HomeItem
 import com.danyt.meerkat.feature.home.HomeScreen
 import com.danyt.meerkat.feature.home.HomeTab
 import com.danyt.meerkat.feature.home.HomeViewModel
+import com.danyt.meerkat.feature.home.SearchActions
+import com.danyt.meerkat.feature.home.SearchViewModel
 import com.danyt.meerkat.feature.home.Welcome
 import com.danyt.meerkat.feature.hotspot.HotspotScreen
 import com.danyt.meerkat.feature.hotspot.HotspotViewModel
@@ -312,10 +314,33 @@ fun AppNavHost(
         fun screen(route: String, content: @Composable (NavBackStackEntry) -> Unit) =
             revealedScreen(route, gesture, content)
 
-        val dashboard: @Composable (HomeViewModel, TitleOpening?, onBack: (() -> Unit)?) -> Unit =
-            { viewModel, opening, onBack ->
+        // The search bar, in the toolbox and on the dashboard.
+        val search: @Composable () -> SearchViewModel = {
+            viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        SearchViewModel(
+                            places = SearchPlaces,
+                            recentHosts = container.recentHosts,
+                            sshStore = container.sshStore,
+                            lanScan = container.lanScanSession,
+                        )
+                    }
+                },
+            )
+        }
+        fun searchFrom(entry: NavBackStackEntry) = SearchActions(
+            onOpen = openTool,
+            onOpenLink = linksFrom(entry),
+            onOpenServer = { open(Routes.sshHost(it)) },
+            onScanNetwork = { open(Routes.lan(it)) },
+        )
+        val dashboard: @Composable (NavBackStackEntry, HomeViewModel, TitleOpening?, onBack: (() -> Unit)?) -> Unit =
+            { entry, viewModel, opening, onBack ->
                 HomeScreen(
                     viewModel = viewModel,
+                    search = search,
+                    searchActions = searchFrom(entry),
                     intros = container.intros,
                     onBack = onBack,
                     onOpenFeature = openTool,
@@ -373,7 +398,7 @@ fun AppNavHost(
                 null
             }
             when (settings.mainScreen) {
-                MainScreen.Dashboard -> dashboard(viewModel, opening, null)
+                MainScreen.Dashboard -> dashboard(entry, viewModel, opening, null)
                 MainScreen.Terminal -> {
                     // It is not new any more to someone who starts with it.
                     LaunchedEffect(Unit) { markOpened(Routes.TERMINAL) }
@@ -393,15 +418,15 @@ fun AppNavHost(
             Welcome(viewModel, welcome)
         }
         // The other one. When the user has made it the main screen meanwhile, that one takes its place.
-        screen(Routes.DASHBOARD) {
+        screen(Routes.DASHBOARD) { entry ->
             GoWhenInFront(settings.mainScreen == MainScreen.Dashboard) { openMain(MainScreen.Dashboard) }
-            dashboard(homeViewModel(container), null, back)
+            dashboard(entry, homeViewModel(container), null, back)
         }
         screen(Routes.TERMINAL) { entry ->
             GoWhenInFront(settings.mainScreen == MainScreen.Terminal) { openMain(MainScreen.Terminal) }
             terminal(entry, null, null, back)
         }
-        screen(Routes.FEATURES) {
+        screen(Routes.FEATURES) { entry ->
             val viewModel: FeaturesViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer { FeaturesViewModel(homeItems, container.settingsRepository) }
@@ -413,7 +438,8 @@ fun AppNavHost(
             val before = MainScreen.entries.firstOrNull { it.route == cameFrom } ?: settings.mainScreen
             FeaturesScreen(
                 viewModel = viewModel,
-                onOpenFeature = openTool,
+                search = search(),
+                actions = searchFrom(entry),
                 onBack = back,
                 before = before,
                 onOpenOther = { openTool(it.route) },
@@ -460,6 +486,7 @@ fun AppNavHost(
                             localNetwork = container.localNetwork,
                             settingsRepository = container.settingsRepository,
                             reportStore = container.reportStore,
+                            memory = container.recentHosts,
                             initialHost = host,
                         )
                     }
@@ -563,6 +590,7 @@ fun AppNavHost(
                             pinger = container.pinger,
                             localNetwork = container.localNetwork,
                             reportStore = container.reportStore,
+                            memory = container.recentHosts,
                             host = host,
                         )
                     }
@@ -585,6 +613,7 @@ fun AppNavHost(
                             tracer = container.tracer,
                             localNetwork = container.localNetwork,
                             reportStore = container.reportStore,
+                            memory = container.recentHosts,
                             host = host,
                         )
                     }
@@ -608,6 +637,7 @@ fun AppNavHost(
                             lookup = container.dnsLookup,
                             localNetwork = container.localNetwork,
                             reportStore = container.reportStore,
+                            memory = container.recentHosts,
                             name = name,
                             server = server,
                         )
@@ -627,7 +657,7 @@ fun AppNavHost(
             val viewModel: WhoisViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer {
-                        WhoisViewModel(container.whois, container.reportStore, input)
+                        WhoisViewModel(container.whois, container.reportStore, container.recentHosts, input)
                     }
                 },
             )
@@ -658,6 +688,7 @@ fun AppNavHost(
                             localNetwork = container.localNetwork,
                             settingsRepository = container.settingsRepository,
                             reportStore = container.reportStore,
+                            memory = container.recentHosts,
                             host = arguments?.getString(Routes.ARG_HOST),
                             port = arguments?.getString(Routes.ARG_PORT)?.toIntOrNull(),
                         )
@@ -689,6 +720,7 @@ fun AppNavHost(
                         NetcatViewModel(
                             localNetwork = container.localNetwork,
                             reportStore = container.reportStore,
+                            memory = container.recentHosts,
                             host = arguments?.getString(Routes.ARG_HOST),
                             port = arguments?.getString(Routes.ARG_PORT)?.toIntOrNull(),
                             protocol = Protocol.entries.firstOrNull { it.name == protocol } ?: Protocol.Tcp,
@@ -865,6 +897,7 @@ fun AppNavHost(
                             settingsRepository = container.settingsRepository,
                             makerList = container.makerList,
                             shellHistory = container.shellHistory,
+                            recentHosts = container.recentHosts,
                         )
                     }
                 },

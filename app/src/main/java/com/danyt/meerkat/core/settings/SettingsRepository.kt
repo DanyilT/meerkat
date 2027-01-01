@@ -225,6 +225,21 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         write { it[Keys.font] = font.name }
     }
 
+    /** Sets where the search bar is. */
+    suspend fun setSearchBar(place: SearchBarPlace) {
+        write { it[Keys.searchBar] = place.name }
+    }
+
+    /** Whether the dashboard has a search bar, too. */
+    suspend fun setSearchOnDashboard(show: Boolean) {
+        write { it[Keys.searchOnDashboard] = show }
+    }
+
+    /** Whether the app remembers the hosts that the tools were used with last. */
+    suspend fun setKeepsRecentHosts(keep: Boolean) {
+        write { it[Keys.keepsRecentHosts] = keep }
+    }
+
     /** Remembers whether the user agreed to the internet speed test contacting Cloudflare. */
     suspend fun setSpeedTestConsent(agreed: Boolean) {
         write { it[Keys.speedTestConsent] = agreed }
@@ -347,6 +362,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 ports = preferences[Keys.portList].orEmpty(),
             ),
             font = AppFont.entries.firstOrNull { it.name == preferences[Keys.font] } ?: defaults.font,
+            searchBar = SearchBarPlace.entries.firstOrNull { it.name == preferences[Keys.searchBar] }
+                ?: defaults.searchBar,
+            searchOnDashboard = preferences[Keys.searchOnDashboard] ?: defaults.searchOnDashboard,
+            keepsRecentHosts = preferences[Keys.keepsRecentHosts] ?: defaults.keepsRecentHosts,
             wakeDevices = preferences[Keys.wakeDevices].orEmpty().split(RANGE_SEPARATOR).mapNotNull { line ->
                 val fields = line.split(FIELD_SEPARATOR)
                 val port = fields.getOrNull(3)?.toIntOrNull() ?: return@mapNotNull null
@@ -405,6 +424,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val portPreset = stringPreferencesKey("port_scan_preset")
         val portList = stringPreferencesKey("port_scan_list")
         val font = stringPreferencesKey("font")
+        val searchBar = stringPreferencesKey("search_bar")
+        val searchOnDashboard = booleanPreferencesKey("search_on_dashboard")
+        val keepsRecentHosts = booleanPreferencesKey("keeps_recent_hosts")
         val wakeDevices = stringPreferencesKey("wake_devices")
         val terminalTextSize = floatPreferencesKey("terminal_text_size")
     }

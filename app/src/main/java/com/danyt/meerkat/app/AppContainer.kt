@@ -11,6 +11,7 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.device.DeviceDetails
 import com.danyt.meerkat.core.device.DeviceInfoReader
 import com.danyt.meerkat.core.help.Intros
+import com.danyt.meerkat.core.links.RecentHosts
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.nearby.BluetoothScanner
 import com.danyt.meerkat.core.nearby.CellReader
@@ -180,6 +181,16 @@ class AppContainer(context: Context) {
         )
     }
 
+    /** The hosts that the tools were used with last. */
+    val recentHosts: RecentHosts by lazy {
+        val key by lazy { keystoreKey("meerkat_recent") }
+        RecentHosts(
+            stored = SealedText(File(appContext.filesDir, "recent/hosts"), AesGcmSealer { key }),
+            scope = appScope,
+            keeps = { settingsRepository.settings.first().keepsRecentHosts },
+        )
+    }
+
     // The terminal.
     private val terminalSealer by lazy {
         val key by lazy { keystoreKey("meerkat_terminal") }
@@ -257,6 +268,7 @@ class AppContainer(context: Context) {
                 settings = settingsRepository,
                 makers = makerList,
                 cache = cacheManager,
+                recentHosts = recentHosts,
                 nearbyRoute = Routes.NEARBY,
                 nearbyTabs = NearbyTab.entries.map { it.key },
             ),

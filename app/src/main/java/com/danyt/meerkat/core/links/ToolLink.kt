@@ -73,6 +73,17 @@ fun textLinks(text: String): List<ToolLink> {
     return listOfNotNull(web?.let { ToolLink.Web(word) }) + if (named) hostLinks(bare) else emptyList()
 }
 
+/**
+ * The tools that can go on with [text] that was typed or pasted into a search field: all that [textLinks] knows, and
+ * the number of a network, such as "AS64500", which only the registries can tell something about.
+ */
+fun typedLinks(text: String): List<ToolLink> {
+    val word = text.trim()
+    return if (NetworkNumber.matches(word)) listOf(ToolLink.Whois(word)) else textLinks(word)
+}
+
+private val NetworkNumber = Regex("AS\\d{1,10}", RegexOption.IGNORE_CASE)
+
 private val WebAddress = Regex("https?://([^/?#\\s]+)[^\\s]*", RegexOption.IGNORE_CASE)
 
 /** Everything before a port, when there is only one colon. */

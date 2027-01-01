@@ -54,4 +54,17 @@ class FeatureCatalogTest {
         assertEquals(listOf(false, true), withNewTab.tabs.map { it.isNew })
         assertFalse(tools.copy(built = false).withBadges(setOf("tools", "tools/ping")).isNew)
     }
+
+    @Test
+    fun `the search knows every tool that works, and every part of one`() {
+        val tools = Features.filter { it.built }.flatMap { tool -> listOf(tool.route) + tool.tabs.map(tool::routeOf) }
+        val found = SearchPlaces.filterNot { it.isSetting }.map { it.route }
+        assertEquals(tools + Routes.SSH_KEYS, found)
+    }
+
+    @Test
+    fun `nothing can be found twice`() {
+        assertEquals(SearchPlaces.size, SearchPlaces.distinctBy { it.route to it.title }.size)
+        assertEquals("Each has words of its own", SearchPlaces.size, SearchPlaces.distinctBy { it.words }.size)
+    }
 }

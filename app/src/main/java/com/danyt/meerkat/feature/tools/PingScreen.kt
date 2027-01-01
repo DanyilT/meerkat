@@ -46,6 +46,7 @@ import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.hostLinks
@@ -113,6 +114,7 @@ class PingViewModel(
     private val pinger: Pinger,
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
+    private val memory: HostMemory,
     host: String? = null,
 ) : ReportingViewModel(reportStore) {
     private val _state = MutableStateFlow(PingUiState(host = host.orEmpty()))
@@ -165,6 +167,7 @@ class PingViewModel(
                 return@launch
             }
             _state.update { it.copy(address = address.hostAddress) }
+            memory.used(form.host)
             pinger.ping(address, form.mode, form.tcpPort, form.count.count)
                 .catch { error ->
                     val problem = when {

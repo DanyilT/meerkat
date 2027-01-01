@@ -1,8 +1,12 @@
 package com.danyt.meerkat.feature.home
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -22,72 +26,115 @@ import com.danyt.meerkat.core.design.TitleHint
 import com.danyt.meerkat.core.design.holdMenuSource
 import com.danyt.meerkat.core.design.rememberHoldMenuState
 import com.danyt.meerkat.core.settings.MainScreen
+import com.danyt.meerkat.core.settings.SearchBarPlace
+import dev.chrisbanes.haze.rememberHazeState
 
 /**
- * Every tool in one list, whether or not it is on the dashboard.
+ * Every tool in one list, whether or not it is on the dashboard, and a search bar that finds everything: a tool or a
+ * setting by a word, and for an address or a name the tools that can do something with it.
  *
  * @param before the one of dashboard and terminal that [onBack] goes back to. The other one has a button here.
  */
 @Composable
 fun FeaturesScreen(
     viewModel: FeaturesViewModel,
-    onOpenFeature: (String) -> Unit,
+    search: SearchViewModel,
+    actions: SearchActions,
     onBack: () -> Unit,
     before: MainScreen,
     onOpenOther: (MainScreen) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    FeaturesContent(state, onOpenFeature, onBack, before, onOpenOther, onOpenSettings)
+    val sources by search.sources.collectAsStateWithLifecycle()
+    FeaturesContent(
+        state = state,
+        sources = sources,
+        places = search.places,
+        actions = actions,
+        onClearRecents = search::clearRecents,
+        onBack = onBack,
+        before = before,
+        onOpenOther = onOpenOther,
+        onOpenSettings = onOpenSettings,
+    )
 }
 
 @Composable
 private fun FeaturesContent(
     state: FeaturesUiState,
-    onOpenFeature: (String) -> Unit,
+    sources: SearchSources,
+    places: List<SearchPlace>,
+    actions: SearchActions,
+    onClearRecents: () -> Unit,
     onBack: () -> Unit,
     before: MainScreen,
     onOpenOther: (MainScreen) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    AppScaffold(
-        title = stringResource(R.string.all_tools),
-        onTitleClick = onBack,
-        titleHint = TitleHint(before.icon, stringResource(before.title)),
-        actions = {
-            val other = MainScreen.entries.first { it != before }
-            IconButton(other.icon, stringResource(other.title), onClick = { onOpenOther(other) })
-            IconButton(AppIcons.Settings, stringResource(R.string.settings), onOpenSettings)
-        },
-    ) {
-        item {
-            GroupedSection {
-                state.items.forEach { item ->
-                    // A tool with tabs offers them on a long press: slide to one and lift, or tap it.
-                    val tabs = item.tabs.takeIf { item.built }.orEmpty()
-                    val tabMenu = rememberHoldMenuState()
-                    val openTab = { index: Int -> onOpenFeature(tabs[index].route) }
-                    Box {
-                        GroupedRow(
-                            title = stringResource(item.title),
-                            modifier = if (tabs.isNotEmpty()) Modifier.holdMenuSource(tabMenu, openTab) else Modifier,
-                            subtitle = stringResource(item.subtitle),
-                            icon = item.icon,
-                            chevron = true,
-                            onClick = { onOpenFeature(item.route) },
-                            trailing = when {
-                                !item.built -> ({ Badge(stringResource(R.string.soon)) })
-                                item.isNew -> ({ Badge(stringResource(R.string.badge_new), emphasized = true) })
-                                else -> null
-                            },
-                            onLongClick = if (tabs.isNotEmpty()) tabMenu::open else null,
-                        )
-                        if (tabs.isNotEmpty()) {
-                            HoldMenu(tabMenu, tabs.map { HoldMenuOption(stringResource(it.title), it.icon) }, openTab)
-                        }
-                    }
-                }
+    val list = rememberLazyListState()
+    val query = rememberSearchQuery(list)
+    val sections = rememberFindings(query.text, sources, places, actions, onQuery = query::fill)
+    val isAtBottom = state.searchBar == SearchBarPlace.Bottom
+    val behind = rememberHazeState()
+    Box(Modifier.fillMaxSize()) {
+        AppScaffold(
+            title = stringResource(R.string.all_tools),
+            onTitleClick = onBack,
+            titleHint = TitleHint(before.icon, stringResource(before.title)),
+            actions = {
+                val other = MainScreen.entries.first { it != before }
+                IconButton(other.icon, stringResource(other.title), onClick = { onOpenOther(other) })
+                IconButton(AppIcons.Settings, stringResource(R.string.settings), onOpenSettings)
+            },
+            listState = list,
+            hazeState = behind,
+            givesWay = query.isFocused,
+        ) {
+            if (!isAtBottom) searchBarItem(query, sections, sources.recents, onClearRecents)
+            if (query.isActive) {
+                findingItems(sections)
+            } else {
+                item(key = "tools") { GroupedSection { state.items.forEach { ToolRow(it, actions.onOpen) } } }
             }
+            if (isAtBottom) searchBarRoom()
+        }
+        if (isAtBottom) {
+            FloatingSearchBar(
+                query = query,
+                sections = sections,
+                recents = sources.recents,
+                onClearRecents = onClearRecents,
+                hazeState = behind,
+                modifier = Modifier.align(Alignment.BottomCenter).floatingOver(list, onKeyboard = query.isFocused),
+            )
+        }
+    }
+}
+
+/** A tool of the list. One with tabs offers them on a long press: slide to one and lift, or tap it. */
+@Composable
+private fun ToolRow(item: HomeItem, onOpen: (String) -> Unit) {
+    val tabs = item.tabs.takeIf { item.built }.orEmpty()
+    val tabMenu = rememberHoldMenuState()
+    val openTab = { index: Int -> onOpen(tabs[index].route) }
+    Box {
+        GroupedRow(
+            title = stringResource(item.title),
+            modifier = if (tabs.isNotEmpty()) Modifier.holdMenuSource(tabMenu, openTab) else Modifier,
+            subtitle = stringResource(item.subtitle),
+            icon = item.icon,
+            chevron = true,
+            onClick = { onOpen(item.route) },
+            trailing = when {
+                !item.built -> ({ Badge(stringResource(R.string.soon)) })
+                item.isNew -> ({ Badge(stringResource(R.string.badge_new), emphasized = true) })
+                else -> null
+            },
+            onLongClick = if (tabs.isNotEmpty()) tabMenu::open else null,
+        )
+        if (tabs.isNotEmpty()) {
+            HoldMenu(tabMenu, tabs.map { HoldMenuOption(stringResource(it.title), it.icon) }, openTab)
         }
     }
 }
@@ -109,6 +156,10 @@ private val MainScreen.title: Int
 private fun FeaturesScreenPreview() {
     AppTheme {
         FeaturesContent(
+            sources = SearchSources(),
+            places = emptyList(),
+            actions = SearchActions(),
+            onClearRecents = {},
             state = FeaturesUiState(
                 listOf(
                     HomeItem("lan", R.string.feature_lan_title, R.string.feature_lan_description, AppIcons.Lan, true),
@@ -121,7 +172,6 @@ private fun FeaturesScreenPreview() {
                     ),
                 ),
             ),
-            onOpenFeature = {},
             onBack = {},
             before = MainScreen.Dashboard,
             onOpenOther = {},

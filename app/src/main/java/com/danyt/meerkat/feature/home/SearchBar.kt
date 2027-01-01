@@ -1,0 +1,272 @@
+package com.danyt.meerkat.feature.home
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AppIcons
+import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.ChoiceChips
+import com.danyt.meerkat.core.design.Corners
+import com.danyt.meerkat.core.design.EmptyState
+import com.danyt.meerkat.core.design.GlassSurface
+import com.danyt.meerkat.core.design.GroupedRow
+import com.danyt.meerkat.core.design.GroupedSection
+import com.danyt.meerkat.core.design.HeaderButton
+import com.danyt.meerkat.core.design.SearchField
+import com.danyt.meerkat.core.links.ToolLink
+import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.flow.drop
+
+/**
+ * What can be opened with the search bar.
+ *
+ * @property onOpen takes the route of a tool, a tab, or a page with settings.
+ * @property onOpenLink opens a tool with its fields filled in.
+ * @property onOpenServer opens the form for the stored SSH server with this id.
+ * @property onScanNetwork opens the LAN scanner for a network.
+ */
+class SearchActions(
+    val onOpen: (route: String) -> Unit = {},
+    val onOpenLink: (ToolLink) -> Unit = {},
+    val onOpenServer: (id: String) -> Unit = {},
+    val onScanNetwork: (target: String) -> Unit = {},
+)
+
+/** What is typed into a search bar. */
+@Stable
+internal class SearchQuery(text: String = "") {
+    /** What the field holds. */
+    val input = TextFieldState(text)
+    val text: String get() = input.text.toString()
+
+    /** Whether somebody is about to type. */
+    var isFocused by mutableStateOf(false)
+
+    /** Whether there is something to look for, so that the findings take the place of what the screen shows. */
+    val isActive: Boolean get() = input.text.isNotBlank()
+
+    /** Puts [text] into the field. What is typed next goes behind it. */
+    fun fill(text: String) = input.setTextAndPlaceCursorAtEnd(text)
+
+    fun clear() = input.clearText()
+
+    companion object {
+        val Saver = Saver<SearchQuery, String>(save = { it.text }, restore = { SearchQuery(it) })
+    }
+}
+
+/** The [SearchQuery] of a screen, which shows its findings in [list]. It outlasts the way to a tool and back. */
+@Composable
+internal fun rememberSearchQuery(list: LazyListState): SearchQuery {
+    val query = rememberSaveable(saver = SearchQuery.Saver) { SearchQuery() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // The best ones are at the top, wherever the list was before.
+    LaunchedEffect(query, list) { snapshotFlow { query.text }.drop(1).collect { list.scrollToItem(0) } }
+    // Who scrolls wants to see more of them, and the keyboard takes half of the screen.
+    LaunchedEffect(list, keyboard) {
+        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) keyboard?.hide() }
+    }
+    return query
+}
+
+@Composable
+private fun QueryField(query: SearchQuery, sections: List<FindingSection>, modifier: Modifier = Modifier) = SearchField(
+    state = query.input,
+    modifier = modifier.onFocusChanged { query.isFocused = it.hasFocus },
+    placeholder = stringResource(R.string.toolbox_search),
+    // What stands at the top is what fits best.
+    onSearch = { sections.firstNotNullOfOrNull { it.findings.firstOrNull()?.open }?.invoke() },
+)
+
+/** Puts the search bar at the top of a list. The hosts used last are below it as long as nothing is typed. */
+internal fun LazyListScope.searchBarItem(
+    query: SearchQuery,
+    sections: List<FindingSection>,
+    recents: List<String>,
+    onClearRecents: () -> Unit,
+) = item(key = "search") {
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp)) {
+        QueryField(query, sections)
+        UnfoldingRecents(query, recents) {
+            RecentHosts(recents, query::fill, onClearRecents, Modifier.padding(top = 14.dp, bottom = 8.dp))
+        }
+    }
+}
+
+/**
+ * The search bar for the lower end of a screen, within the reach of a thumb. It floats over the list there, which needs
+ * [searchBarRoom] at its end.
+ *
+ * @param hazeState what it blurs, on devices that can.
+ */
+@Composable
+internal fun FloatingSearchBar(
+    query: SearchQuery,
+    sections: List<FindingSection>,
+    recents: List<String>,
+    onClearRecents: () -> Unit,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.widthIn(max = BarMaxWidth).fillMaxWidth()) {
+        UnfoldingRecents(query, recents) {
+            GlassSurface(
+                modifier = Modifier
+                    .padding(bottom = 10.dp)
+                    .fillMaxWidth()
+                    .border(1.dp, AppTheme.colors.outline, PanelShape),
+                shape = PanelShape,
+                hazeState = hazeState,
+            ) { RecentHosts(recents, query::fill, onClearRecents, Modifier.padding(14.dp)) }
+        }
+        GlassSurface(shape = CircleShape, hazeState = hazeState) { QueryField(query, sections) }
+    }
+}
+
+/**
+ * For what floats over the end of a [list]. It stays away from the edges, the navigation bar, and the camera, and with
+ * [onKeyboard] it stands on the keyboard. A finger on it scrolls the list like one beside it, and a tap on it does not
+ * reach what is below.
+ *
+ * @param onKeyboard only for what the keyboard is open for: it can still be on its way out when the user comes back
+ *   from another screen.
+ */
+@Composable
+internal fun Modifier.floatingOver(list: LazyListState, onKeyboard: Boolean = false): Modifier {
+    val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    return this
+        .windowInsetsPadding(
+            (if (onKeyboard) edges.union(WindowInsets.ime) else edges)
+                .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+        )
+        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+        .scrollable(list, Orientation.Vertical, reverseDirection = true)
+}
+
+/** Keeps the end of a list clear of a [FloatingSearchBar]. */
+internal fun LazyListScope.searchBarRoom() = item(key = "search-room") { Spacer(Modifier.height(44.dp)) }
+
+private val PanelShape = RoundedCornerShape(Corners.Card)
+private val BarMaxWidth = 560.dp
+
+/** Shows [content] to somebody who is about to type. For everybody else the screen stays as it is. */
+@Composable
+private fun UnfoldingRecents(query: SearchQuery, recents: List<String>, content: @Composable () -> Unit) {
+    val animate = AppTheme.animationsEnabled
+    AnimatedVisibility(
+        visible = query.isFocused && !query.isActive && recents.isNotEmpty(),
+        enter = if (animate) expandVertically(tween(200)) + fadeIn(tween(200)) else EnterTransition.None,
+        exit = if (animate) shrinkVertically(tween(200)) + fadeOut(tween(120)) else ExitTransition.None,
+    ) { content() }
+}
+
+/** The hosts used last, to pick one of them again. */
+@Composable
+private fun RecentHosts(hosts: List<String>, onPick: (String) -> Unit, onClear: () -> Unit, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.toolbox_recent),
+                style = AppTheme.typography.subhead.copy(fontWeight = FontWeight.SemiBold),
+                color = AppTheme.colors.secondaryLabel,
+                modifier = Modifier.weight(1f),
+            )
+            HeaderButton(stringResource(R.string.toolbox_recent_clear), onClear)
+        }
+        ChoiceChips(options = hosts, selectedIndex = -1, onSelected = { onPick(hosts[it]) })
+    }
+}
+
+/** What was found, in place of what the list has otherwise. */
+internal fun LazyListScope.findingItems(sections: List<FindingSection>) {
+    sections.forEach { section ->
+        item(key = "found-${section.title}") {
+            GroupedSection(header = stringResource(section.title)) {
+                section.findings.forEach { finding ->
+                    GroupedRow(
+                        title = finding.title,
+                        subtitle = finding.about,
+                        icon = finding.icon,
+                        chevron = finding.open != null && !finding.fillsIn,
+                        onClick = finding.open,
+                    )
+                }
+            }
+        }
+    }
+    if (sections.isEmpty()) {
+        item(key = "found-nothing") {
+            EmptyState(
+                title = stringResource(R.string.toolbox_nothing),
+                icon = AppIcons.Search,
+                message = stringResource(R.string.toolbox_nothing_hint),
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 380)
+@Composable
+private fun FloatingSearchBarPreview() {
+    AppTheme {
+        Box(Modifier.background(AppTheme.colors.background).padding(16.dp)) {
+            val query = remember { SearchQuery().apply { isFocused = true } }
+            val recents = listOf("example.com", "192.168.1.1", "nas.lan", "AS64500")
+            FloatingSearchBar(query, emptyList(), recents, onClearRecents = {}, hazeState = remember { HazeState() })
+        }
+    }
+}

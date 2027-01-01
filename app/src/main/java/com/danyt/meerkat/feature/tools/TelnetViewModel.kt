@@ -3,6 +3,7 @@ package com.danyt.meerkat.feature.tools
 import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
+import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.net.ConnectProblem
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.MAX_PORT
@@ -71,6 +72,7 @@ class TelnetViewModel(
     private val localNetwork: LocalNetwork,
     private val settingsRepository: SettingsRepository,
     reportStore: ReportStore,
+    private val memory: HostMemory,
     host: String? = null,
     port: Int? = null,
 ) : ReportingViewModel(reportStore) {
@@ -135,6 +137,7 @@ class TelnetViewModel(
                 val current = TelnetSession(terminal, _state.value.options, localNetwork)
                 session = current
                 current.run(addresses, port) { address ->
+                    memory.used(host)
                     val run = TelnetRun(host, port, startedAt, address.hostAddress)
                     val view = TerminalViewState(textSize ?: TerminalViewState.DEFAULT_TEXT_SIZE)
                     change(mine) {

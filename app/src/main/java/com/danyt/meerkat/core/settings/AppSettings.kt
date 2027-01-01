@@ -9,6 +9,9 @@ enum class MainScreen { Dashboard, Terminal }
 /** What the app's text is set in: the font of the device, or one of two that are made for easier reading. */
 enum class AppFont { System, OpenDyslexic, Lexend }
 
+/** Where on the screen the search bar is. */
+enum class SearchBarPlace { Top, Bottom }
+
 /**
  * User preferences that apply to the whole app.
  *
@@ -47,6 +50,9 @@ enum class AppFont { System, OpenDyslexic, Lexend }
  * @property terminalTextSize the size of the text in terminals, in sp, or null while the user never changed it.
  * @property sshNotificationExplained whether the user was told what the notification of an SSH connection is for.
  * @property keepsCommandHistory whether the terminal remembers the lines entered from one start to the next.
+ * @property searchBar where the search bar is, in the toolbox and on the dashboard.
+ * @property searchOnDashboard whether the dashboard has a search bar, too.
+ * @property keepsRecentHosts whether the app remembers the hosts that the tools were used with last.
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -79,6 +85,9 @@ data class AppSettings(
     val terminalTextSize: Float? = null,
     val sshNotificationExplained: Boolean = false,
     val keepsCommandHistory: Boolean = true,
+    val searchBar: SearchBarPlace = SearchBarPlace.Top,
+    val searchOnDashboard: Boolean = false,
+    val keepsRecentHosts: Boolean = true,
 ) {
     /**
      * The tab the tool at [route] should open on when no tab was asked for, or null for its first tab.

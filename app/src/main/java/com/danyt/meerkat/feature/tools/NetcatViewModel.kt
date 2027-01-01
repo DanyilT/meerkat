@@ -2,6 +2,7 @@ package com.danyt.meerkat.feature.tools
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
+import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.net.ConnectProblem
 import com.danyt.meerkat.core.net.Doorkeeper
 import com.danyt.meerkat.core.net.LocalNetwork
@@ -103,6 +104,7 @@ data class NetcatUiState(
 class NetcatViewModel(
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
+    private val memory: HostMemory,
     host: String? = null,
     port: Int? = null,
     protocol: Protocol = Protocol.Tcp,
@@ -173,6 +175,7 @@ class NetcatViewModel(
                         _state.update { it.copy(run = null, problem = NetcatProblem.NeedsLocalAccess) }
                         return@launch
                     }
+                    memory.used(host)
                     val group = withContext(Dispatchers.IO) { localNetwork.near().isGroup(addresses.first()) }
                     session.connect(form.protocol, addresses, port, group)
                 } else {

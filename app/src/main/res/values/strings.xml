@@ -49,6 +49,14 @@
     <string name="font_opendyslexic_about">Heavy at the bottom, so that letters are harder to confuse</string>
     <string name="font_lexend_about">Plain and wide letters, for reading fluently</string>
     <string name="font_sample" translatable="false">192.168.1.10 · router.lan · bdpq Il1 O0</string>
+    <string name="settings_navigation">Navigation</string>
+    <string name="settings_search_bar">Search Bar</string>
+    <string name="settings_search_bar_about">The field that finds tools and settings, and what fits an address or a name. Meerkat Toolbox always has it.</string>
+    <string name="settings_search_top">Top</string>
+    <string name="settings_search_bottom">Bottom</string>
+    <string name="settings_search_dashboard">Search Bar on the Dashboard</string>
+    <string name="settings_recent">Remember Hosts Used Last</string>
+    <string name="settings_recent_footer">The names and addresses that you used the tools with last, to pick one of them again in the toolbox. They are stored encrypted on this device, at most twelve of them, without a time and without the tool. Turning this off deletes them.</string>
     <string name="link_hint_ports">Which ports are open</string>
     <string name="link_hint_ping">Whether it answers, and how fast</string>
     <string name="link_hint_traceroute">The way there</string>
@@ -113,7 +121,64 @@
     <!-- Design components -->
     <string name="search">Search</string>
     <string name="search_clear">Clear search</string>
+    <string name="toolbox_search">Tool, setting, address, or name</string>
+    <string name="toolbox_recent">Used last</string>
+    <string name="toolbox_recent_clear">Clear</string>
+    <string name="toolbox_scanned">Found in the last scan</string>
+    <string name="toolbox_port">Port</string>
+    <string name="toolbox_servers">Servers</string>
+    <string name="toolbox_server">Saved server</string>
+    <string name="toolbox_ssh_saved">Log in to %1$s, a saved server</string>
+    <string name="toolbox_hosts">Hosts</string>
+    <string name="toolbox_network">Find the devices on this network</string>
+    <string name="toolbox_nothing">Nothing Found</string>
+    <string name="toolbox_nothing_hint">Try the name of a tool or a setting, an address, or a name with a dot in it, such as example.com.</string>
 
+    <!-- Other words that people may look for a tool or a setting with, separated by blanks. They are never shown. -->
+    <string name="search_lan">network devices hosts discover arp subnet who is on my wifi nmap ip</string>
+    <string name="search_ports">open services nmap tcp udp firewall</string>
+    <string name="search_hotspot">tethering share internet access point clients qr</string>
+    <string name="search_nearby">radio around range</string>
+    <string name="search_wifi">wlan wireless access point router ssid bssid channel signal wpa network</string>
+    <string name="search_bluetooth">ble low energy headphones airpods airtag tracker beacon watch</string>
+    <string name="search_cell">mobile network tower mast lte 5g 4g gsm sim signal carrier provider</string>
+    <string name="search_nfc">tag card rfid chip bank contactless ndef</string>
+    <string name="search_tools">utilities</string>
+    <string name="search_device">phone hardware battery camera cpu processor ram memory storage screen sensors android version model</string>
+    <string name="search_speed">speedtest bandwidth download upload mbit internet cloudflare fast slow</string>
+    <string name="search_ping">latency icmp reachable alive echo loss jitter</string>
+    <string name="search_traceroute">tracert route hops path mtr</string>
+    <string name="search_dns">nslookup dig domain records mx txt aaaa resolve hostname</string>
+    <string name="search_whois">domain owner registrar registered asn provider</string>
+    <string name="search_wol">magic packet computer start boot power wol</string>
+    <string name="search_telnet">remote console command line router switch</string>
+    <string name="search_netcat">nc socket tcp udp listen raw connect port hex</string>
+    <string name="search_reports">saved results history export csv json txt import</string>
+    <string name="search_ssh">secure shell login server remote command line putty linux</string>
+    <string name="search_terminal">command line shell console prompt cli bash</string>
+    <string name="search_keys">ssh public private key ed25519 fingerprint known servers hosts</string>
+    <string name="search_settings">options preferences configuration</string>
+    <string name="search_theme">dark light mode night appearance black white</string>
+    <string name="search_main_screen">start home launch open dashboard terminal</string>
+    <string name="search_accent">colour highlight purple monochrome</string>
+    <string name="search_font">typeface letters text dyslexia dyslexic opendyslexic lexend reading readable</string>
+    <string name="search_animations">motion movement effects</string>
+    <string name="search_blur">glass transparency</string>
+    <string name="search_search_bar">position top bottom dashboard field find</string>
+    <string name="search_tool_settings">options preferences start tab nearby</string>
+    <string name="search_scope">scope guard allowed networks permission</string>
+    <string name="search_mac">random hardware address wifi</string>
+    <string name="search_recent">history used last privacy forget</string>
+    <string name="search_cards">nfc credit contactless</string>
+    <string name="search_makers">vendor manufacturer oui mac address brand download</string>
+    <string name="search_history">terminal command history lines privacy forget</string>
+    <string name="search_cache">storage free space delete</string>
+    <string name="search_delete">remove erase saved</string>
+    <string name="search_intros">help hints tips welcome explanation</string>
+    <string name="search_version">about app update</string>
+    <string name="search_license">gpl open source code github copyright</string>
+    <string name="search_credits">libraries thanks jsch haze</string>
+    <string name="search_privacy">data terms legal</string>
     <string name="sort_by">Sort by %1$s</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
@@ -996,7 +1061,7 @@
     <string name="intro_home_what">A toolkit for looking at networks you own or manage. It has no ads and no tracking, and sends nothing anywhere unless you start a scan or action.</string>
     <string name="intro_home_tools">Tools</string>
     <string name="intro_home_dashboard" formatted="false">%1$s Hold an empty spot of the dashboard, or scroll to its end, to arrange it.</string>
-    <string name="intro_home_all" formatted="false">%1$s Tap the title of the main screen for Meerkat Toolbox, the list of all tools.</string>
+    <string name="intro_home_all" formatted="false">%1$s Tap the title of the main screen for Meerkat Toolbox: all tools, and a search for everything.</string>
     <string name="intro_home_back">A tap on the title of a page goes back, like the back gesture. That closes this window, too.</string>
     <string name="intro_home_main_screen_title">Main screen</string>
     <string name="intro_home_main_screen">If you would rather type than tap, the app can open with the terminal, which has all tools as commands.</string>
@@ -1903,6 +1968,8 @@
     <string name="shell_settings_bad">“%1$s” does not fit here. It can be: %2$s.</string>
     <string name="shell_settings_no_color">“%1$s” is no color. Give six characters from 0 to 9 and A to F, such as 7C5CFC, or mono.</string>
     <string name="shell_settings_none">none</string>
+    <string name="shell_settings_search">Where the search bar is, in the toolbox and on the dashboard.</string>
+    <string name="shell_settings_homesearch">Whether the dashboard has a search bar, too.</string>
     <string name="shell_settings_theme">Light or dark colors, or what the device is set to.</string>
     <string name="shell_settings_accent">The color of buttons, links, and the prompt: six characters from 0 to 9 and A to F, such as 7C5CFC, or mono for black and white.</string>
     <string name="shell_settings_no_blur">Blur needs Android 12 or newer.</string>

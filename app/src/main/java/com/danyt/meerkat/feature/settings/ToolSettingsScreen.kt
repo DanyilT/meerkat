@@ -21,6 +21,7 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.links.RecentHosts
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.makers.MakerListStatus
 import com.danyt.meerkat.core.privacy.MacPrivacyDialog
@@ -36,6 +37,7 @@ class ToolSettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val makerList: MakerList,
     private val shellHistory: ShellHistory,
+    private val recentHosts: RecentHosts,
 ) : ViewModel() {
     /** The downloaded maker list's state. */
     val makers: StateFlow<MakerListStatus> = makerList.status
@@ -58,6 +60,14 @@ class ToolSettingsViewModel(
         viewModelScope.launch {
             settingsRepository.setKeepsCommandHistory(keep)
             if (!keep) shellHistory.forgetStored()
+        }
+    }
+
+    /** Whether the hosts used last are remembered. Those that are stored go away at once when they are not. */
+    fun setKeepsRecentHosts(keep: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setKeepsRecentHosts(keep)
+            if (!keep) recentHosts.clear()
         }
     }
 
@@ -101,6 +111,7 @@ fun ToolSettingsScreen(
         onShowCardDetails = { show -> if (show) confirmCards = true else viewModel.setShowCardDetails(false) },
         // That deletes them, and they cannot be brought back.
         onKeepHistory = { keep -> if (keep) viewModel.setKeepsCommandHistory(true) else confirmForget = true },
+        onKeepHosts = viewModel::setKeepsRecentHosts,
         makers = makers,
         onDownloadMakers = viewModel::downloadMakers,
         onDeleteMakers = viewModel::deleteMakers,
@@ -146,6 +157,7 @@ private fun ToolSettingsContent(
     onDownloadMakers: () -> Unit = {},
     onDeleteMakers: () -> Unit = {},
     onKeepHistory: (Boolean) -> Unit = {},
+    onKeepHosts: (Boolean) -> Unit = {},
 ) {
     AppScaffold(title = stringResource(R.string.tool_settings_title), onTitleClick = onBack) {
         item(key = "scanning") {
@@ -159,6 +171,16 @@ private fun ToolSettingsContent(
                     onClick = onOpenScope,
                 )
                 GroupedRow(title = stringResource(R.string.mac_tip_row), chevron = true, onClick = onMacTipClick)
+            }
+        }
+        item(key = "toolbox") {
+            GroupedSection(header = stringResource(R.string.all_tools)) {
+                GroupedSwitchRow(
+                    title = stringResource(R.string.settings_recent),
+                    checked = settings.keepsRecentHosts,
+                    onCheckedChange = onKeepHosts,
+                    help = stringResource(R.string.settings_recent_footer),
+                )
             }
         }
         tabbedTools.forEach { tool ->

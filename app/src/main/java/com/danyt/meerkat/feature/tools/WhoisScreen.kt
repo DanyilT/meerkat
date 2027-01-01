@@ -41,6 +41,7 @@ import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.hostLinks
@@ -72,6 +73,7 @@ data class WhoisUiState(
 class WhoisViewModel(
     private val whois: Whois,
     reportStore: ReportStore,
+    private val memory: HostMemory,
     input: String? = null,
 ) : ReportingViewModel(reportStore) {
     private val _state = MutableStateFlow(WhoisUiState(input = input.orEmpty()))
@@ -90,6 +92,7 @@ class WhoisViewModel(
             } catch (_: IOException) {
                 null
             }
+            result?.let { memory.used(it.query) }
             _state.update {
                 it.copy(
                     running = false,

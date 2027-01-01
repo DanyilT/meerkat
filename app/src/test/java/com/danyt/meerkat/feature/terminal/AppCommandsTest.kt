@@ -1,6 +1,7 @@
 package com.danyt.meerkat.feature.terminal
 
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.links.RecentHosts
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.net.Device
@@ -26,6 +27,7 @@ import com.danyt.meerkat.core.shell.ShellCommand
 import com.danyt.meerkat.core.shell.TestResources
 import com.danyt.meerkat.core.storage.CacheManager
 import com.danyt.meerkat.core.storage.ChosenFile
+import com.danyt.meerkat.core.storage.SealedText
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,11 +64,17 @@ class AppCommandsTest {
     // ---- settings ----
 
     private val cache by lazy { folder.newFolder("cache") }
+    private val recent by lazy {
+        RecentHosts(SealedText(File(folder.root, "hosts"), NoSealer()), CoroutineScope(Dispatchers.IO + job)) {
+            now().keepsRecentHosts
+        }
+    }
     private val settings by lazy {
         SettingsCommand(
             settings = repository,
             makers = MakerList(folder.newFolder("makers"), source = "none"),
             cache = CacheManager(listOf(cache)),
+            recentHosts = recent,
             nearbyRoute = "nearby",
             nearbyTabs = listOf("wifi", "bluetooth"),
         )
@@ -80,6 +88,18 @@ class AppCommandsTest {
         assertEquals("  settings theme dark", run(settings, "theme").last())
         val unknown = run(settings, "nothing").single()
         assertTrue(unknown, unknown.startsWith("There is no setting “nothing”. There are: main, theme"))
+    }
+
+    @Test
+    fun `hosts are forgotten when they are not to be remembered any more`() {
+        runBlocking { recent.add("example.com") }
+        assertEquals(listOf("hosts  off"), run(settings, "hosts", "off"))
+        assertEquals(emptyList<String>(), recent.hosts.value)
+        runBlocking { recent.add("example.org") }
+        assertEquals(emptyList<String>(), recent.hosts.value)
+        run(settings, "hosts", "on")
+        runBlocking { recent.add("example.org") }
+        assertEquals(listOf("example.org"), recent.hosts.value)
     }
 
     @Test

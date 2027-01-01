@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.settings.AppFont
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.MainScreen
+import com.danyt.meerkat.core.settings.SearchBarPlace
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.ThemeMode
 import kotlinx.coroutines.channels.Channel
@@ -37,6 +38,14 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository) : Vi
 
     fun setFont(font: AppFont) {
         viewModelScope.launch { settingsRepository.setFont(font) }
+    }
+
+    fun setSearchBar(place: SearchBarPlace) {
+        viewModelScope.launch { settingsRepository.setSearchBar(place) }
+    }
+
+    fun setSearchOnDashboard(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setSearchOnDashboard(show) }
     }
 
     /** Applies the accent across the app right away. Safe to call on every drag event. */

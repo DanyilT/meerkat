@@ -38,6 +38,7 @@ import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.links.HostRow
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
@@ -114,6 +115,7 @@ class DnsViewModel(
     private val lookup: DnsLookup,
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
+    private val memory: HostMemory,
     name: String? = null,
     server: String? = null,
 ) : ReportingViewModel(reportStore) {
@@ -177,6 +179,8 @@ class DnsViewModel(
                 problem = DnsProblem.NoAnswer
                 null
             }
+            // Not one that does not exist, as after a slip of the finger.
+            if (answer?.answers?.isNotEmpty() == true) memory.used(form.name)
             _state.update {
                 it.copy(running = false, answer = answer, problem = problem, answeredAt = System.currentTimeMillis())
             }

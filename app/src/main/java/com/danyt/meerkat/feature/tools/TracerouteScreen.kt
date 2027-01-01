@@ -35,6 +35,7 @@ import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.links.HostRow
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
@@ -83,6 +84,7 @@ class TracerouteViewModel(
     private val tracer: Tracer,
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
+    private val memory: HostMemory,
     host: String? = null,
 ) : ReportingViewModel(reportStore) {
     private val _state = MutableStateFlow(TraceUiState(host = host.orEmpty()))
@@ -124,6 +126,7 @@ class TracerouteViewModel(
                 return@launch
             }
             _state.update { it.copy(address = address.hostAddress) }
+            memory.used(form.host)
             tracer.trace(address).collect { hop ->
                 _state.update { it.copy(hops = it.hops + hop) }
                 hop.address?.let(::lookUpName)

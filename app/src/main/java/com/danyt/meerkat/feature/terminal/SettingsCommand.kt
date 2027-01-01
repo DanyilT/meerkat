@@ -5,12 +5,14 @@ import androidx.compose.ui.graphics.toArgb
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AccentPresets
 import com.danyt.meerkat.core.design.deviceSupportsBlur
+import com.danyt.meerkat.core.links.RecentHosts
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.net.parseScopeRange
 import com.danyt.meerkat.core.reports.formatReportDate
 import com.danyt.meerkat.core.settings.AppFont
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.MainScreen
+import com.danyt.meerkat.core.settings.SearchBarPlace
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.ThemeMode
 import com.danyt.meerkat.core.shell.CommandGroup
@@ -34,6 +36,7 @@ class SettingsCommand(
     private val settings: SettingsRepository,
     private val makers: MakerList,
     private val cache: CacheManager,
+    private val recentHosts: RecentHosts,
     private val nearbyRoute: String,
     private val nearbyTabs: List<String>,
 ) : ShellCommand(
@@ -120,6 +123,19 @@ class SettingsCommand(
             settings.setBlurEnabled(on)
         },
         Setting(
+            name = "search",
+            about = R.string.shell_settings_search,
+            choices = SearchBarPlace.entries.map { it.word },
+            show = { it.searchBar.word },
+            change = { words ->
+                val wanted = choice(words, SearchBarPlace.entries.map { it.word })
+                settings.setSearchBar(SearchBarPlace.entries.first { it.word == wanted })
+            },
+        ),
+        toggle("homesearch", R.string.shell_settings_homesearch, { it.searchOnDashboard }) {
+            settings.setSearchOnDashboard(it)
+        },
+        Setting(
             name = "nearby",
             about = R.string.shell_settings_nearby,
             choices = nearbyTabs + AppSettings.LAST_TAB,
@@ -147,6 +163,10 @@ class SettingsCommand(
             }
             settings.setKeepsCommandHistory(on)
             if (!on) desk.history.forgetStored()
+        },
+        toggle("hosts", R.string.settings_recent_footer, { it.keepsRecentHosts }) { on ->
+            settings.setKeepsRecentHosts(on)
+            if (!on) recentHosts.clear()
         },
         toggle("cloudflare", R.string.shell_settings_cloudflare, { it.speedTestConsent }) { on ->
             if (!on || agreesToSpeedTest()) settings.setSpeedTestConsent(on)
