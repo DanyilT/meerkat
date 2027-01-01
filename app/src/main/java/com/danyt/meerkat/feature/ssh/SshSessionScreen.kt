@@ -34,6 +34,7 @@ import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.permission.hasPermission
@@ -130,23 +131,25 @@ private fun SessionTerminal(
         title = state.host.label,
         onTitleClick = onBack,
         actions = {
-            if (connected) {
-                IconButton(
-                    icon = AppIcons.Shield,
-                    contentDescription = stringResource(R.string.ssh_details),
-                    onClick = {
-                        // The sheet needs the room.
-                        keyboard?.hide()
-                        showDetails = true
-                    },
-                )
-            } else {
-                IconButton(
-                    icon = AppIcons.Reports,
-                    contentDescription = stringResource(R.string.report_button),
-                    onClick = onReport,
-                    enabled = state.hasReport(),
-                )
+            Swap(connected) { isConnected ->
+                if (isConnected) {
+                    IconButton(
+                        icon = AppIcons.Shield,
+                        contentDescription = stringResource(R.string.ssh_details),
+                        onClick = {
+                            // The sheet needs the room.
+                            keyboard?.hide()
+                            showDetails = true
+                        },
+                    )
+                } else {
+                    IconButton(
+                        icon = AppIcons.Reports,
+                        contentDescription = stringResource(R.string.report_button),
+                        onClick = onReport,
+                        enabled = state.hasReport(),
+                    )
+                }
             }
             IconButton(
                 icon = AppIcons.Close,

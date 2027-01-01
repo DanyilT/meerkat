@@ -1,13 +1,5 @@
 package com.danyt.meerkat.core.help
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +28,7 @@ import com.danyt.meerkat.core.design.InfoDialog
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
+import com.danyt.meerkat.core.design.Unfolds
 import com.danyt.meerkat.core.design.unfolds
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.commonPorts
@@ -52,7 +45,6 @@ fun PortsHelpDialog(protocol: Protocol, onDismiss: () -> Unit) {
         InfoItem("49152-65535", stringResource(R.string.help_ports_range_dynamic), labelWidth = RangeWidth)
         // The list is long, so it starts folded.
         var expanded by rememberSaveable { mutableStateOf(false) }
-        val animate = AppTheme.animationsEnabled
         val udp = protocol == Protocol.Udp
         Row(
             modifier = Modifier
@@ -73,11 +65,7 @@ fun PortsHelpDialog(protocol: Protocol, onDismiss: () -> Unit) {
                 modifier = Modifier.size(18.dp),
             )
         }
-        AnimatedVisibility(
-            visible = expanded,
-            enter = if (animate) expandVertically(tween(220)) + fadeIn(tween(220)) else EnterTransition.None,
-            exit = if (animate) shrinkVertically(tween(200)) + fadeOut(tween(150)) else ExitTransition.None,
-        ) {
+        Unfolds(expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 InfoText(stringResource(R.string.help_ports_guess))
                 commonPorts(protocol).forEach { port ->

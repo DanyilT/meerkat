@@ -1356,7 +1356,6 @@
     <string name="nearby_allow">Allow Access</string>
     <string name="nearby_scan">Scan</string>
     <string name="nearby_scanning">Scanning…</string>
-    <string name="nearby_stop">Stop</string>
     <string name="nearby_yes">Yes</string>
     <string name="nearby_no">No</string>
     <string name="nearby_permission_title">Permission needed</string>

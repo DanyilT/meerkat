@@ -1,10 +1,8 @@
 package com.danyt.meerkat.core.design
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -84,11 +82,7 @@ fun SegmentedControl(
         Row(Modifier.fillMaxSize().selectableGroup()) {
             options.forEachIndexed { index, option ->
                 val selected = index == selectedIndex
-                val textColor by animateColorAsState(
-                    targetValue = if (selected) colors.onAccent else colors.label,
-                    animationSpec = if (animate) tween(200) else snap(),
-                    label = "segmentText",
-                )
+                val chosen by glidingTo(if (selected) 1f else 0f)
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -107,7 +101,7 @@ fun SegmentedControl(
                         text = option,
                         style = style,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = textColor,
+                        color = colors.label.towards(colors.onAccent, chosen),
                         maxLines = 1,
                         autoSize = textSizes,
                     )

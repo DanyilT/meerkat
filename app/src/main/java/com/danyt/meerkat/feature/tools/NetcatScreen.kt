@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,6 +34,7 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.Corners
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderButton
@@ -49,8 +49,13 @@ import com.danyt.meerkat.core.design.PickPill
 import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.UnfoldsWith
+import com.danyt.meerkat.core.design.comingItems
 import com.danyt.meerkat.core.design.onHold
+import com.danyt.meerkat.core.design.rememberComingRows
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
@@ -97,31 +102,34 @@ fun NetcatScreen(viewModel: NetcatViewModel, intros: Intros, onBack: () -> Unit,
     var showReport by remember { mutableStateOf(false) }
     val copy = rememberCopyText()
     val clock = remember { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
+    val entries = state.record.entries
+    val log = rememberComingRows(remember(entries) { entries.asReversed() }) { it.id }
     AppScaffold(
         title = stringResource(R.string.tool_netcat_title),
         onTitleClick = onBack,
         actions = { ToolActions(intro, hasReport = state.hasReport(), onReport = { showReport = true }) },
         onClear = viewModel::clear.takeIf { state.hasReport() },
     ) {
-        if (state.running) {
-            item(key = "session") { SessionPanel(state, viewModel) }
-            if (state.status.phase == NetcatStatus.Phase.Open && !state.status.weFinished) {
-                item(key = "send") { SendPanel(state, viewModel) }
-            }
-        } else {
-            item(key = "form") { NetcatForm(state, viewModel) { viewModel.start(hasLocalNetworkAccess(context)) } }
-        }
-        val entries = state.record.entries
-        if (entries.isNotEmpty()) {
-            item(key = "log") { LogHeader(state, viewModel) }
-            // Newest first, right under what is typed.
-            items(entries.asReversed(), key = { it.id }) { entry ->
-                LogEntry(entry, state.showHex, clock, onCopy = copy)
-            }
-            if (state.record.shortened) {
-                item(key = "shortened") {
-                    Note(stringResource(R.string.tool_netcat_shortened), ToolInset.padding(top = 8.dp))
+        item(key = "top") {
+            Swap(state, key = { it.running }) { shown ->
+                if (shown.running) {
+                    Column {
+                        SessionPanel(shown, viewModel)
+                        Unfolds(shown.status.phase == NetcatStatus.Phase.Open && !shown.status.weFinished) {
+                            SendPanel(shown, viewModel)
+                        }
+                    }
+                } else {
+                    NetcatForm(shown, viewModel) { viewModel.start(hasLocalNetworkAccess(context)) }
                 }
+            }
+        }
+        item(key = "log") { UnfoldsWith(state.takeIf { entries.isNotEmpty() }) { LogHeader(it, viewModel) } }
+        // Newest first, right under what is typed.
+        comingItems(key = "entries", rows = log) { entry -> LogEntry(entry, state.showHex, clock, onCopy = copy) }
+        item(key = "shortened") {
+            Unfolds(state.record.shortened) {
+                Note(stringResource(R.string.tool_netcat_shortened), ToolInset.padding(top = 8.dp))
             }
         }
     }
@@ -150,8 +158,7 @@ fun NetcatScreen(viewModel: NetcatViewModel, intros: Intros, onBack: () -> Unit,
 
 @Composable
 private fun NetcatForm(state: NetcatUiState, viewModel: NetcatViewModel, onStart: () -> Unit) {
-    val go = KeyboardActions(onGo = { onStart() })
-    Column(ToolInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    FormColumn(ToolInset.padding(bottom = 22.dp)) {
         SegmentedControl(
             options = listOf(stringResource(R.string.tool_netcat_connect), stringResource(R.string.tool_netcat_listen)),
             selectedIndex = state.role.ordinal,
@@ -162,40 +169,14 @@ private fun NetcatForm(state: NetcatUiState, viewModel: NetcatViewModel, onStart
             selectedIndex = state.protocol.ordinal,
             onSelected = { viewModel.setProtocol(Protocol.entries[it]) },
         )
-        if (state.role == NetcatRole.Connect) {
-            WithHostsUsedLast(viewModel.memory, state.host, viewModel::setHost, fits = { it is ToolLink.Ping }) {
-                TextField(
-                    value = state.host,
-                    onValueChange = viewModel::setHost,
-                    label = stringResource(R.string.tool_host),
-                    placeholder = stringResource(R.string.tool_host_placeholder),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Next,
-                    ),
-                    clearable = true,
-                )
+        Swap(state.role) { role ->
+            FormColumn {
+                if (role == NetcatRole.Connect) {
+                    ConnectFields(state, viewModel, onStart)
+                } else {
+                    ListenField(state, viewModel, onStart)
+                }
             }
-            TextField(
-                value = state.port,
-                onValueChange = viewModel::setPort,
-                label = stringResource(R.string.tool_port),
-                placeholder = stringResource(R.string.tool_netcat_port_placeholder),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
-                keyboardActions = go,
-            )
-        } else {
-            val tooLow = (state.listenPort.toIntOrNull() ?: 0) in 1 until NetcatSession.MIN_LISTEN_PORT
-            TextField(
-                value = state.listenPort,
-                onValueChange = viewModel::setListenPort,
-                label = stringResource(R.string.tool_port),
-                // Not while the first digits of a longer number are typed.
-                error = stringResource(R.string.tool_netcat_low_port).takeIf { tooLow && state.listenPort.length > 2 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
-                keyboardActions = go,
-            )
         }
         PrimaryButton(
             text = stringResource(
@@ -205,16 +186,59 @@ private fun NetcatForm(state: NetcatUiState, viewModel: NetcatViewModel, onStart
             enabled = state.canStart,
             modifier = Modifier.fillMaxWidth(),
         )
-        state.connectProblem?.let { Note(stringResource(it.message)) }
-        when (state.problem) {
-            NetcatProblem.PortInUse -> Note(stringResource(R.string.tool_netcat_port_in_use))
-            NetcatProblem.NoNetwork -> Note(stringResource(R.string.tool_netcat_no_network))
-            NetcatProblem.NeedsLocalAccess, null -> Unit
+        UnfoldsWith(state.connectProblem) { Note(stringResource(it.message)) }
+        val problem = when (state.problem) {
+            NetcatProblem.PortInUse -> R.string.tool_netcat_port_in_use
+            NetcatProblem.NoNetwork -> R.string.tool_netcat_no_network
+            NetcatProblem.NeedsLocalAccess, null -> null
         }
-        if (state.role == NetcatRole.Listen) {
+        UnfoldsWith(problem) { Note(stringResource(it)) }
+        Unfolds(state.role == NetcatRole.Listen) {
             Note(stringResource(R.string.tool_netcat_listen_about), icon = AppIcons.Shield)
         }
     }
+}
+
+/** Where to connect to. */
+@Composable
+private fun ConnectFields(state: NetcatUiState, viewModel: NetcatViewModel, onStart: () -> Unit) {
+    WithHostsUsedLast(viewModel.memory, state.host, viewModel::setHost, fits = { it is ToolLink.Ping }) {
+        TextField(
+            value = state.host,
+            onValueChange = viewModel::setHost,
+            label = stringResource(R.string.tool_host),
+            placeholder = stringResource(R.string.tool_host_placeholder),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Next,
+            ),
+            clearable = true,
+        )
+    }
+    TextField(
+        value = state.port,
+        onValueChange = viewModel::setPort,
+        label = stringResource(R.string.tool_port),
+        placeholder = stringResource(R.string.tool_netcat_port_placeholder),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { onStart() }),
+    )
+}
+
+/** Where to wait for others. */
+@Composable
+private fun ListenField(state: NetcatUiState, viewModel: NetcatViewModel, onStart: () -> Unit) {
+    val tooLow = (state.listenPort.toIntOrNull() ?: 0) in 1 until NetcatSession.MIN_LISTEN_PORT
+    TextField(
+        value = state.listenPort,
+        onValueChange = viewModel::setListenPort,
+        label = stringResource(R.string.tool_port),
+        // Not while the first digits of a longer number are typed.
+        error = stringResource(R.string.tool_netcat_low_port).takeIf { tooLow && state.listenPort.length > 2 },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { onStart() }),
+    )
 }
 
 /**
@@ -246,26 +270,31 @@ private fun SessionPanel(state: NetcatUiState, viewModel: NetcatViewModel) {
             else -> null
         },
     ) {
-        when {
-            status.peers.size > 1 -> PickRow(
-                title = stringResource(R.string.tool_netcat_answer_to),
-                options = status.peers,
-                selected = status.peer.orEmpty(),
-                label = { it },
-                onPick = viewModel::answer,
-            )
-            connected -> GroupedRow(stringResource(R.string.tool_netcat_connected), value = status.peer)
-            listening -> state.ownAddresses.forEach { address ->
-                val command = if (run.protocol == Protocol.Udp) "nc -u" else "nc"
-                GroupedRow(
-                    title = address,
-                    subtitle = stringResource(R.string.tool_netcat_from_there, "$command $address ${run.port}"),
+        Swap(status, key = { Triple(it.peers.size > 1, it.phase == NetcatStatus.Phase.Open, listening) }) { shown ->
+            when {
+                shown.peers.size > 1 -> PickRow(
+                    title = stringResource(R.string.tool_netcat_answer_to),
+                    options = shown.peers,
+                    selected = shown.peer.orEmpty(),
+                    label = { it },
+                    onPick = viewModel::answer,
+                )
+                shown.phase == NetcatStatus.Phase.Open ->
+                    GroupedRow(stringResource(R.string.tool_netcat_connected), value = shown.peer)
+                listening -> Column {
+                    state.ownAddresses.forEach { address ->
+                        val command = if (run.protocol == Protocol.Udp) "nc -u" else "nc"
+                        GroupedRow(
+                            title = address,
+                            subtitle = stringResource(R.string.tool_netcat_from_there, "$command $address ${run.port}"),
+                        )
+                    }
+                }
+                else -> GroupedRow(
+                    title = stringResource(R.string.tool_netcat_connecting),
+                    value = stringResource(R.string.report_host_port, run.host.orEmpty(), run.port),
                 )
             }
-            else -> GroupedRow(
-                title = stringResource(R.string.tool_netcat_connecting),
-                value = stringResource(R.string.report_host_port, run.host.orEmpty(), run.port),
-            )
         }
     }
     PrimaryButton(
@@ -303,9 +332,9 @@ private fun SendPanel(state: NetcatUiState, viewModel: NetcatViewModel) {
                 )
             },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row {
             TextOrHex(state.draftHex, viewModel::setDraftHex, Modifier.weight(1f))
-            if (!state.draftHex) {
+            Unfolds(!state.draftHex, Modifier.padding(start = 10.dp), sideways = true) {
                 PickPill(
                     text = if (state.ending == LineEnding.None) {
                         stringResource(R.string.tool_netcat_no_ending)
@@ -338,9 +367,9 @@ private fun LogHeader(state: NetcatUiState, viewModel: NetcatViewModel) {
     val run = state.run ?: return
     val resources = LocalResources.current
     val colors = AppTheme.colors
-    Column(ToolInset.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FormColumn(ToolInset.padding(bottom = 8.dp), gap = 8.dp) {
         // The form above may say something else by now.
-        if (!state.running) {
+        Unfolds(!state.running) {
             Text(
                 text = resources.netcatTitle(run),
                 style = AppTheme.typography.headline,

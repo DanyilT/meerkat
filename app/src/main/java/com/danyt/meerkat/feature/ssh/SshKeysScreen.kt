@@ -41,17 +41,22 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.Corners
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HideFromScreenshots
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PasswordField
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.UnfoldsWith
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.permission.hasScreenLock
 import com.danyt.meerkat.core.permission.openSystemSettings
@@ -100,8 +105,11 @@ fun SshKeysScreen(viewModel: SshKeysViewModel, onBack: () -> Unit) {
                 header = stringResource(R.string.ssh_keys_yours),
                 footer = stringResource(R.string.ssh_keys_yours_footer),
             ) {
-                if (shown.keys.isEmpty()) GroupedRow(stringResource(R.string.ssh_keys_empty))
-                shown.keys.forEach { key ->
+                MovingRows(
+                    rows = shown.keys,
+                    rowKey = { it.id },
+                    empty = { GroupedRow(stringResource(R.string.ssh_keys_empty)) },
+                ) { key ->
                     GroupedRow(
                         title = key.name.ifBlank { key.kind },
                         subtitle = key.kind,
@@ -112,7 +120,7 @@ fun SshKeysScreen(viewModel: SshKeysViewModel, onBack: () -> Unit) {
             }
         }
         item(key = "add") {
-            Column(FormInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormColumn(FormInset.padding(bottom = 22.dp)) {
                 if (lock) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SecondaryButton(
@@ -134,8 +142,8 @@ fun SshKeysScreen(viewModel: SshKeysViewModel, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (state.failed && sheet == null) Note(stringResource(R.string.ssh_store_failed))
-                if (state.othersLost) Note(stringResource(R.string.ssh_secret_lost))
+                Unfolds(state.failed && sheet == null) { Note(stringResource(R.string.ssh_store_failed)) }
+                Unfolds(state.othersLost) { Note(stringResource(R.string.ssh_secret_lost)) }
             }
         }
         item(key = "servers") {
@@ -143,8 +151,11 @@ fun SshKeysScreen(viewModel: SshKeysViewModel, onBack: () -> Unit) {
                 header = stringResource(R.string.ssh_servers),
                 footer = stringResource(R.string.ssh_servers_footer),
             ) {
-                if (shown.servers.isEmpty()) GroupedRow(stringResource(R.string.ssh_servers_empty))
-                shown.servers.forEach { server ->
+                MovingRows(
+                    rows = shown.servers,
+                    rowKey = { "${it.host}:${it.port}" },
+                    empty = { GroupedRow(stringResource(R.string.ssh_servers_empty)) },
+                ) { server ->
                     GroupedRow(
                         title = sshAddress("", server.host, server.port),
                         subtitle = "${server.kind}\n${server.fingerprint}",
@@ -199,19 +210,21 @@ private fun NewKeySheet(state: SshKeysUiState, onCreate: (String, SshKeyKind) ->
     var kind by rememberSaveable { mutableIntStateOf(0) }
     BottomSheet(onDismiss = onDismiss, title = stringResource(R.string.ssh_key_new)) {
         NameField(name, onChange = { name = it })
-        Column(FormInset.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FormColumn(FormInset.padding(vertical = 16.dp)) {
             SegmentedControl(
                 options = listOf(stringResource(R.string.ssh_key_ed25519), stringResource(R.string.ssh_key_rsa)),
                 selectedIndex = kind,
                 onSelected = { kind = it },
             )
-            Note(stringResource(if (kind == 0) R.string.ssh_key_ed25519_about else R.string.ssh_key_rsa_about))
+            Swap(kind) {
+                Note(stringResource(if (it == 0) R.string.ssh_key_ed25519_about else R.string.ssh_key_rsa_about))
+            }
         }
         SheetButtons {
             WorkButton(stringResource(R.string.ssh_key_create), state) {
                 onCreate(name.ifBlank { Build.MODEL }.take(MAX_SSH_NAME), SshKeyKind.entries[kind])
             }
-            if (state.failed) Note(stringResource(R.string.ssh_store_failed))
+            Unfolds(state.failed) { Note(stringResource(R.string.ssh_store_failed)) }
         }
     }
 }
@@ -251,19 +264,20 @@ private fun ImportSheet(
     BottomSheet(onDismiss = onDismiss, title = stringResource(R.string.ssh_key_import)) {
         SheetText(stringResource(R.string.ssh_key_import_about))
         val chosen = file
-        if (chosen != null) {
+        // Only its name, as what is in it gets wiped.
+        UnfoldsWith(chosen?.name) { name ->
             GroupedSection {
                 GroupedRow(
                     title = stringResource(R.string.ssh_key_file),
-                    value = chosen.name,
+                    value = name,
                     trailing = {
                         IconButton(AppIcons.Close, stringResource(R.string.action_remove), onClick = { use(null) })
                     },
                 )
             }
         }
-        Column(FormInset.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (chosen == null) {
+        FormColumn(FormInset.padding(bottom = 16.dp)) {
+            Unfolds(chosen == null) {
                 PrivateKeyField(text) {
                     // Perhaps another key, which may have no passphrase.
                     locked = false
@@ -274,10 +288,10 @@ private fun ImportSheet(
                 SecondaryButton(
                     text = stringResource(R.string.ssh_key_choose_file),
                     onClick = { choose.launch(arrayOf("*/*")) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
             }
-            if (locked) {
+            Unfolds(locked) {
                 PasswordField(
                     value = passphrase,
                     onValueChange = {
@@ -287,8 +301,8 @@ private fun ImportSheet(
                     label = stringResource(R.string.ssh_key_passphrase),
                 )
             }
-            state.problem?.let { Note(stringResource(it.message)) }
-            if (state.failed) Note(stringResource(R.string.ssh_store_failed))
+            UnfoldsWith(state.problem) { Note(stringResource(it.message)) }
+            Unfolds(state.failed) { Note(stringResource(R.string.ssh_store_failed)) }
         }
         NameField(name, onChange = { name = it }, placeholder = chosen?.name ?: Build.MODEL)
         SheetButtons(Modifier.padding(top = 16.dp)) {
@@ -410,9 +424,12 @@ private fun NameField(name: String, onChange: (String) -> Unit, placeholder: Str
 /** The button that starts the work, and the sign that it is going on. */
 @Composable
 private fun WorkButton(text: String, state: SshKeysUiState, enabled: Boolean = true, onClick: () -> Unit) {
-    if (state.working) {
-        LoadingIndicator(Modifier.fillMaxWidth().padding(vertical = 10.dp), stringResource(R.string.ssh_key_working))
-    } else {
-        PrimaryButton(text, onClick, Modifier.fillMaxWidth(), enabled = enabled)
+    Swap(state.working) { isWorking ->
+        if (isWorking) {
+            val label = stringResource(R.string.ssh_key_working)
+            LoadingIndicator(Modifier.fillMaxWidth().padding(vertical = 10.dp), label)
+        } else {
+            PrimaryButton(text, onClick, Modifier.fillMaxWidth(), enabled = enabled)
+        }
     }
 }

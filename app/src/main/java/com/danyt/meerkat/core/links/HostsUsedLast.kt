@@ -1,13 +1,5 @@
 package com.danyt.meerkat.core.links
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Column
@@ -27,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ChoiceChips
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.UnfoldsWith
 
 /**
  * A [field] for a host, and the hosts used last below it for as long as it has the focus. A tap puts one of them into
@@ -51,8 +44,6 @@ fun WithHostsUsedLast(
     var before by remember { mutableStateOf("") }
     LaunchedEffect(memory, isFocused) { if (isFocused) memory.load() }
     val offered = if (isFocused) hostsToOffer(hosts, value, isTouched = value != before, fits) else emptyList()
-    val last = remember { Last() }
-    if (offered.isNotEmpty()) last.hosts = offered
     // The chips belong to it as well, or they would go away before somebody with a keyboard gets there.
     val watched = modifier.onFocusChanged {
         if (it.hasFocus && !isFocused) before = current
@@ -60,25 +51,17 @@ fun WithHostsUsedLast(
     }
     Column(watched.focusGroup()) {
         field()
-        val animate = AppTheme.animationsEnabled
-        AnimatedVisibility(
-            visible = offered.isNotEmpty(),
-            enter = if (animate) expandVertically(tween(UNFOLD_MILLIS)) + fadeIn() else EnterTransition.None,
-            exit = if (animate) shrinkVertically(tween(UNFOLD_MILLIS)) + fadeOut() else ExitTransition.None,
-        ) {
+        UnfoldsWith(offered.ifEmpty { null }) { shown ->
             ChoiceChips(
-                options = last.hosts,
+                options = shown,
                 selectedIndex = -1,
-                onSelected = { onPick(last.hosts[it]) },
+                onSelected = { onPick(shown[it]) },
                 modifier = Modifier.padding(top = 10.dp),
                 singleLine = true,
             )
         }
     }
 }
-
-/** What was offered last, which is still to be seen while it goes away. */
-private class Last(var hosts: List<String> = emptyList())
 
 /**
  * Those of [hosts] to offer for a field with [text] in it: all others that fit while that is as it was, and otherwise
@@ -96,8 +79,6 @@ internal fun hostsToOffer(
         isMeant && !host.equals(typed, ignoreCase = true) && typedLinks(host).any(fits)
     }
 }
-
-private const val UNFOLD_MILLIS = 200
 
 @Preview(widthDp = 360)
 @Composable

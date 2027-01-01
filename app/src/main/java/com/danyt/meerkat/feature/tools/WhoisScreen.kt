@@ -1,7 +1,5 @@
 package com.danyt.meerkat.feature.tools
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
@@ -27,6 +25,7 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.FoldButton
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.InfoHeading
@@ -35,6 +34,8 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.design.onHold
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.help.IntroDialog
@@ -124,6 +125,7 @@ fun WhoisScreen(
     val copy = rememberCopyText()
     var rawShown by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
+    val animate = AppTheme.animationsEnabled
     val canLookUp = whoisQuery(state.input) != null && !state.running
     val lookUp = {
         if (canLookUp) {
@@ -140,7 +142,7 @@ fun WhoisScreen(
         outcome = RunOutcome.Found.takeIf { state.hasReport() },
     ) {
         item(key = "form") {
-            Column(ToolInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormColumn(ToolInset.padding(bottom = 22.dp)) {
                 WithHostsUsedLast(viewModel.memory, state.input, viewModel::setInput, fits = { it is ToolLink.Whois }) {
                     TextField(
                         value = state.input,
@@ -162,12 +164,13 @@ fun WhoisScreen(
                     enabled = canLookUp,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (state.failed) Note(stringResource(R.string.tool_whois_failed))
+                Unfolds(state.failed) { Note(stringResource(R.string.tool_whois_failed)) }
             }
         }
         state.result?.let { result ->
             item(key = "summary") {
                 GroupedSection(
+                    modifier = Modifier.fades(this, animate),
                     header = result.query,
                     headerAction = {
                         OpenInButton(hostLinks(result.query).filterNot { it is ToolLink.Whois }, onOpenLink)
@@ -188,6 +191,7 @@ fun WhoisScreen(
             }
             item(key = "raw") {
                 GroupedSection(
+                    modifier = Modifier.fades(this, animate),
                     header = stringResource(R.string.tool_whois_raw),
                     headerAction = {
                         FoldButton(!rawShown, stringResource(R.string.tool_whois_raw)) { rawShown = !rawShown }

@@ -26,11 +26,14 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.HeaderIconButton
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextButton
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.UnfoldsWith
 import kotlinx.coroutines.launch
 
 /**
@@ -79,17 +82,23 @@ internal fun SavedCommandsSheet(saved: SavedCommands, onPick: (SavedCommand) -> 
             }
         },
     ) {
-        problem?.let { Note(stringResource(it), Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) }
-        if (now == null) {
-            SavedList(commands, onPick, onEdit = { draft = it }, showsHint = problem == null)
-        } else {
-            val delete = { store { saved.delete(now.id) } }
-            CommandForm(
-                command = now,
-                onChange = { draft = it },
-                onSave = { store { saved.save(now.copy(name = now.name.trim())) } },
-                onDelete = delete.takeIf { commands.any { it.id == now.id } },
-            )
+        UnfoldsWith(problem) {
+            Note(stringResource(it), Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp))
+        }
+        Swap(now, key = { it != null }) { command ->
+            Column {
+                if (command == null) {
+                    SavedList(commands, onPick, onEdit = { draft = it }, showsHint = problem == null)
+                } else {
+                    CommandForm(
+                        command = command,
+                        onChange = { draft = it },
+                        onSave = { store { saved.save(command.copy(name = command.name.trim())) } },
+                        onDelete = { store { saved.delete(command.id) } }
+                            .takeIf { commands.any { it.id == command.id } },
+                    )
+                }
+            }
         }
     }
 }
@@ -107,7 +116,7 @@ private fun SavedList(
         }
     } else {
         GroupedSection(footer = stringResource(R.string.saved_footer)) {
-            commands.forEach { command ->
+            MovingRows(commands, rowKey = { it.id }) { command ->
                 GroupedRow(
                     title = command.label,
                     subtitle = command.text.lineSequence().first().takeIf { command.name.isNotBlank() },

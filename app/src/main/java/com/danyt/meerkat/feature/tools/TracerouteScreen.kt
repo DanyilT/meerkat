@@ -1,8 +1,5 @@
 package com.danyt.meerkat.feature.tools
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,13 +22,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppScaffold
+import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.InfoText
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
-import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunButton
 import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.UnfoldsWith
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
@@ -185,6 +187,7 @@ fun TracerouteScreen(
     val start = { viewModel.start(hasLocalNetworkAccess(context)) }
     val intro = rememberIntro(intros, IntroKeys.TRACEROUTE)
     var showReport by remember { mutableStateOf(false) }
+    val animate = AppTheme.animationsEnabled
     AppScaffold(
         title = stringResource(R.string.tool_traceroute_title),
         onTitleClick = onBack,
@@ -193,7 +196,7 @@ fun TracerouteScreen(
         outcome = RunOutcome.Found.takeIf { state.hasReport() && state.finished },
     ) {
         item(key = "form") {
-            Column(ToolInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormColumn(ToolInset.padding(bottom = 22.dp)) {
                 WithHostsUsedLast(
                     memory = viewModel.memory,
                     value = state.host,
@@ -215,21 +218,14 @@ fun TracerouteScreen(
                         clearable = true,
                     )
                 }
-                if (state.running) {
-                    PrimaryButton(
-                        text = stringResource(R.string.action_stop),
-                        onClick = viewModel::stop,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    PrimaryButton(
-                        text = stringResource(R.string.tool_traceroute_start),
-                        onClick = start,
-                        enabled = state.host.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                state.problem?.takeIf { it != PingProblem.NeedsLocalAccess }?.let { problem ->
+                RunButton(
+                    text = stringResource(R.string.tool_traceroute_start),
+                    isRunning = state.running,
+                    onStart = start,
+                    onStop = viewModel::stop,
+                    enabled = state.host.isNotBlank(),
+                )
+                UnfoldsWith(state.problem?.takeIf { it != PingProblem.NeedsLocalAccess }) { problem ->
                     val message = if (problem == PingProblem.UnknownHost) {
                         R.string.tool_unknown_host
                     } else {
@@ -251,12 +247,13 @@ fun TracerouteScreen(
                     else -> stringResource(R.string.tool_traceroute_stopped)
                 }
                 GroupedSection(
+                    modifier = Modifier.fades(this, animate),
                     header = listOfNotNull(state.target, state.address?.takeIf { it != state.target })
                         .joinToString(" · "),
                     headerAction = { OpenInButton(traceLinks(state.target.orEmpty(), state.address), onOpenLink) },
                     footer = footer,
                 ) {
-                    state.hops.forEach { hop ->
+                    MovingRows(state.hops, rowKey = { it.ttl }) { hop ->
                         val address = hop.address?.hostAddress
                         val times = hop.millis.joinToString("  ") { millis ->
                             millis?.let(resources::millis) ?: resources.getString(R.string.tool_no_answer)

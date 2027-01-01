@@ -91,7 +91,6 @@ internal fun SideSheet(
     ) {
         val density = LocalDensity.current
         val keyboard = rememberSheetKeyboard()
-        val place = remember { SheetPlace() }
         val open = WindowInsets.ime
         val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         val typing by remember(density, open, keyboard) {
@@ -134,12 +133,11 @@ internal fun SideSheet(
                     .focusGroup()
                     // Taps on the panel do not count as "outside".
                     .keepsTaps()
-                    .tellsPlace(place)
                     .semantics { if (name != null) paneTitle = name },
                 shape = SideSheetShape,
                 hazeState = LocalBackdropHazeState.current,
             ) {
-                CompositionLocalProvider(LocalSheetClose provides close, LocalSheetPlace provides place) {
+                CompositionLocalProvider(LocalSheetClose provides close) {
                     Column(Modifier.fillMaxSize().padding(top = if (typing) 6.dp else 18.dp, end = cameraWidth)) {
                         if (title != null) SheetTitle(title, titleStart, small = typing)
                         pinned?.invoke(this)

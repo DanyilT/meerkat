@@ -11,8 +11,10 @@ import com.danyt.meerkat.core.design.DetailSheet
 import com.danyt.meerkat.core.design.FactSection
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.SheetAction
 import com.danyt.meerkat.core.design.SheetNeighbors
+import com.danyt.meerkat.core.design.UnfoldsWith
 import com.danyt.meerkat.core.links.FoundDnsServer
 import com.danyt.meerkat.core.links.LinkRows
 import com.danyt.meerkat.core.links.PortRow
@@ -92,9 +94,9 @@ internal fun DeviceSheet(
         ),
         actions = listOf(
             if (progress != null) {
-                SheetAction(stringResource(R.string.action_stop), AppIcons.Stop, progress, onCancelScan)
+                SheetAction(stringResource(R.string.action_stop), AppIcons.Stop, progress, SCAN, onCancelScan)
             } else {
-                SheetAction(stringResource(R.string.device_scan_ports), AppIcons.Ports, onClick = onScanPorts)
+                SheetAction(stringResource(R.string.device_scan_ports), AppIcons.Ports, null, SCAN, onScanPorts)
             },
         ) + linkActions(if (isMe) emptyList() else mainLinks(links.values.flatten()), dns, onOpen),
     ) {
@@ -103,8 +105,11 @@ internal fun DeviceSheet(
             header = stringResource(R.string.device_open_ports),
             footer = portScan?.let { scanText(it) } ?: stringResource(R.string.device_open_ports_footer),
         ) {
-            if (ports.isEmpty()) GroupedRow(stringResource(R.string.device_no_open_ports))
-            ports.take(MAX_ROWS).forEach { port ->
+            MovingRows(
+                rows = ports.take(MAX_ROWS),
+                rowKey = { it.port to it.protocol },
+                empty = { GroupedRow(stringResource(R.string.device_no_open_ports)) },
+            ) { port ->
                 PortRow(
                     title = portLabel(port.port, port.protocol),
                     service = serviceName(port.port, port.protocol),
@@ -114,9 +119,9 @@ internal fun DeviceSheet(
                     dns = dns.takeIf { port.port == DNS_PORT },
                 )
             }
-            if (ports.size > MAX_ROWS) {
+            UnfoldsWith((ports.size - MAX_ROWS).takeIf { it > 0 }) { more ->
                 GroupedRow(
-                    title = stringResource(R.string.device_more_ports, ports.size - MAX_ROWS),
+                    title = stringResource(R.string.device_more_ports, more),
                     titleColor = AppTheme.colors.accent,
                     onClick = { onOpen(ToolLink.Ports(device.address)) },
                 )
@@ -186,3 +191,6 @@ private fun portLabel(port: Int, protocol: Protocol): String =
 
 /** A device that has every port open is a trap, or broken. The port scanner can list them all. */
 private const val MAX_ROWS = 50
+
+/** The button that scans the ports, and stops that. */
+private const val SCAN = "scan"

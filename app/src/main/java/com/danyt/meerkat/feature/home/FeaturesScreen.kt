@@ -28,6 +28,7 @@ import com.danyt.meerkat.core.design.HoldMenu
 import com.danyt.meerkat.core.design.HoldMenuOption
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.TitleHint
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.design.holdMenuSource
 import com.danyt.meerkat.core.design.rememberHoldMenuState
 import com.danyt.meerkat.core.settings.MainScreen
@@ -82,6 +83,8 @@ private fun FeaturesContent(
     val scrolling = rememberBarVisibility(query)
     val isBarVisible = scrolling.isVisible(list, query)
     val sections = rememberFindings(query.text, sources, places, actions, onQuery = query::fill)
+    val found = rememberFound(sections, query.isActive)
+    val animate = AppTheme.animationsEnabled
     val behind = rememberHazeState()
     val focus = LocalFocusManager.current
     val bar = @Composable { modifier: Modifier ->
@@ -120,9 +123,13 @@ private fun FeaturesContent(
         ) {
             if (state.searchBar == SearchBarPlace.Top) searchBarRoom(state.searchBar)
             if (query.isActive) {
-                findingItems(sections)
+                findingItems(found, animate)
             } else {
-                item(key = "tools") { GroupedSection { state.items.forEach { ToolRow(it, actions.onOpen) } } }
+                item(key = "tools") {
+                    GroupedSection(Modifier.fades(this, animate)) {
+                        state.items.forEach { ToolRow(it, actions.onOpen) }
+                    }
+                }
             }
             if (state.searchBar == SearchBarPlace.Bottom) searchBarRoom(state.searchBar)
         }

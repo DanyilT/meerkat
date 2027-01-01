@@ -1,15 +1,5 @@
 package com.danyt.meerkat.core.design
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,12 +33,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,7 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp as lerpFloat
 import com.danyt.meerkat.R
@@ -92,27 +86,20 @@ fun GroupedSection(
     content: @Composable () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val animate = AppTheme.animationsEnabled
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)) {
         if (header != null || headerAction != null) SectionHeader(header.orEmpty(), help, headerAction)
-        AnimatedVisibility(
-            visible = expanded,
-            enter = if (animate) expandVertically(tween(240)) + fadeIn(tween(240)) else EnterTransition.None,
-            exit = if (animate) shrinkVertically(tween(220)) + fadeOut(tween(160)) else ExitTransition.None,
-        ) {
-            Column {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(SectionShape)
-                        .background(colors.card)
-                        .border(1.dp, colors.outline, SectionShape)
-                        .padding(vertical = 5.dp),
-                ) {
-                    content()
-                }
-                if (footer != null) SectionFooter(footer)
+        Unfolds(expanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(SectionShape)
+                    .background(colors.card)
+                    .border(1.dp, colors.outline, SectionShape)
+                    .padding(vertical = RowsEdge),
+            ) {
+                content()
             }
+            UnfoldsWith(footer) { SectionFooter(it) }
         }
     }
 }
@@ -156,72 +143,137 @@ private fun SectionFooter(text: String) {
  *
  * @param key names the section among the list's items.
  * @param rows what the rows are about. Nothing is shown, not even the [header], when there are none.
- * @param rowKey what identifies a row, where rows can come in between: a finger on one then stays on that one.
  * @param headerAction an optional small control at the right end of the header line, such as a [HeaderButton].
  */
 fun <T> LazyListScope.groupedItems(
     key: String,
-    rows: List<T>,
-    rowKey: (T) -> Any,
+    rows: ComingRows<T>,
     header: (@Composable () -> String)? = null,
     footer: (@Composable () -> String)? = null,
     headerAction: (@Composable () -> Unit)? = null,
     row: @Composable (T) -> Unit,
 ) {
-    if (rows.isEmpty()) return
-    if (header != null || headerAction != null) {
-        item(key = "$key-header") {
-            Box(SectionInset) { SectionHeader(header?.invoke().orEmpty(), help = null, headerAction) }
+    if (rows.isGone) return
+    val around = rows.around(AroundRows(header, footer, headerAction))
+    val shown = rows.shown
+    item(key = "$key-top") {
+        ComingItem(rows.frame, SectionInset) {
+            if (around.header != null || around.headerAction != null) {
+                SectionHeader(around.header?.invoke().orEmpty(), help = null, around.headerAction)
+            }
+            CardSlice(above = { 0f }, below = { shown.heightFrom(0, it) + RowsEdge.toPx() }) {
+                Spacer(Modifier.height(RowsEdge))
+            }
         }
     }
-    itemsIndexed(rows, key = { _, it -> "$key-${rowKey(it)}" }, contentType = { _, _ -> key }) { index, it ->
-        CardSlice(SectionInset, isFirst = index == 0, isLast = index == rows.lastIndex, edge = 5.dp) { row(it) }
+    itemsIndexed(shown, key = { _, it -> "$key-${it.key}" }, contentType = { _, _ -> key }) { index, it ->
+        CardSlice(
+            modifier = SectionInset,
+            above = { enough -> shown.heightUpTo(index, enough) + RowsEdge.toPx() },
+            below = { enough -> shown.heightFrom(index + 1, enough) + RowsEdge.toPx() },
+            share = { rows.frame.share },
+        ) { ComingItem(it) { row(it.item) } }
     }
     item(key = "$key-end") {
-        Column(SectionInset.padding(bottom = 22.dp)) { footer?.let { SectionFooter(it()) } }
+        Column(Modifier.folded({ rows.frame.share }).then(SectionInset).padding(bottom = 22.dp)) {
+            CardSlice(above = { shown.heightUpTo(shown.size, it) + RowsEdge.toPx() }, below = { 0f }) {
+                Spacer(Modifier.height(RowsEdge))
+            }
+            around.footer?.let { SectionFooter(it()) }
+        }
     }
 }
 
+/** What [groupedItems] have around the rows. */
+private class AroundRows(
+    val header: (@Composable () -> String)?,
+    val footer: (@Composable () -> String)?,
+    val headerAction: (@Composable () -> Unit)?,
+)
+
+/** How high the rows before [index] are, in pixels, or something above [enough]. */
+private fun List<ComingRow<*>>.heightUpTo(index: Int, enough: Float): Float {
+    var height = 0f
+    var at = minOf(index, size) - 1
+    while (at >= 0 && height < enough) height += this[at--].height
+    return height
+}
+
+/** How high the rows from [index] on are, in pixels, or something above [enough]. */
+private fun List<ComingRow<*>>.heightFrom(index: Int, enough: Float): Float {
+    var height = 0f
+    var at = index
+    while (at < size && height < enough) height += this[at++].height
+    return height
+}
+
+/** The space above the first row of a card and below the last one. */
+private val RowsEdge = 5.dp
 private val SectionInset = Modifier.padding(horizontal = 16.dp)
 private val Heading = Modifier.semantics { heading() }
 
+/** One row's part of a card in a lazy list whose rows stay as they are. */
+@Composable
+internal fun CardSlice(modifier: Modifier, isFirst: Boolean, isLast: Boolean, content: @Composable () -> Unit) =
+    CardSlice(
+        modifier = modifier,
+        above = { if (isFirst) 0f else it },
+        below = { if (isLast) 0f else it },
+        content = content,
+    )
+
 /**
- * One row's part of a card in a lazy list. Together the slices look like one card with one outline.
+ * A part of a card that is made of many, one below the other, as the rows in a lazy list. Together they look like one
+ * card with one outline, also while some of them unfold.
  *
- * @param edge the space above the first row and below the last one.
+ * @param above how high all is that the card has above this part, in pixels, and [below] what it has below. They get
+ *   how much is enough: beyond the corners it makes no difference.
+ * @param share how much of the card as a whole is to be seen, from 0 to 1.
  */
 @Composable
-internal fun CardSlice(
-    modifier: Modifier,
-    isFirst: Boolean,
-    isLast: Boolean,
-    edge: Dp = 0.dp,
+private fun CardSlice(
+    above: Density.(enough: Float) -> Float,
+    below: Density.(enough: Float) -> Float,
+    modifier: Modifier = Modifier,
+    share: () -> Float = { 1f },
     content: @Composable () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val top = if (isFirst) Corners.Card else 0.dp
-    val bottom = if (isLast) Corners.Card else 0.dp
     Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
-            .background(colors.card)
-            .drawWithContent {
-                drawContent()
-                // The whole card's outline, of which only the part on this slice is seen.
-                val radius = Corners.Card.toPx()
-                val width = 1.dp.toPx()
-                val start = if (isFirst) width / 2 else -radius * 2
-                val end = if (isLast) size.height - width / 2 else size.height + radius * 2
-                drawRoundRect(
-                    color = colors.outline,
-                    topLeft = Offset(width / 2, start),
-                    size = Size(size.width - width, end - start),
-                    cornerRadius = CornerRadius(radius - width / 2),
-                    style = Stroke(width),
-                )
+        modifier.fillMaxWidth().drawWithCache {
+            val path = Path()
+            val line = 1.dp.toPx()
+            val enough = Corners.Card.toPx() * 2
+            onDrawWithContent {
+                val over = above(enough).coerceAtMost(enough)
+                val under = below(enough).coerceAtMost(enough)
+                val whole = over + size.height + under
+                // A card that has nearly folded away has no room for its corners.
+                val radius = Corners.Card.toPx().coerceAtMost(whole / 2)
+                val fill = colors.card.copy(alpha = colors.card.alpha * share())
+                val outline = colors.outline.copy(alpha = colors.outline.alpha * share())
+                if (over >= radius && under >= radius) {
+                    drawRect(fill)
+                    drawContent()
+                    drawRect(outline, size = Size(line, size.height))
+                    drawRect(outline, Offset(size.width - line, 0f), Size(line, size.height))
+                    return@onDrawWithContent
+                }
+                path.rewind()
+                path.addRoundRect(RoundRect(0f, -over, size.width, size.height + under, CornerRadius(radius)))
+                clipRect {
+                    drawPath(path, fill)
+                    clipPath(path) { this@onDrawWithContent.drawContent() }
+                    drawRoundRect(
+                        color = outline,
+                        topLeft = Offset(line / 2, line / 2 - over),
+                        size = Size(size.width - line, (whole - line).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius((radius - line / 2).coerceAtLeast(0f)),
+                        style = Stroke(line),
+                    )
+                }
             }
-            .padding(top = if (isFirst) edge else 0.dp, bottom = if (isLast) edge else 0.dp),
+        },
     ) { content() }
 }
 
@@ -433,11 +485,7 @@ fun AppSwitch(
     enabled: Boolean = true,
 ) {
     val colors = AppTheme.colors
-    val position by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = if (AppTheme.animationsEnabled) tween(170) else snap(),
-        label = "switch",
-    )
+    val position by glidingTo(if (checked) 1f else 0f)
     val toggle = if (onCheckedChange != null) {
         Modifier.toggleable(
             value = checked,

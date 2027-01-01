@@ -20,12 +20,14 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.Hairline
 import com.danyt.meerkat.core.design.HeaderButton
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SheetAction
 import com.danyt.meerkat.core.design.SheetNeighbors
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.UnfoldsWith
 import com.danyt.meerkat.core.design.agoText
-import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.design.rememberNow
 import com.danyt.meerkat.core.nearby.WifiBand
@@ -61,82 +63,59 @@ internal fun LazyListScope.wifiItems(
     chart: ChartChoice,
 ) {
     if (!state.supported) {
-        item(key = "wifi-none") {
-            EmptyState(
-                title = stringResource(R.string.nearby_wifi_unsupported),
-                modifier = Modifier.animated(this, animate),
-            )
-        }
+        part("wifi-none", animate) { EmptyState(stringResource(R.string.nearby_wifi_unsupported)) }
         return
     }
     if (!state.permitted) {
-        item(key = "wifi-permission") {
-            PermissionPrompt(
-                text = stringResource(R.string.nearby_wifi_permission),
-                onAllow = actions.onAllow,
-                modifier = Modifier.animated(this, animate),
-            )
+        part("wifi-permission", animate) {
+            PermissionPrompt(text = stringResource(R.string.nearby_wifi_permission), onAllow = actions.onAllow)
         }
         return
     }
-    if (!state.canScan) {
-        item(key = "wifi-off") {
-            SettingsPrompt(
-                text = stringResource(R.string.nearby_wifi_off),
-                button = stringResource(R.string.nearby_open_wifi_settings),
-                onClick = { actions.onOpenSettings(Settings.ACTION_WIFI_SETTINGS) },
-                modifier = Modifier.padding(bottom = 16.dp).animated(this, animate),
-            )
-        }
+    part("wifi-off", animate, visible = !state.canScan) {
+        SettingsPrompt(
+            text = stringResource(R.string.nearby_wifi_off),
+            button = stringResource(R.string.nearby_open_wifi_settings),
+            onClick = { actions.onOpenSettings(Settings.ACTION_WIFI_SETTINGS) },
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
     }
-    if (state.locationNeeded) {
-        item(key = "wifi-location") {
-            SettingsPrompt(
-                text = stringResource(R.string.nearby_wifi_location),
-                button = stringResource(R.string.nearby_open_location_settings),
-                onClick = { actions.onOpenSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
-                modifier = Modifier.padding(bottom = 16.dp).animated(this, animate),
-            )
-        }
+    part("wifi-location", animate, visible = state.locationNeeded) {
+        SettingsPrompt(
+            text = stringResource(R.string.nearby_wifi_location),
+            button = stringResource(R.string.nearby_open_location_settings),
+            onClick = { actions.onOpenSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
     }
-    item(key = "wifi-scan") {
+    part("wifi-scan", animate) {
         PrimaryButton(
             text = stringResource(if (state.scanning) R.string.nearby_scanning else R.string.nearby_scan),
             onClick = actions.onScan,
             enabled = !state.scanning && state.canScan,
-            modifier = NearbyInset.fillMaxWidth().padding(bottom = 16.dp).animated(this, animate),
+            modifier = NearbyInset.fillMaxWidth().padding(bottom = 16.dp),
         )
     }
-    if (!state.scanPermitted) {
-        item(key = "wifi-scan-permission") {
-            Note(
-                text = stringResource(R.string.nearby_wifi_scan_location),
-                modifier = NearbyInset.padding(bottom = 16.dp).animated(this, animate),
-            )
-        }
+    part("wifi-scan-permission", animate, visible = !state.scanPermitted) {
+        Note(stringResource(R.string.nearby_wifi_scan_location), NearbyInset.padding(bottom = 16.dp))
     }
-    if (state.refused) {
-        item(key = "wifi-refused") {
-            Note(
-                text = stringResource(R.string.nearby_wifi_refused),
-                modifier = NearbyInset.padding(bottom = 16.dp).animated(this, animate),
-            )
-        }
+    part("wifi-refused", animate, visible = state.refused) {
+        Note(stringResource(R.string.nearby_wifi_refused), NearbyInset.padding(bottom = 16.dp))
     }
-    if ((if (state.filter.applyToChart) state.shown else state.networks).isNotEmpty()) {
-        item(key = "wifi-channels") {
+    part("wifi-channels", animate) {
+        val charted = if (state.filter.applyToChart) state.shown else state.networks
+        UnfoldsWith(charted.ifEmpty { null }) { networks ->
             ChannelsSection(
-                networks = if (state.filter.applyToChart) state.shown else state.networks,
+                networks = networks,
                 filtered = state.filter.applyToChart && state.filter.isActive,
                 pickedBand = chart.band,
                 onPickBand = chart.onPickBand,
                 fold = chart.fold,
                 onSelect = actions.onSelect,
-                modifier = Modifier.animated(this, animate),
             )
         }
     }
-    item(key = "wifi-list") {
+    part("wifi-list", animate) {
         val resources = LocalResources.current
         val copy = rememberCopyText()
         val rows = remember(state) { state.rows() }
@@ -146,7 +125,6 @@ internal fun LazyListScope.wifiItems(
         val now = rememberNow()
         val points = state.shown.size
         GroupedSection(
-            modifier = Modifier.animated(this, animate),
             header = listOfNotNull(
                 if (state.filter.isActive) {
                     resources.getQuantityString(R.plurals.nearby_wifi_count_filtered, total, count, total)
@@ -166,14 +144,10 @@ internal fun LazyListScope.wifiItems(
             },
             footer = state.updatedAt?.let { stringResource(R.string.nearby_updated, agoText(it, now)) },
         ) {
-            if (state.shown.isEmpty()) {
-                val empty = if (state.networks.isEmpty()) R.string.nearby_wifi_empty else R.string.nearby_filter_none
-                GroupedRow(stringResource(empty), titleColor = AppTheme.colors.secondaryLabel)
-            }
             // Set apart like this device in the LAN scanner.
             val connected = state.connection
             val (mine, others) = rows.partition { it.isConnected }
-            mine.forEach { (network) ->
+            MovingRows(mine, rowKey = { it.key }) { (network) ->
                 GroupedRow(
                     title = resources.networkName(network),
                     titleNote = stringResource(R.string.nearby_wifi_connected),
@@ -189,10 +163,10 @@ internal fun LazyListScope.wifiItems(
                     onLongClick = { copy(network.bssid) },
                 )
             }
-            if (mine.isNotEmpty() && others.isNotEmpty()) {
+            Unfolds(mine.isNotEmpty() && others.isNotEmpty()) {
                 Hairline(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             }
-            others.forEach { (network, points) ->
+            MovingRows(others, rowKey = { it.key }) { (network, points) ->
                 val more = resources.getQuantityString(R.plurals.nearby_wifi_access_points, points, points)
                 GroupedRow(
                     title = resources.networkName(network),
@@ -203,6 +177,10 @@ internal fun LazyListScope.wifiItems(
                     onClick = { actions.onSelect(network.bssid) },
                     onLongClick = { copy(network.bssid) },
                 )
+            }
+            val empty = if (state.networks.isEmpty()) R.string.nearby_wifi_empty else R.string.nearby_filter_none
+            UnfoldsWith(empty.takeIf { rows.isEmpty() }) {
+                GroupedRow(stringResource(it), titleColor = AppTheme.colors.secondaryLabel)
             }
         }
     }

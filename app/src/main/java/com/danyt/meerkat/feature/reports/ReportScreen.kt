@@ -1,14 +1,6 @@
 package com.danyt.meerkat.feature.reports
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +28,7 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.Note
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.design.dataTableItems
 import com.danyt.meerkat.core.design.rememberColumnWidths
@@ -140,7 +133,6 @@ private class ReportActions(
 @Composable
 private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: ReportActions) {
     val report = state.report
-    val animate = AppTheme.animationsEnabled
     val copy = rememberCopyText()
     val widths = rememberColumnWidths(report?.columns.orEmpty(), report?.rows.orEmpty())
     // While editing, the large title follows what is typed.
@@ -164,19 +156,8 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
         }
         // The notes under the title, which turn into the title and notes fields in edit mode.
         item(key = "head") {
-            AnimatedContent(
-                targetState = edit != null,
-                transitionSpec = {
-                    if (animate) {
-                        (fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)))
-                            .using(SizeTransform(clip = false) { _, _ -> tween(220) })
-                    } else {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    }
-                },
-                label = "reportHead",
-            ) { editing ->
-                if (editing && edit != null) {
+            Swap(edit, key = { it != null }) { edit ->
+                if (edit != null) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -205,9 +186,6 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
                         color = AppTheme.colors.secondaryLabel,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 18.dp),
                     )
-                } else {
-                    // Keeps the animation anchored when there are no notes to show.
-                    Row(Modifier.fillMaxWidth()) {}
                 }
             }
         }
@@ -247,19 +225,7 @@ private fun ReportContent(state: ReportUiState, edit: ReportEdit?, actions: Repo
 /** The top-right buttons. The normal set and the edit-mode set cross-fade when edit mode starts or ends. */
 @Composable
 private fun ReportBarButtons(editing: Boolean, enabled: Boolean, canSave: Boolean, actions: ReportActions) {
-    val animate = AppTheme.animationsEnabled
-    AnimatedContent(
-        targetState = editing,
-        transitionSpec = {
-            if (animate) {
-                fadeIn(tween(200)) togetherWith fadeOut(tween(120))
-            } else {
-                EnterTransition.None togetherWith ExitTransition.None
-            }
-        },
-        contentAlignment = Alignment.CenterEnd,
-        label = "reportActions",
-    ) { inEditMode ->
+    Swap(editing, alignment = Alignment.CenterEnd, resizes = false) { inEditMode ->
         Row {
             if (inEditMode) {
                 IconButton(AppIcons.Close, stringResource(R.string.report_edit_cancel), actions.onCancelEdit)

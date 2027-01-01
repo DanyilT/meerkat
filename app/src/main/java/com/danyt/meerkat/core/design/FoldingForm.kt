@@ -1,19 +1,9 @@
 package com.danyt.meerkat.core.design
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -41,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
 
@@ -76,23 +65,11 @@ fun FoldingForm(
     isOpen: Boolean,
     onToggle: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    form: @Composable ColumnScope.() -> Unit,
+    form: @Composable () -> Unit,
 ) {
-    val animate = AppTheme.animationsEnabled
-    val fold = tween<IntSize>(FOLD_MILLIS)
-    val enter = if (animate) expandVertically(fold) + fadeIn(tween(FOLD_MILLIS)) else EnterTransition.None
-    val exit = if (animate) shrinkVertically(fold) + fadeOut(tween(FOLD_MILLIS / 2)) else ExitTransition.None
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        AnimatedVisibility(visible = summary != null, enter = enter, exit = exit) {
-            if (summary != null) RunCard(summary, isOpen, onToggle, Modifier.padding(bottom = 14.dp))
-        }
-        AnimatedVisibility(visible = summary == null || isOpen, enter = enter, exit = exit) {
-            Column(
-                modifier = Modifier.padding(bottom = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                content = form,
-            )
-        }
+        UnfoldsWith(summary) { RunCard(it, isOpen, onToggle, Modifier.padding(bottom = 14.dp)) }
+        Unfolds(summary == null || isOpen) { FormColumn(Modifier.padding(bottom = 22.dp), content = form) }
     }
 }
 
@@ -100,12 +77,7 @@ fun FoldingForm(
 @Composable
 private fun RunCard(summary: RunSummary, isOpen: Boolean, onToggle: (() -> Unit)?, modifier: Modifier) {
     val colors = AppTheme.colors
-    val animate = AppTheme.animationsEnabled
-    val turned by animateFloatAsState(
-        targetValue = if (isOpen) 180f else 0f,
-        animationSpec = if (animate) tween(FOLD_MILLIS) else snap(),
-        label = "chevron",
-    )
+    val turned by glidingTo(if (isOpen) 180f else 0f)
     val click = if (onToggle != null) {
         val label = stringResource(if (isOpen) R.string.form_close else R.string.form_open)
         Modifier.unfolds(isOpen, onToggle).clickable(onClickLabel = label, role = Role.Button, onClick = onToggle)
@@ -125,11 +97,11 @@ private fun RunCard(summary: RunSummary, isOpen: Boolean, onToggle: (() -> Unit)
             .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         // The title and the chevron behind it.
         needed = rememberTextWidth(summary.title, title) + ChevronGap + ChevronSize,
-        // With the form open, its own button starts the next run.
-        action = if (isOpen) {
-            null
-        } else {
-            { CompactButton(summary.action, summary.onAction, outlined = summary.progress != null) }
+        action = {
+            // With the form open, its own button starts the next run.
+            Swap(isOpen, alignment = Alignment.CenterEnd, resizes = false) { open ->
+                if (!open) CompactButton(summary.action, summary.onAction, outlined = summary.progress != null)
+            }
         },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -164,27 +136,27 @@ private fun RunCard(summary: RunSummary, isOpen: Boolean, onToggle: (() -> Unit)
 @Composable
 private fun WithAction(
     needed: Dp,
-    action: (@Composable () -> Unit)?,
+    action: @Composable () -> Unit,
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) = Layout(
     content = {
         Column(content = content)
-        action?.invoke()
+        Box { action() }
     },
     modifier = modifier,
 ) { measurables, constraints ->
     val gap = ActionGap.roundToPx()
     val width = constraints.maxWidth
-    val button = measurables.getOrNull(1)?.measure(Constraints(maxWidth = width))
-    val beside = width - (button?.let { it.width + gap } ?: 0)
+    val button = measurables[1].measure(Constraints(maxWidth = width))
+    val beside = if (button.width == 0) width else width - button.width - gap
     val fits = beside >= needed.roundToPx()
     val text = measurables[0].measure(Constraints(maxWidth = if (fits) beside else width))
-    val stacked = if (fits) 0 else button?.height ?: 0
-    val height = maxOf(constraints.minHeight, text.height + stacked, if (fits) button?.height ?: 0 else 0)
+    val stacked = if (fits) 0 else button.height
+    val height = maxOf(constraints.minHeight, text.height + stacked, if (fits) button.height else 0)
     layout(width, height) {
         text.place(0, (height - text.height - stacked) / 2)
-        button?.place(width - button.width, if (fits) (height - button.height) / 2 else height - button.height)
+        button.place(width - button.width, if (fits) (height - button.height) / 2 else height - button.height)
     }
 }
 
@@ -215,14 +187,13 @@ private val CardShape = RoundedCornerShape(Corners.Card)
 private val ChevronGap = 6.dp
 private val ChevronSize = 15.dp
 private val ActionGap = 12.dp
-private const val FOLD_MILLIS = 240
 
 @Preview(widthDp = 380)
 @Composable
 private fun FoldingFormPreview() {
     AppTheme {
         Column(Modifier.background(AppTheme.colors.background).padding(vertical = 16.dp)) {
-            val form: @Composable ColumnScope.() -> Unit = {
+            val form: @Composable () -> Unit = {
                 TextField("192.168.1.0/24", onValueChange = {}, label = "Target")
                 PrimaryButton("Scan", onClick = {}, modifier = Modifier.fillMaxWidth())
             }

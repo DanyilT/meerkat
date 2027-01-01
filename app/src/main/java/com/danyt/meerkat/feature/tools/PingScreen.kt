@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -32,17 +33,23 @@ import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
-import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunButton
 import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.StatRow
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.UnfoldsWith
+import com.danyt.meerkat.core.design.fades
+import com.danyt.meerkat.core.design.glidingTo
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
@@ -228,6 +235,7 @@ fun PingScreen(
     }
     val intro = rememberIntro(intros, IntroKeys.PING)
     var showReport by remember { mutableStateOf(false) }
+    val animate = AppTheme.animationsEnabled
     AppScaffold(
         title = stringResource(R.string.tool_ping_title),
         onTitleClick = onBack,
@@ -236,7 +244,7 @@ fun PingScreen(
         outcome = RunOutcome.Found.takeIf { state.hasReport() && state.isFinished },
     ) {
         item(key = "form") {
-            Column(ToolInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormColumn(ToolInset.padding(bottom = 22.dp)) {
                 WithHostsUsedLast(viewModel.memory, state.host, viewModel::setHost, fits = { it is ToolLink.Ping }) {
                     TextField(
                         value = state.host,
@@ -258,7 +266,7 @@ fun PingScreen(
                     selectedIndex = state.mode.ordinal,
                     onSelected = { if (!state.running) viewModel.setMode(PingMode.entries[it]) },
                 )
-                if (state.mode == PingMode.Tcp) {
+                Unfolds(state.mode == PingMode.Tcp) {
                     TextField(
                         value = state.port,
                         onValueChange = viewModel::setPort,
@@ -276,24 +284,17 @@ fun PingScreen(
                     selectedIndex = state.count.ordinal,
                     onSelected = { if (!state.running) viewModel.setCount(PingCount.entries[it]) },
                 )
-                if (state.running) {
-                    PrimaryButton(
-                        text = stringResource(R.string.action_stop),
-                        onClick = viewModel::stop,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    PrimaryButton(
-                        text = stringResource(R.string.tool_ping_start),
-                        onClick = start,
-                        enabled = with(viewModel) { state.canStart },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                state.problem?.takeIf { it != PingProblem.NeedsLocalAccess }?.let { problem ->
+                RunButton(
+                    text = stringResource(R.string.tool_ping_start),
+                    isRunning = state.running,
+                    onStart = start,
+                    onStop = viewModel::stop,
+                    enabled = with(viewModel) { state.canStart },
+                )
+                UnfoldsWith(state.problem?.takeIf { it != PingProblem.NeedsLocalAccess }) { problem ->
                     Note(stringResource(problem.message))
                 }
-                if (state.mode == PingMode.Tcp) Note(stringResource(R.string.tool_ping_tcp_note))
+                Unfolds(state.mode == PingMode.Tcp) { Note(stringResource(R.string.tool_ping_tcp_note)) }
             }
         }
         if (state.replies.isNotEmpty()) {
@@ -303,6 +304,7 @@ fun PingScreen(
                 val timeOrNone = { millis: Double? -> millis?.let(resources::millis) ?: none }
                 val links = hostLinks(state.target.orEmpty(), state.address).filterNot { it is ToolLink.Ping }
                 GroupedSection(
+                    modifier = Modifier.fades(this, animate),
                     header = listOfNotNull(state.target, state.address?.takeIf { it != state.target })
                         .joinToString(" · "),
                     headerAction = { OpenInButton(links, onOpenLink) },
@@ -333,9 +335,10 @@ fun PingScreen(
                 }
             }
             item(key = "replies") {
-                GroupedSection(header = stringResource(R.string.tool_ping_replies)) {
+                GroupedSection(Modifier.fades(this, animate), header = stringResource(R.string.tool_ping_replies)) {
                     // Newest first; a long run shows its latest replies.
-                    state.replies.asReversed().take(SHOWN_REPLIES).forEach { reply ->
+                    val replies = state.replies.asReversed().take(SHOWN_REPLIES)
+                    MovingRows(replies, rowKey = { it.sequence }) { reply ->
                         GroupedRow(
                             title = stringResource(R.string.tool_ping_sequence, reply.sequence),
                             value = when {
@@ -382,19 +385,25 @@ private val PingProblem.message: Int
 @Composable
 private fun PingChart(replies: List<PingReply>) {
     val colors = AppTheme.colors
-    val shown = replies.takeLast(CHART_BARS)
-    val top = (shown.mapNotNull { it.millis }.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
+    // One more than there is room for, as that is only on its way out at first.
+    val shown = replies.takeLast(CHART_BARS + 1)
+    val longest = (shown.takeLast(CHART_BARS).mapNotNull { it.millis }.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
+    // A new bar pushes the others on, and one that is longer than all of them makes them shorter.
+    val latest = shown.lastOrNull()?.sequence ?: 0
+    val seen by glidingTo(latest.toFloat())
+    val top by glidingTo(longest.toFloat())
     val description = stringResource(R.string.tool_ping_chart)
     Canvas(
         Modifier
             .fillMaxWidth()
             .height(96.dp)
+            .clipToBounds()
             .semantics { contentDescription = description },
     ) {
         val slot = size.width / CHART_BARS
         val bar = (slot * 0.7f).coerceAtLeast(1f)
         shown.forEachIndexed { index, reply ->
-            val x = size.width - (shown.size - index) * slot + (slot - bar) / 2
+            val x = size.width - (shown.size - index - (latest - seen)) * slot + (slot - bar) / 2
             val millis = reply.millis
             if (millis == null) {
                 drawRoundRect(colors.destructive, Offset(x, size.height - 6f), Size(bar, 6f), CornerRadius(2f))

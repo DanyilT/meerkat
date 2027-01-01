@@ -1,12 +1,10 @@
 package com.danyt.meerkat.feature.nearby
 
 import android.provider.Settings
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -20,12 +18,13 @@ import com.danyt.meerkat.core.design.FactSection
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.RangeDiagram
 import com.danyt.meerkat.core.design.RangePoint
 import com.danyt.meerkat.core.design.RangeRing
 import com.danyt.meerkat.core.design.SheetNeighbors
+import com.danyt.meerkat.core.design.UnfoldsWith
 import com.danyt.meerkat.core.design.agoText
-import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.design.rememberNow
 import com.danyt.meerkat.core.design.stableAngle
@@ -61,72 +60,58 @@ internal fun LazyListScope.cellItems(
 ) {
     when (val reading = state.reading) {
         // Asking the modem takes a moment; a centred spinner shows it is on its way.
-        null -> item(key = "cell-loading") {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(top = 48.dp).animated(this, animate),
-                contentAlignment = Alignment.Center,
-            ) {
-                LoadingIndicator()
-            }
+        null -> part("cell-loading", animate) {
+            LoadingIndicator(Modifier.fillMaxWidth().padding(top = 48.dp))
         }
-        CellReading.Unsupported -> item(key = "cell-none") {
-            EmptyState(
-                title = stringResource(R.string.nearby_cell_unsupported),
-                modifier = Modifier.animated(this, animate),
-            )
+        CellReading.Unsupported -> part("cell-none", animate) {
+            EmptyState(stringResource(R.string.nearby_cell_unsupported))
         }
-        CellReading.NoPermission -> item(key = "cell-permission") {
-            PermissionPrompt(
-                text = stringResource(R.string.nearby_cell_permission),
-                onAllow = actions.onAllow,
-                modifier = Modifier.animated(this, animate),
-            )
+        CellReading.NoPermission -> part("cell-permission", animate) {
+            PermissionPrompt(text = stringResource(R.string.nearby_cell_permission), onAllow = actions.onAllow)
         }
-        CellReading.LocationOff -> item(key = "cell-location") {
+        CellReading.LocationOff -> part("cell-location", animate) {
             SettingsPrompt(
                 text = stringResource(R.string.nearby_cell_location),
                 button = stringResource(R.string.nearby_open_location_settings),
                 onClick = { actions.onOpenSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
-                modifier = Modifier.animated(this, animate),
             )
         }
         is CellReading.Cells -> {
             val (serving, neighbours) = reading.cells.partition { it.registered }
-            if (reading.cells.isNotEmpty()) {
-                item(key = "cell-diagram") {
-                    CellDiagram(reading.cells, mapFold, Modifier.animated(this, animate), actions.onSelect)
-                }
+            part("cell-diagram", animate) {
+                UnfoldsWith(reading.cells.ifEmpty { null }) { cells -> CellDiagram(cells, mapFold, actions.onSelect) }
             }
-            item(key = "cell-serving") {
+            part("cell-serving", animate) {
                 // The clock is read here, not for the whole screen, so only this footer redraws every second.
                 val now = rememberNow()
                 GroupedSection(
-                    modifier = Modifier.animated(this, animate),
                     header = stringResource(R.string.nearby_cell_serving),
                     footer = listOfNotNull(
                         stringResource(R.string.nearby_cell_two_sims).takeIf { serving.size > 1 },
                         state.updatedAt?.let { stringResource(R.string.nearby_updated, agoText(it, now)) },
                     ).joinToString("\n").ifEmpty { null },
                 ) {
-                    if (serving.isEmpty()) {
-                        GroupedRow(
-                            title = stringResource(R.string.nearby_cell_empty),
-                            titleColor = AppTheme.colors.secondaryLabel,
-                        )
-                    }
-                    serving.forEach { cell -> CellRow(cell) { actions.onSelect(cell.selectionKey()) } }
+                    MovingRows(
+                        rows = serving,
+                        rowKey = { it.selectionKey() },
+                        empty = {
+                            GroupedRow(
+                                title = stringResource(R.string.nearby_cell_empty),
+                                titleColor = AppTheme.colors.secondaryLabel,
+                            )
+                        },
+                    ) { cell -> CellRow(cell) { actions.onSelect(cell.selectionKey()) } }
                 }
             }
-            if (neighbours.isNotEmpty()) {
-                item(key = "cell-neighbours") {
-                    // Neighbours are read with the cell in use, every few seconds.
-                    val now = rememberNow()
-                    GroupedSection(
-                        modifier = Modifier.animated(this, animate),
-                        header = stringResource(R.string.nearby_cell_neighbours),
-                        footer = state.updatedAt?.let { stringResource(R.string.nearby_updated, agoText(it, now)) },
-                    ) {
-                        neighbours.forEach { cell -> CellRow(cell) { actions.onSelect(cell.selectionKey()) } }
+            part("cell-neighbours", animate, visible = neighbours.isNotEmpty()) {
+                // Neighbours are read with the cell in use, every few seconds.
+                val now = rememberNow()
+                GroupedSection(
+                    header = stringResource(R.string.nearby_cell_neighbours),
+                    footer = state.updatedAt?.let { stringResource(R.string.nearby_updated, agoText(it, now)) },
+                ) {
+                    MovingRows(neighbours, rowKey = { it.selectionKey() }) { cell ->
+                        CellRow(cell) { actions.onSelect(cell.selectionKey()) }
                     }
                 }
             }
@@ -181,7 +166,6 @@ internal fun CellDetails(cell: CellTower, onDismiss: () -> Unit, neighbors: Shee
 private fun CellDiagram(
     cells: List<CellTower>,
     fold: Fold,
-    modifier: Modifier,
     onSelect: (key: String) -> Unit,
 ) {
     val resources = LocalResources.current
@@ -204,7 +188,6 @@ private fun CellDiagram(
         )
     }
     GroupedSection(
-        modifier = modifier,
         header = stringResource(R.string.nearby_cell_map),
         footer = stringResource(R.string.nearby_cell_map_hint),
         expanded = !fold.folded,

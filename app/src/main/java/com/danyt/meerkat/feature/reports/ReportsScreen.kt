@@ -27,6 +27,7 @@ import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
@@ -137,7 +138,7 @@ private fun ReportsContent(
                             header = stringResource(kind.label),
                             footer = if (kind == last) stringResource(R.string.reports_footer) else null,
                         ) {
-                            kindReports.forEach { report ->
+                            MovingRows(kindReports, rowKey = { it.id }) { report ->
                                 GroupedRow(
                                     title = report.displayTitle,
                                     subtitle = formatReportDate(report.createdAt),

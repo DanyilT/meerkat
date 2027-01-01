@@ -33,6 +33,7 @@ import com.danyt.meerkat.core.design.AppPane
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HideFromScreenshots
@@ -43,8 +44,12 @@ import com.danyt.meerkat.core.design.KeepScreenOn
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunButton
 import com.danyt.meerkat.core.design.SecondaryButton
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.UnfoldsWith
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroHandle
 import com.danyt.meerkat.core.help.IntroKeys
@@ -173,19 +178,16 @@ private fun TelnetForm(
         }
         item(key = "options") { TypingOptions(state.options, viewModel::setOptions, enabled = !connecting) }
         item(key = "connect") {
-            Column(ToolInset, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (connecting) {
-                    PrimaryButton(stringResource(R.string.action_stop), viewModel::disconnect, Modifier.fillMaxWidth())
-                    Note(state.connectingText())
-                } else {
-                    PrimaryButton(
-                        text = stringResource(R.string.tool_connect),
-                        onClick = onConnect,
-                        enabled = state.canConnect,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                state.problem?.let { Note(stringResource(it.message)) }
+            FormColumn(ToolInset) {
+                RunButton(
+                    text = stringResource(R.string.tool_connect),
+                    isRunning = connecting,
+                    onStart = onConnect,
+                    onStop = viewModel::disconnect,
+                    enabled = state.canConnect,
+                )
+                Unfolds(connecting) { Note(state.connectingText()) }
+                UnfoldsWith(state.problem) { Note(stringResource(it.message)) }
                 Note(stringResource(R.string.tool_telnet_warning), icon = AppIcons.Shield)
             }
         }
@@ -232,23 +234,25 @@ private fun TelnetTerminal(
         title = host,
         onTitleClick = leave,
         actions = {
-            if (connected) {
-                IconButton(
-                    icon = AppIcons.Tools,
-                    contentDescription = stringResource(R.string.tool_telnet_options),
-                    onClick = {
-                        // The sheet needs the room.
-                        keyboard?.hide()
-                        showOptions = true
-                    },
-                )
-            } else {
-                IconButton(
-                    icon = AppIcons.Reports,
-                    contentDescription = stringResource(R.string.report_button),
-                    onClick = onReport,
-                    enabled = state.hasReport(),
-                )
+            Swap(connected) { isConnected ->
+                if (isConnected) {
+                    IconButton(
+                        icon = AppIcons.Tools,
+                        contentDescription = stringResource(R.string.tool_telnet_options),
+                        onClick = {
+                            // The sheet needs the room.
+                            keyboard?.hide()
+                            showOptions = true
+                        },
+                    )
+                } else {
+                    IconButton(
+                        icon = AppIcons.Reports,
+                        contentDescription = stringResource(R.string.report_button),
+                        onClick = onReport,
+                        enabled = state.hasReport(),
+                    )
+                }
             }
             IconButton(
                 icon = AppIcons.Close,

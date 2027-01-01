@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -55,8 +56,8 @@ data class RangeRing(val distance: Float, val label: String)
 
 /**
  * A round diagram with this device at the centre and things around it, closer to the centre when nearer or
- * stronger. Labels that would overlap are left out, strongest-placed first. Tapping a point calls [onSelect]
- * with its key.
+ * stronger. Those that change their place glide there. Labels that would overlap are left out, strongest-placed first.
+ * Tapping a point calls [onSelect] with its key.
  */
 @Composable
 fun RangeDiagram(
@@ -67,11 +68,14 @@ fun RangeDiagram(
     onSelect: ((String) -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
-    val measurer = rememberTextMeasurer()
+    // For all of its texts, or each of them would be laid out anew with every step of something that glides.
+    val measurer = rememberTextMeasurer(cacheSize = 64)
     val ringStyle = AppTheme.typography.caption.copy(color = colors.tertiaryLabel)
     val labelStyle = AppTheme.typography.caption.copy(color = colors.label)
     val description = stringResource(R.string.diagram_about)
     val currentPoints by rememberUpdatedState(points)
+    // Where each of them is on its way to its place.
+    val gliding = points.map { point -> key(point.key) { glidingTo(point.distance) to glidingTo(point.angle) } }
     val currentOnSelect by rememberUpdatedState(onSelect)
     Canvas(
         modifier
@@ -120,8 +124,10 @@ fun RangeDiagram(
             ),
         )
         // Nearest first, so the closest things keep their labels when space runs out.
-        points.sortedBy { it.distance }.forEach { point ->
-            val at = position(center, radius, point)
+        points.zip(gliding).sortedBy { (point) -> point.distance }.forEach { (point, now) ->
+            val (distance, angle) = now
+            val at = position(center, radius, point.copy(distance = distance.value, angle = angle.value))
+            val goal = position(center, radius, point)
             if (point.emphasized) {
                 drawCircle(colors.accent, radius = 6.dp.toPx(), center = at)
             } else {
@@ -135,15 +141,17 @@ fun RangeDiagram(
                 maxLines = 1,
                 constraints = Constraints(maxWidth = (size.width / 3).toInt()),
             )
-            val left = (at.x - text.size.width / 2f).coerceIn(0f, size.width - text.size.width)
-            val top = (at.y + 8.dp.toPx()).coerceAtMost(size.height - text.size.height)
-            val box = Rect(left, top, left + text.size.width, top + text.size.height)
+            fun label(at: Offset) = Offset(
+                x = (at.x - text.size.width / 2f).coerceIn(0f, size.width - text.size.width),
+                y = (at.y + 8.dp.toPx()).coerceAtMost(size.height - text.size.height),
+            )
+            // Whether there is room for it goes by where it will be, or labels would flicker on the way.
+            val box = Rect(label(goal), Size(text.size.width.toFloat(), text.size.height.toFloat()))
             if (taken.none { it.overlaps(box) }) {
                 taken += box
-                drawText(text, topLeft = Offset(left, top))
+                drawText(text, topLeft = label(at))
             }
-            val dot = 7.dp.toPx()
-            taken += Rect(at.x - dot, at.y - dot, at.x + dot, at.y + dot)
+            taken += Rect(goal, radius = 7.dp.toPx())
         }
 
         // Ring names last, left out where they would cover a point or its name.

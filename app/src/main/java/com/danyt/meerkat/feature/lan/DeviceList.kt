@@ -6,13 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,22 +20,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
-import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.Badge
 import com.danyt.meerkat.core.design.ChoiceChips
 import com.danyt.meerkat.core.design.GroupedSection
-import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.RoundIcon
-import com.danyt.meerkat.core.design.SearchField
+import com.danyt.meerkat.core.design.SearchLine
 import com.danyt.meerkat.core.design.Tags
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.links.icon
@@ -144,37 +138,22 @@ internal fun DeviceView.shownOf(choices: List<DeviceChoice>, own: List<Ipv4>, ma
 
 /** The line above the devices: the parts of them to choose from, and a way to search. */
 @Composable
-internal fun DeviceFilterBar(choices: List<DeviceChoice>, view: DeviceView) {
-    Row(
-        // As high with the field as with the chips, so the list below stays where it is.
-        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (view.isSearching) {
-            val focus = remember { FocusRequester() }
-            LaunchedEffect(Unit) { if (view.takeFocus()) focus.requestFocus() }
-            SearchField(
-                state = view.input,
-                modifier = Modifier.weight(1f).padding(start = 16.dp).focusRequester(focus),
-                placeholder = stringResource(R.string.lan_search),
-            )
-        } else {
-            ChoiceChips(
-                options = choices.map { "${it.title()} ${it.devices.size}" },
-                selectedIndex = choices.indexOfFirst { it.key == view.choice }.coerceAtLeast(0),
-                onSelected = { view.choice = choices[it].key },
-                modifier = Modifier.weight(1f).padding(start = 16.dp),
-                singleLine = true,
-            )
-        }
-        IconButton(
-            icon = if (view.isSearching) AppIcons.Close else AppIcons.Search,
-            contentDescription =
-                stringResource(if (view.isSearching) R.string.lan_search_close else R.string.lan_search),
-            onClick = view::toggleSearch,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
-    }
+internal fun DeviceFilterBar(choices: List<DeviceChoice>, view: DeviceView) = SearchLine(
+    isOpen = view.isSearching,
+    onToggle = view::toggleSearch,
+    state = view.input,
+    label = stringResource(R.string.lan_search),
+    closeLabel = stringResource(R.string.lan_search_close),
+    modifier = Modifier.padding(bottom = 2.dp),
+    takesFocus = view::takeFocus,
+) {
+    ChoiceChips(
+        options = choices.map { "${it.title()} ${it.devices.size}" },
+        selectedIndex = choices.indexOfFirst { it.key == view.choice }.coerceAtLeast(0),
+        onSelected = { view.choice = choices[it].key },
+        singleLine = true,
+        keys = choices.map { it.key },
+    )
 }
 
 @Composable

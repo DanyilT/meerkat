@@ -1,5 +1,9 @@
 package com.danyt.meerkat.feature.tools
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,19 +54,26 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.KeepScreenOn
 import com.danyt.meerkat.core.design.LeaveEffect
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunButton
 import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.StatRow
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextButton
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.glidingTo
+import com.danyt.meerkat.core.design.towards
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
@@ -292,53 +303,13 @@ fun SpeedTestScreen(
                 modifier = ToolInset.padding(bottom = 18.dp),
             )
         }
-        when {
-            state.mode == SpeedMode.Internet && !consent -> item(key = "consent") {
-                Column { ConsentCard(onAgree = { viewModel.setConsent(true) }) }
-            }
-            state.mode == SpeedMode.Internet -> item(key = "internet") {
-                Column(ToolInset, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SpeedResults(state.progress, state.running)
-                    if (state.running) {
-                        PrimaryButton(stringResource(R.string.action_stop), viewModel::stop, Modifier.fillMaxWidth())
-                    } else {
-                        PrimaryButton(
-                            text = stringResource(R.string.tool_speed_start),
-                            onClick = viewModel::startInternet,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (state.failed) Note(stringResource(R.string.tool_speed_failed))
-                    Text(
-                        text = stringResource(R.string.tool_speed_cloudflare_footer),
-                        style = AppTheme.typography.caption,
-                        color = AppTheme.colors.secondaryLabel,
-                    )
-                    if (state.mobileData) Note(stringResource(R.string.tool_speed_mobile_data))
-                    TextButton(stringResource(R.string.tool_speed_withdraw), { viewModel.setConsent(false) })
-                }
-            }
-            state.mode == SpeedMode.Lan -> item(key = "lan") {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SegmentedControl(
-                        options = listOf(
-                            stringResource(R.string.tool_speed_role_test),
-                            stringResource(R.string.tool_speed_role_wait),
-                        ),
-                        selectedIndex = state.role.ordinal,
-                        onSelected = { viewModel.setRole(LanRole.entries[it]) },
-                        modifier = ToolInset,
-                    )
-                    if (state.role == LanRole.Test) {
-                        TestPanel(
-                            state = state,
-                            onAddress = viewModel::setLanAddress,
-                            onStart = { local(viewModel::startLan) },
-                            onStop = viewModel::stop,
-                        )
-                    } else {
-                        WaitPanel(state, onStart = { local(viewModel::startWaiting) }, onStop = viewModel::stop)
-                    }
+        item(key = "panel") {
+            Swap(state.mode to consent, key = { (mode, isAgreed) -> mode to (isAgreed || mode == SpeedMode.Lan) }) {
+                (mode, isAgreed) ->
+                when {
+                    mode == SpeedMode.Lan -> LanPanel(state, viewModel, local)
+                    isAgreed -> InternetPanel(state, viewModel)
+                    else -> Column { ConsentCard(onAgree = { viewModel.setConsent(true) }) }
                 }
             }
         }
@@ -359,6 +330,52 @@ fun SpeedTestScreen(
         InfoText(stringResource(R.string.intro_speed_tips))
     }
 }
+
+@Composable
+private fun InternetPanel(state: SpeedUiState, viewModel: SpeedTestViewModel) = FormColumn(ToolInset, gap = 14.dp) {
+    SpeedResults(state.progress, state.running)
+    RunButton(
+        text = stringResource(R.string.tool_speed_start),
+        isRunning = state.running,
+        onStart = viewModel::startInternet,
+        onStop = viewModel::stop,
+    )
+    Unfolds(state.failed) { Note(stringResource(R.string.tool_speed_failed)) }
+    Text(
+        text = stringResource(R.string.tool_speed_cloudflare_footer),
+        style = AppTheme.typography.caption,
+        color = AppTheme.colors.secondaryLabel,
+    )
+    Unfolds(state.mobileData) { Note(stringResource(R.string.tool_speed_mobile_data)) }
+    TextButton(stringResource(R.string.tool_speed_withdraw), { viewModel.setConsent(false) })
+}
+
+/** @param local runs something that needs the permission for the local network, once that is given. */
+@Composable
+private fun LanPanel(state: SpeedUiState, viewModel: SpeedTestViewModel, local: (() -> Unit) -> Unit) =
+    FormColumn(gap = 14.dp) {
+        SegmentedControl(
+            options = listOf(
+                stringResource(R.string.tool_speed_role_test),
+                stringResource(R.string.tool_speed_role_wait),
+            ),
+            selectedIndex = state.role.ordinal,
+            onSelected = { viewModel.setRole(LanRole.entries[it]) },
+            modifier = ToolInset,
+        )
+        Swap(state.role) { role ->
+            if (role == LanRole.Test) {
+                TestPanel(
+                    state = state,
+                    onAddress = viewModel::setLanAddress,
+                    onStart = { local(viewModel::startLan) },
+                    onStop = viewModel::stop,
+                )
+            } else {
+                WaitPanel(state, onStart = { local(viewModel::startWaiting) }, onStop = viewModel::stop)
+            }
+        }
+    }
 
 /** The request shown before the first internet test: what it does, and a box to tick before agreeing. */
 @Composable
@@ -412,6 +429,7 @@ private fun ConsentCard(onAgree: () -> Unit) {
 private fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = AppTheme.colors
     val shape = RoundedCornerShape(7.dp)
+    val filling by glidingTo(if (checked) 1f else 0f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -422,13 +440,12 @@ private fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit
         Box(
             modifier = Modifier
                 .size(24.dp)
-                .background(if (checked) colors.accent else colors.card, shape)
-                .border(1.5.dp, if (checked) colors.accent else colors.secondaryLabel, shape),
+                .background(colors.card.towards(colors.accent, filling), shape)
+                .border(1.5.dp, colors.secondaryLabel.towards(colors.accent, filling), shape),
             contentAlignment = Alignment.Center,
         ) {
-            if (checked) {
-                Icon(AppIcons.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(16.dp))
-            }
+            val tint = colors.onAccent.copy(alpha = filling)
+            Icon(AppIcons.Check, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
         }
         Text(
             text = text,
@@ -484,7 +501,13 @@ private fun mbps(value: Double): String =
 @Composable
 private fun SpeedGauge(current: Double?, phase: SpeedPhase?) {
     val colors = AppTheme.colors
-    val fraction = current?.let { (ln(it.coerceAtLeast(1.0)) / ln(GAUGE_MAX)).coerceIn(0.0, 1.0).toFloat() } ?: 0f
+    val part = current?.let { (ln(it.coerceAtLeast(1.0)) / ln(GAUGE_MAX)).coerceIn(0.0, 1.0).toFloat() } ?: 0f
+    // Glides from one measurement to the next one, five of which come in a second.
+    val fraction by animateFloatAsState(
+        targetValue = part,
+        animationSpec = if (AppTheme.animationsEnabled) spring(stiffness = Spring.StiffnessLow) else snap(),
+        label = "gauge",
+    )
     val phaseText = when (phase) {
         SpeedPhase.Latency -> stringResource(R.string.tool_speed_phase_latency)
         SpeedPhase.Download -> stringResource(R.string.tool_speed_download)
@@ -525,7 +548,7 @@ private fun SpeedGauge(current: Double?, phase: SpeedPhase?) {
 /** The side of a test between two devices that measures: the other device's address, and the results. */
 @Composable
 private fun TestPanel(state: SpeedUiState, onAddress: (String) -> Unit, onStart: () -> Unit, onStop: () -> Unit) {
-    Column(ToolInset, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    FormColumn(ToolInset, gap = 14.dp) {
         val complete = state.lanAddress.count { it == '.' } == 3
         TextField(
             value = state.lanAddress,
@@ -542,22 +565,15 @@ private fun TestPanel(state: SpeedUiState, onAddress: (String) -> Unit, onStart:
             clearable = true,
         )
         SpeedResults(state.progress, state.running)
-        if (state.running) {
-            PrimaryButton(
-                text = stringResource(R.string.action_stop),
-                onClick = onStop,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            PrimaryButton(
-                text = stringResource(R.string.tool_speed_start),
-                onClick = onStart,
-                enabled = complete,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (state.failed) Note(stringResource(R.string.tool_speed_lan_failed))
-        if (state.notLocal) Note(stringResource(R.string.tool_speed_lan_not_local))
+        RunButton(
+            text = stringResource(R.string.tool_speed_start),
+            isRunning = state.running,
+            onStart = onStart,
+            onStop = onStop,
+            enabled = complete,
+        )
+        Unfolds(state.failed) { Note(stringResource(R.string.tool_speed_lan_failed)) }
+        Unfolds(state.notLocal) { Note(stringResource(R.string.tool_speed_lan_not_local)) }
         Note(stringResource(R.string.tool_speed_lan_hint))
     }
 }
@@ -565,24 +581,31 @@ private fun TestPanel(state: SpeedUiState, onAddress: (String) -> Unit, onStart:
 /** Waiting for another device to test this one: the address to type over there, and the tests so far. */
 @Composable
 private fun WaitPanel(state: SpeedUiState, onStart: () -> Unit, onStop: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (state.listening) {
-            GroupedSection(header = stringResource(R.string.tool_speed_waiting)) {
-                GroupedRow(
-                    title = state.ownAddress ?: stringResource(R.string.tool_speed_no_wifi),
-                    subtitle = stringResource(R.string.tool_speed_waiting_hint, LAN_SPEED_PORT),
-                )
+    FormColumn(gap = 14.dp) {
+        Swap(state.listening) { isListening ->
+            if (isListening) {
+                GroupedSection(header = stringResource(R.string.tool_speed_waiting)) {
+                    GroupedRow(
+                        title = state.ownAddress ?: stringResource(R.string.tool_speed_no_wifi),
+                        subtitle = stringResource(R.string.tool_speed_waiting_hint, LAN_SPEED_PORT),
+                    )
+                }
+            } else {
+                Note(stringResource(R.string.tool_speed_wait_about), ToolInset)
             }
-            PrimaryButton(stringResource(R.string.tool_speed_stop_waiting), onStop, ToolInset.fillMaxWidth())
-        } else {
-            Note(stringResource(R.string.tool_speed_wait_about), ToolInset)
-            PrimaryButton(stringResource(R.string.tool_speed_start_waiting), onStart, ToolInset.fillMaxWidth())
         }
-        if (state.failed) Note(stringResource(R.string.tool_speed_wait_failed), ToolInset)
-        if (state.tests.isNotEmpty()) {
+        PrimaryButton(
+            text = stringResource(
+                if (state.listening) R.string.tool_speed_stop_waiting else R.string.tool_speed_start_waiting,
+            ),
+            onClick = if (state.listening) onStop else onStart,
+            modifier = ToolInset.fillMaxWidth(),
+        )
+        Unfolds(state.failed) { Note(stringResource(R.string.tool_speed_wait_failed), ToolInset) }
+        Unfolds(state.tests.isNotEmpty()) {
             GroupedSection(header = stringResource(R.string.tool_speed_tests_here)) {
                 val none = stringResource(R.string.tool_none)
-                state.tests.forEach { test ->
+                MovingRows(state.tests, rowKey = { it }) { test ->
                     GroupedRow(
                         title = test.client,
                         // From the other device's side: what it downloaded is what this one sent.

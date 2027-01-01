@@ -1,12 +1,7 @@
 package com.danyt.meerkat.feature.tools
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +44,9 @@ import com.danyt.meerkat.core.design.HeaderIconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.design.Swap
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.design.onlyForTheEye
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.device.CameraFacing
@@ -252,11 +250,7 @@ fun DeviceInfoScreen(
             }
         }
         item(key = "visual") {
-            AnimatedVisibility(
-                visible = !folded,
-                enter = if (animate) expandVertically() + fadeIn() else fadeIn(tween(0)),
-                exit = if (animate) shrinkVertically() + fadeOut() else fadeOut(tween(0)),
-            ) {
+            Unfolds(!folded) {
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
@@ -286,7 +280,8 @@ fun DeviceInfoScreen(
                         color = AppTheme.colors.secondaryLabel,
                         modifier = ToolInset.padding(top = 8.dp, bottom = 18.dp).onlyForTheEye(),
                     )
-                    selected?.let { part ->
+                    Swap(selected) { part ->
+                        if (part == null) return@Swap
                         val rows = details.partRows(part, device, live)
                         GroupedSection(
                             header = stringResource(part.title),
@@ -325,6 +320,7 @@ fun DeviceInfoScreen(
         sections.filter { shown == ALL_SECTIONS || it.name == shown }.forEach { section ->
             item(key = "section-${section.name}") {
                 GroupedSection(
+                    modifier = Modifier.fades(this, animate),
                     header = stringResource(section.title),
                     footer = when (section) {
                         DeviceSection.Security -> stringResource(R.string.device_security_footer)
@@ -332,7 +328,9 @@ fun DeviceInfoScreen(
                         else -> null
                     },
                 ) {
-                    if (waiting(section, device)) Waiting() else DetailRows(details.rows(section, device, live))
+                    Swap(waiting(section, device)) { isWaiting ->
+                        if (isWaiting) Waiting() else Column { DetailRows(details.rows(section, device, live)) }
+                    }
                 }
             }
         }

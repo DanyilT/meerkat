@@ -1,16 +1,6 @@
 package com.danyt.meerkat.feature.home
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +47,8 @@ import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.InfoTextWithIcon
 import com.danyt.meerkat.core.design.RoundIcon
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.glidingTo
 import com.danyt.meerkat.core.design.unfolds
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroHandle
@@ -114,7 +106,6 @@ private fun ColumnScope.WelcomeContent(
 private fun ToolGrid(tools: List<HomeItem>) = BoxWithConstraints {
     val columns = (maxWidth / (ToolWidth * LocalDensity.current.fontScale)).toInt().coerceIn(2, MAX_COLUMNS)
     var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val animate = AppTheme.animationsEnabled
     Column(Modifier.padding(vertical = 4.dp)) {
         tools.chunked(columns).forEach { row ->
             GridRow(row, columns) { tool ->
@@ -125,15 +116,9 @@ private fun ToolGrid(tools: List<HomeItem>) = BoxWithConstraints {
                 }
             }
             row.forEach { tool ->
-                AnimatedVisibility(
-                    visible = tool.route in unfolded,
-                    enter = if (animate) expandVertically(tween(UNFOLD_MILLIS)) + fadeIn() else EnterTransition.None,
-                    exit = if (animate) shrinkVertically(tween(UNFOLD_MILLIS)) + fadeOut() else ExitTransition.None,
-                ) {
-                    Column {
-                        tool.tabs.chunked(columns).forEach { tabs ->
-                            GridRow(tabs, columns) { tab -> GridCell(tab.title) { QuietIcon(tab.icon) } }
-                        }
+                Unfolds(tool.route in unfolded) {
+                    tool.tabs.chunked(columns).forEach { tabs ->
+                        GridRow(tabs, columns) { tab -> GridCell(tab.title) { QuietIcon(tab.icon) } }
                     }
                 }
             }
@@ -159,11 +144,7 @@ private fun GridCell(
     icon: @Composable () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val turned by animateFloatAsState(
-        targetValue = if (isOpen) 180f else 0f,
-        animationSpec = if (AppTheme.animationsEnabled) tween(UNFOLD_MILLIS) else snap(),
-        label = "chevron",
-    )
+    val turned by glidingTo(if (isOpen) 180f else 0f)
     val click = if (onToggle != null) {
         Modifier.unfolds(isOpen, onToggle).clickable(role = Role.Button, onClick = onToggle)
     } else {
@@ -202,11 +183,7 @@ private fun GridCell(
 /** The icon of a tool. It [isFilled] with the accent color for as long as it shows what is inside. */
 @Composable
 private fun ToolIcon(icon: ImageVector, isFilled: Boolean) {
-    val filling by animateFloatAsState(
-        targetValue = if (isFilled) 1f else 0f,
-        animationSpec = if (AppTheme.animationsEnabled) tween(UNFOLD_MILLIS) else snap(),
-        label = "filling",
-    )
+    val filling by glidingTo(if (isFilled) 1f else 0f)
     Box {
         RoundIcon(icon, size = 44.dp, soft = true)
         if (filling > 0f) RoundIcon(icon, Modifier.alpha(filling), size = 44.dp)
@@ -221,8 +198,6 @@ private fun QuietIcon(icon: ImageVector) {
         Icon(icon, contentDescription = null, tint = colors.secondaryLabel, modifier = Modifier.size(20.dp))
     }
 }
-
-private const val UNFOLD_MILLIS = 220
 
 /** The room that a tool's name needs, at the usual text size. */
 private val ToolWidth = 72.dp

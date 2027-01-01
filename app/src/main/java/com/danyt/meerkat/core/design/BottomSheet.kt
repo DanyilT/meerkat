@@ -52,9 +52,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -69,9 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -87,17 +83,6 @@ private val SheetShape = RoundedCornerShape(topStart = Corners.Window, topEnd = 
  * Outside a sheet it does nothing.
  */
 val LocalSheetClose = staticCompositionLocalOf<() -> Unit> { {} }
-
-/** Where a sheet is at the moment, in pixels of its window, for what comes up in it and must not stand out of it. */
-internal class SheetPlace {
-    var bounds = IntRect.Zero
-}
-
-internal val LocalSheetPlace = staticCompositionLocalOf { SheetPlace() }
-
-/** Keeps [place] up to date. */
-internal fun Modifier.tellsPlace(place: SheetPlace) =
-    onGloballyPositioned { place.bounds = it.boundsInWindow().roundToIntRect() }
 
 /**
  * Says when a screen may show its sheets, for those that lead to other screens. A sheet is a window of its own: it
@@ -191,7 +176,6 @@ fun BottomSheet(
         MatchSystemBars()
         BackPushesDown(motion, close)
         val keyboard = rememberSheetKeyboard()
-        val place = remember { SheetPlace() }
         // A tall sheet ends below the status bar and the camera, and scrolls. With the keyboard open most of them do.
         val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
         val top = edges.calculateTopPadding() + 8.dp
@@ -218,7 +202,6 @@ fun BottomSheet(
                         .focusGroup()
                         // Taps on the sheet do not count as "outside".
                         .keepsTaps()
-                        .tellsPlace(place)
                         .semantics {
                             if (name != null) paneTitle = name
                             traversalIndex = 0f
@@ -226,7 +209,7 @@ fun BottomSheet(
                     shape = SheetShape,
                     hazeState = LocalBackdropHazeState.current,
                 ) {
-                    CompositionLocalProvider(LocalSheetClose provides close, LocalSheetPlace provides place) {
+                    CompositionLocalProvider(LocalSheetClose provides close) {
                         val isHalf = opensHalfWay && motion.stop == SheetStop.Half
                         val expand = { motion.goTo(SheetStop.Open) }.takeIf { isHalf }
                         SheetContent(title, swipeToDismiss, titleStart, about, pinned, expand, content)
@@ -320,16 +303,18 @@ internal fun SheetTitle(title: String, start: (@Composable () -> Unit)?, small: 
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = if (small) 4.dp else 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = title,
-            style = if (small) AppTheme.typography.subhead else AppTheme.typography.headline,
-            color = AppTheme.colors.label,
-            textAlign = TextAlign.Center,
-            maxLines = if (small) 1 else Int.MAX_VALUE,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (start != null) Box(Modifier.align(Alignment.CenterStart)) { start() }
+        Swap(title, alignment = Alignment.Center, resizes = false) {
+            Text(
+                text = it,
+                style = if (small) AppTheme.typography.subhead else AppTheme.typography.headline,
+                color = AppTheme.colors.label,
+                textAlign = TextAlign.Center,
+                maxLines = if (small) 1 else Int.MAX_VALUE,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        Swap(start, Modifier.align(Alignment.CenterStart), key = { it != null }, resizes = false) { it?.invoke() }
     }
 }
 

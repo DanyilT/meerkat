@@ -26,7 +26,9 @@ import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
+import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.FieldButton
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.InfoHeading
@@ -38,6 +40,9 @@ import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.UnfoldsWith
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
@@ -275,6 +280,7 @@ fun DnsScreen(
     val intro = rememberIntro(intros, IntroKeys.DNS)
     val resources = LocalResources.current
     var showReport by remember { mutableStateOf(false) }
+    val animate = AppTheme.animationsEnabled
     AppScaffold(
         title = stringResource(R.string.tool_dns_title),
         onTitleClick = onBack,
@@ -331,8 +337,8 @@ fun DnsScreen(
             }
         }
         item(key = "action") {
-            Column(ToolInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (state.server == DnsServerChoice.Custom) {
+            FormColumn(ToolInset.padding(bottom = 22.dp)) {
+                Unfolds(state.server == DnsServerChoice.Custom) {
                     TextField(
                         value = state.customServer,
                         onValueChange = viewModel::setCustomServer,
@@ -345,10 +351,8 @@ fun DnsScreen(
                         ),
                         keyboardActions = KeyboardActions(onSearch = { look() }),
                         clearable = true,
-                        trailing = if (!state.canSaveServer(saved)) {
-                            null
-                        } else {
-                            {
+                        trailing = {
+                            Unfolds(state.canSaveServer(saved), sideways = true) {
                                 FieldButton(
                                     icon = AppIcons.ServerAdd,
                                     contentDescription = stringResource(R.string.dns_server_save),
@@ -364,7 +368,7 @@ fun DnsScreen(
                     enabled = canLook,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                state.problem?.takeIf { it != DnsProblem.NeedsLocalAccess }?.let { problem ->
+                UnfoldsWith(state.problem?.takeIf { it != DnsProblem.NeedsLocalAccess }) { problem ->
                     Note(stringResource(problem.message))
                 }
             }
@@ -375,6 +379,7 @@ fun DnsScreen(
             val follow = { link: ToolLink -> onOpenLink(if (link is ToolLink.Dns) link.copy(server = asked) else link) }
             item(key = "answer") {
                 GroupedSection(
+                    modifier = Modifier.fades(this, animate),
                     header = stringResource(
                         R.string.tool_dns_answer_header,
                         state.question.orEmpty(),
@@ -398,7 +403,10 @@ fun DnsScreen(
             }
             if (answer.answers.isEmpty() && answer.authority.isNotEmpty()) {
                 item(key = "authority") {
-                    GroupedSection(header = stringResource(R.string.tool_dns_authority)) {
+                    GroupedSection(
+                        modifier = Modifier.fades(this, animate),
+                        header = stringResource(R.string.tool_dns_authority),
+                    ) {
                         answer.authority.forEach { record -> RecordRow(record, follow) }
                     }
                 }

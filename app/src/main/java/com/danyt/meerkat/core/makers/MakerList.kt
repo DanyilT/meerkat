@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -66,6 +68,7 @@ class MakerList(private val dir: File, private val source: String = IEEE_REGISTR
     /** The loaded list, or null until [load] has read it (or when it is not downloaded). */
     val lookup: StateFlow<MakerLookup?> = _lookup.asStateFlow()
     private val _status = MutableStateFlow(MakerListStatus().ofFile())
+    private val oneAtATime = Mutex()
 
     /** From the start it says whether the list is there. How many names it has is only known once it was read. */
     val status: StateFlow<MakerListStatus> = _status.asStateFlow()
@@ -87,7 +90,9 @@ class MakerList(private val dir: File, private val source: String = IEEE_REGISTR
      * Downloads the registry and replaces the saved list. Returns false when it failed; the old list, if any,
      * stays as it was.
      */
-    suspend fun download(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun download(): Boolean = withContext(Dispatchers.IO) { oneAtATime.withLock { downloadNow() } }
+
+    private fun downloadNow(): Boolean {
         _status.update { it.copy(downloading = true, failed = false) }
         val makers = try {
             fetch()
@@ -103,7 +108,7 @@ class MakerList(private val dir: File, private val source: String = IEEE_REGISTR
         if (saved) _lookup.value = MakerLookup(makers)
         refreshStatus()
         _status.update { it.copy(downloading = false, failed = !saved) }
-        saved
+        return saved
     }
 
     /** Stores the list. Returns false when that failed; the old one, if any, is still there then. */

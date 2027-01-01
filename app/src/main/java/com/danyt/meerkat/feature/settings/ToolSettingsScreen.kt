@@ -21,6 +21,8 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.design.Swap
+import com.danyt.meerkat.core.design.Unfolds
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.makers.MakerListStatus
 import com.danyt.meerkat.core.privacy.MacPrivacyDialog
@@ -44,7 +46,7 @@ class ToolSettingsViewModel(
 
     /** Downloads the maker list from the IEEE, or updates it. Only ever on the user's request. */
     fun downloadMakers() {
-        viewModelScope.launch { makerList.download() }
+        if (!makers.value.downloading) viewModelScope.launch { makerList.download() }
     }
 
     fun deleteMakers() {
@@ -212,28 +214,31 @@ private fun MakerListSection(status: MakerListStatus, onDownload: () -> Unit, on
                 )
             },
         )
-        when {
-            status.downloading -> GroupedRow(
-                title = stringResource(R.string.maker_list_downloading),
-                titleColor = colors.secondaryLabel,
-                trailing = { LoadingIndicator() },
-            )
-            else -> GroupedRow(
-                title = stringResource(
-                    if (status.isThere) R.string.maker_list_update else R.string.maker_list_download,
-                ),
-                titleColor = colors.accent,
-                onClick = onDownload,
-            )
+        Swap(status.downloading) { isLoading ->
+            if (isLoading) {
+                GroupedRow(
+                    title = stringResource(R.string.maker_list_downloading),
+                    titleColor = colors.secondaryLabel,
+                    trailing = { LoadingIndicator() },
+                )
+            } else {
+                GroupedRow(
+                    title = stringResource(
+                        if (status.isThere) R.string.maker_list_update else R.string.maker_list_download,
+                    ),
+                    titleColor = colors.accent,
+                    onClick = onDownload,
+                )
+            }
         }
-        if (status.isThere && !status.downloading) {
+        Unfolds(status.isThere && !status.downloading) {
             GroupedRow(
                 title = stringResource(R.string.maker_list_delete),
                 titleColor = colors.destructive,
                 onClick = { confirmDelete = true },
             )
         }
-        if (status.failed) {
+        Unfolds(status.failed) {
             GroupedRow(stringResource(R.string.maker_list_failed), titleColor = colors.destructive)
         }
     }

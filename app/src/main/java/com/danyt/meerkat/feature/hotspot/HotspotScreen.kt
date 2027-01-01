@@ -1,16 +1,5 @@
 package com.danyt.meerkat.feature.hotspot
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -49,7 +37,8 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.QrImage
 import com.danyt.meerkat.core.design.SecondaryButton
-import com.danyt.meerkat.core.design.animated
+import com.danyt.meerkat.core.design.Swap
+import com.danyt.meerkat.core.design.UnfoldsWith
 import com.danyt.meerkat.core.design.qrBackground
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.help.IntroDialog
@@ -162,7 +151,6 @@ private fun HotspotContent(
 ) {
     val colors = AppTheme.colors
     val copy = rememberCopyText()
-    val animate = AppTheme.animationsEnabled
     AppScaffold(
         title = stringResource(R.string.feature_hotspot_title),
         onTitleClick = onBack,
@@ -177,12 +165,7 @@ private fun HotspotContent(
                 GroupedRow(
                     title = stringResource(R.string.feature_hotspot_title),
                     trailing = {
-                        // On and Off swap with a short cross-fade.
-                        AnimatedContent(
-                            targetState = network != null,
-                            transitionSpec = { fade(animate) },
-                            label = "hotspotOn",
-                        ) { on ->
+                        Swap(network != null, alignment = Alignment.CenterEnd) { on ->
                             Text(
                                 text = stringResource(if (on) R.string.hotspot_on else R.string.hotspot_off),
                                 style = AppTheme.typography.body,
@@ -191,26 +174,19 @@ private fun HotspotContent(
                         }
                     },
                 )
-                // The network rows unfold when a hotspot appears and fold away when it goes.
-                AnimatedVisibility(
-                    visible = network != null,
-                    enter = unfold(animate),
-                    exit = fold(animate),
-                ) {
-                    // Keeps showing the last values while folding away. Updated after composition, not during it.
-                    val shown = remember { mutableStateOf(state) }
-                    SideEffect { if (network != null) shown.value = state }
-                    val rows = if (network != null) state else shown.value
-                    Column {
-                        rows.network?.let { value ->
-                            val label = stringResource(R.string.hotspot_network)
-                            GroupedRow(label, value = value, onLongClick = { copy(value) })
-                        }
-                        rows.ownAddress?.let { own ->
-                            val label = stringResource(R.string.hotspot_own_address)
-                            GroupedRow(label, value = own, onLongClick = { copy(own) })
-                        }
-                    }
+                UnfoldsWith(network) { value ->
+                    GroupedRow(
+                        title = stringResource(R.string.hotspot_network),
+                        value = value,
+                        onLongClick = { copy(value) },
+                    )
+                }
+                UnfoldsWith(state.ownAddress.takeIf { network != null }) { own ->
+                    GroupedRow(
+                        title = stringResource(R.string.hotspot_own_address),
+                        value = own,
+                        onLongClick = { copy(own) },
+                    )
                 }
             }
         }
@@ -235,25 +211,22 @@ private fun HotspotContent(
                     if (state.localSupported) R.string.hotspot_local_footer else R.string.hotspot_local_unsupported,
                 ),
             ) {
-                // Starting, running, and stopped each have their own rows; they cross-fade and the card resizes.
-                AnimatedContent(
-                    targetState = state.local,
-                    contentKey = { it::class },
-                    transitionSpec = { fade(animate).using(SizeTransform(clip = false)) },
-                    label = "localHotspot",
-                ) { local ->
+                // Starting, running, and stopped each have their own rows.
+                Swap(state.local, key = { it::class }) { local ->
                     Column { LocalHotspotRows(local, state.localSupported, onStartLocal, onStopLocal, onShowQr) }
                 }
             }
         }
-        (state.local as? HotspotState.Failed)?.let { failed ->
-            item(key = "failed") {
-                val spacing = Modifier.padding(horizontal = 16.dp).padding(bottom = 22.dp)
-                Note(stringResource(failed.reason.message), spacing.animated(this, animate))
+        item(key = "failed") {
+            UnfoldsWith(state.local as? HotspotState.Failed) { failed ->
+                Note(
+                    text = stringResource(failed.reason.message),
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 22.dp),
+                )
             }
         }
         item(key = "limits") {
-            Note(stringResource(R.string.hotspot_limits), Modifier.padding(horizontal = 16.dp).animated(this, animate))
+            Note(stringResource(R.string.hotspot_limits), Modifier.padding(horizontal = 16.dp))
         }
     }
 }
@@ -306,18 +279,6 @@ private fun LocalHotspotRows(
         )
     }
 }
-
-private fun fade(animate: Boolean) = if (animate) {
-    fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120))
-} else {
-    EnterTransition.None togetherWith ExitTransition.None
-}
-
-private fun unfold(animate: Boolean) =
-    if (animate) expandVertically(tween(240)) + fadeIn(tween(240)) else EnterTransition.None
-
-private fun fold(animate: Boolean) =
-    if (animate) shrinkVertically(tween(220)) + fadeOut(tween(160)) else ExitTransition.None
 
 private const val REFRESH_MILLIS = 3_000L
 

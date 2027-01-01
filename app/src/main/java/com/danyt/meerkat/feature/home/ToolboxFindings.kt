@@ -25,10 +25,12 @@ import com.danyt.meerkat.core.ssh.SshHost
 /**
  * Something that the search in the toolbox has found, as a row.
  *
+ * @property key stays the same while more is typed, although the row can say something else then.
  * @property open what a tap does, or null for a row that only tells something.
  * @property fillsIn whether a tap puts it into the search field, instead of leading somewhere.
  */
 internal class Finding(
+    val key: Any,
     val title: String,
     val about: String?,
     val icon: ImageVector,
@@ -62,12 +64,14 @@ internal fun rememberFindings(
         // Those for the host that was typed stand among the tools that fit it.
         val exact = sources.servers.filter { it.host.equals(query.trim(), ignoreCase = true) }
         fun place(place: SearchPlace) = Finding(
+            key = place.title,
             title = resources.getString(place.title),
             about = resources.getString(place.about),
             icon = place.icon,
             open = { latest.onOpen(place.route) },
         )
         fun server(server: SshHost) = Finding(
+            key = server.id,
             title = server.label,
             about = server.address.takeIf { it != server.label } ?: resources.getString(R.string.toolbox_server),
             icon = AppIcons.Terminal,
@@ -83,6 +87,7 @@ internal fun rememberFindings(
                 findings = knownHosts(query, sources.recents, sources.devices).take(MAX_HOSTS).map { host ->
                     val source = if (host.isRecent) R.string.toolbox_recent else R.string.toolbox_scanned
                     Finding(
+                        key = host.name,
                         title = host.name,
                         about = listOfNotNull(host.address, resources.getString(source)).joinToString(" · "),
                         icon = if (host.isRecent) AppIcons.Clock else AppIcons.Lan,
@@ -100,6 +105,7 @@ internal fun rememberFindings(
 /** The tools for the address, name, or network in [query]. [saved] are servers with that host. */
 private fun Resources.fitting(query: String, saved: List<SshHost>, actions: () -> SearchActions): List<Finding> {
     fun finding(link: ToolLink) = Finding(
+        key = link.title,
         title = getString(link.title),
         about = getString(link.hint),
         icon = link.icon,
@@ -113,6 +119,7 @@ private fun Resources.fitting(query: String, saved: List<SshHost>, actions: () -
     val host = links.firstNotNullOfOrNull { (it as? ToolLink.Ping)?.host }
     val ssh = saved.map { server ->
         Finding(
+            key = server.id,
             title = getString(R.string.feature_ssh_title),
             about = getString(R.string.toolbox_ssh_saved, server.label),
             icon = AppIcons.Terminal,
@@ -123,7 +130,7 @@ private fun Resources.fitting(query: String, saved: List<SshHost>, actions: () -
         TypedNetwork.Scannable -> getString(R.string.toolbox_network) to { actions().onScanNetwork(query.trim()) }
         TypedNetwork.TooLarge -> getString(R.string.lan_target_error_too_large, MAX_TARGET_SIZE) to null
         else -> null
-    }?.let { (about, open) -> Finding(getString(R.string.feature_lan_title), about, AppIcons.Lan, open) }
+    }?.let { (about, open) -> Finding("scan", getString(R.string.feature_lan_title), about, AppIcons.Lan, open) }
     val (before, after) = links.map { it to finding(it) }.partition { (link, _) ->
         link is ToolLink.Web || link is ToolLink.Ports || link is ToolLink.Ping || link is ToolLink.Traceroute
     }
@@ -136,6 +143,7 @@ private fun Resources.portNotes(query: String): List<Finding> {
     return protocols.map { protocol ->
         val number = "$port/${protocol.name.lowercase()}"
         Finding(
+            key = protocol,
             title = listOfNotNull(number, serviceName(port, protocol)).joinToString("  "),
             about = getString(portNote(port, protocol)),
             icon = serviceGroup(port, protocol)?.icon ?: AppIcons.Ports,

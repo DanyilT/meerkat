@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +24,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -30,6 +37,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -40,16 +50,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
 import dev.chrisbanes.haze.HazeState
 
-/**
- * Filled button in the accent color, for the main action on a screen or sheet.
- *
- * @param icon is shown instead of [text], where there is no room for that. Screen readers say the text all the same.
- * @param onHold called when it is held.
- */
+/** Filled button in the accent color, for the main action on a screen or sheet. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -57,24 +63,36 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     destructive: Boolean = false,
-    icon: ImageVector? = null,
-    onHold: (() -> Unit)? = null,
 ) {
-    val colors = AppTheme.colors
-    BaseButton(
-        text = text,
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        background = if (destructive) colors.destructive else colors.accent,
-        contentColor = if (destructive) Color.White else colors.onAccent,
-        icon = icon,
-        onHold = onHold,
-    )
+    BaseButton(text, onClick, modifier, enabled, isFilled = true, destructive)
 }
 
 /**
- * Outlined button with accent text, for secondary actions. See [PrimaryButton] for [icon] and [onHold].
+ * The [PrimaryButton] of a tool, which starts something with [onStart], and stops it while it [isRunning].
+ *
+ * @param text what it says when it starts something.
+ * @param enabled whether it can be started. It can always be stopped.
+ * @param isQuiet for something that usually runs all the time: the button is only outlined then.
+ */
+@Composable
+fun RunButton(
+    text: String,
+    isRunning: Boolean,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    isQuiet: Boolean = false,
+) = BaseButton(
+    text = if (isRunning) stringResource(R.string.action_stop) else text,
+    onClick = if (isRunning) onStop else onStart,
+    modifier = modifier.fillMaxWidth(),
+    enabled = isRunning || enabled,
+    isFilled = !isRunning || !isQuiet,
+)
+
+/**
+ * Outlined button with accent text, for secondary actions.
  *
  * @param progress how far that is what the button stops, from 0 to 1. It fills with color accordingly.
  */
@@ -86,36 +104,27 @@ fun SecondaryButton(
     enabled: Boolean = true,
     destructive: Boolean = false,
     progress: Float? = null,
-    icon: ImageVector? = null,
-    onHold: (() -> Unit)? = null,
 ) {
-    val colors = AppTheme.colors
     BaseButton(
         text = text,
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        background = Color.Transparent,
-        contentColor = if (destructive) colors.destructive else colors.accent,
-        outline = colors.outline,
+        isFilled = false,
+        destructive = destructive,
         progress = progress,
-        icon = icon,
-        onHold = onHold,
     )
 }
 
 /** A smaller button, for the end of a line on a card. Its place is as high as one needs it to be for a finger. */
 @Composable
 fun CompactButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, outlined: Boolean = false) {
-    val colors = AppTheme.colors
     BaseButton(
         text = text,
         onClick = onClick,
         modifier = modifier.minimumInteractiveComponentSize(),
         enabled = true,
-        background = if (outlined) Color.Transparent else colors.accent,
-        contentColor = if (outlined) colors.accent else colors.onAccent,
-        outline = if (outlined) colors.outline else Color.Transparent,
+        isFilled = !outlined,
         minHeight = 40.dp,
         horizontalPadding = 16.dp,
         textStyle = AppTheme.typography.subhead.copy(fontWeight = FontWeight.SemiBold),
@@ -132,14 +141,14 @@ fun TextButton(
     destructive: Boolean = false,
     emphasized: Boolean = false,
 ) {
-    val colors = AppTheme.colors
     BaseButton(
         text = text,
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        background = Color.Transparent,
-        contentColor = if (destructive) colors.destructive else colors.accent,
+        isFilled = false,
+        destructive = destructive,
+        hasOutline = false,
         minHeight = 44.dp,
         horizontalPadding = 12.dp,
         textStyle = if (emphasized) AppTheme.typography.headline else AppTheme.typography.body,
@@ -158,17 +167,12 @@ fun IconButton(
     Box(
         modifier = modifier
             .size(44.dp)
-            .alpha(if (enabled) 1f else 0.4f)
+            .dimmedUnless(enabled)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = AppTheme.colors.accent,
-            modifier = Modifier.size(24.dp),
-        )
+        Swap(icon, grows = true) { Icon(it, contentDescription, Modifier.size(24.dp), tint = AppTheme.colors.accent) }
     }
 }
 
@@ -214,59 +218,115 @@ fun FloatingButton(
     }
 }
 
+/**
+ * What all buttons have in common. One that says something else, or is filled no longer, turns into that.
+ *
+ * @param isFilled whether it is filled with its color. Otherwise it has an outline, if it [hasOutline].
+ * @param icon is shown instead of [text], where there is no room for that. Screen readers say the text all the same.
+ * @param onHold called when it is held, and [touches] tell how long it is.
+ */
 @Composable
-private fun BaseButton(
+internal fun BaseButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier,
     enabled: Boolean,
-    background: Color,
-    contentColor: Color,
+    isFilled: Boolean,
+    destructive: Boolean = false,
+    hasOutline: Boolean = true,
     minHeight: Dp = 48.dp,
     horizontalPadding: Dp = 22.dp,
     textStyle: TextStyle = AppTheme.typography.headline,
-    outline: Color = Color.Transparent,
     progress: Float? = null,
     icon: ImageVector? = null,
     onHold: (() -> Unit)? = null,
+    touches: MutableInteractionSource? = null,
 ) {
+    val colors = AppTheme.colors
+    val room = LocalButtonRoom.current
+    val press = remember { Press() }
+    val currentText by rememberUpdatedState(text)
+    // Somebody who wants to stop what ends by itself in that moment would start it again otherwise.
+    val onTap = { if (press.text == null || press.text == text) onClick() }
+    val color = if (destructive) colors.destructive else colors.accent
+    val filling by glidingTo(if (isFilled) 1f else 0f)
+    val contentColor = color.towards(if (destructive) Color.White else colors.onAccent, filling)
+    val outline = colors.outline.run { copy(alpha = if (hasOutline) alpha * (1f - filling) else 0f) }
     val click = if (onHold == null) {
-        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        Modifier.clickable(enabled = enabled, role = Role.Button, interactionSource = touches, onClick = onTap)
     } else {
         Modifier.combinedClickable(
             enabled = enabled,
             role = Role.Button,
             onLongClickLabel = stringResource(R.string.label_name),
             onLongClick = onHold,
-            onClick = onClick,
+            interactionSource = touches,
+            onClick = onTap,
         )
     }
     Box(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.4f)
+            .dimmedUnless(enabled)
             .clip(CircleShape)
-            .background(background)
+            .background(color.copy(alpha = color.alpha * filling))
             .fillsUp(progress)
             .border(1.dp, outline, CircleShape)
             .then(click)
+            .tells(press) { currentText }
             .heightIn(min = minHeight)
-            .padding(horizontal = if (icon == null) horizontalPadding else 0.dp),
+            .then(if (room == null) Modifier else Modifier.laidOutFor(room)),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = text, Modifier.size(22.dp), tint = contentColor)
-            return@Box
+        Swap(text to icon, alignment = Alignment.Center) { (text, icon) ->
+            if (icon != null) {
+                Icon(icon, contentDescription = text, Modifier.size(22.dp), tint = contentColor)
+                return@Swap
+            }
+            Text(
+                text = text,
+                modifier = Modifier.padding(horizontal = horizontalPadding),
+                style = textStyle,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // Two buttons next to each other leave little room on a narrow phone. Smaller is better than half the
+                // text.
+                autoSize = sizesThatFit(textStyle),
+            )
         }
-        Text(
-            text = text,
-            style = textStyle,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            // Two buttons next to each other leave little room on a narrow phone. Smaller is better than half the text.
-            autoSize = sizesThatFit(textStyle),
-        )
     }
+}
+
+/** What a button has said when the finger went down that is on it, or null while there is none. */
+private class Press(var text: String? = null)
+
+/** Tells the [press] what the button says when a finger goes down, and that there is none once all are up. */
+private fun Modifier.tells(press: Press, text: () -> String): Modifier = pointerInput(press) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
+        press.text = text()
+        // To the last pass of the last event: the tap comes before that.
+        do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
+        press.text = null
+    }
+}
+
+/**
+ * How wide a button is, in pixels, when it does not have that width yet or any more. It is for one that makes room for
+ * another button, or comes in next to one.
+ */
+internal class ButtonRoom {
+    var whole = 0
+}
+
+internal val LocalButtonRoom = staticCompositionLocalOf<ButtonRoom?> { null }
+
+/** Lays out what a button says as for the whole of its [room], or a text would change its size with every step. */
+private fun Modifier.laidOutFor(room: ButtonRoom) = layout { measurable, constraints ->
+    val most = maxOf(constraints.maxWidth, room.whole)
+    val label = measurable.measure(constraints.copy(minWidth = 0, maxWidth = most))
+    val width = constraints.constrainWidth(label.width)
+    layout(width, label.height) { label.place((width - label.width) / 2, 0) }
 }
 
 /**
@@ -275,18 +335,27 @@ private fun BaseButton(
  */
 @Composable
 internal fun Modifier.fillsUp(progress: Float?): Modifier {
-    val color = AppTheme.colors.accent.copy(alpha = FILL_ALPHA)
+    val accent = AppTheme.colors.accent
     val part = progress?.coerceIn(0f, 1f)
+    val last = remember { Filled() }
+    // What has ended fades away where it was, and does not run back. The next run begins at the left again.
     val filled by animateFloatAsState(
-        targetValue = part ?: 0f,
-        // It is gone at once when it has ended, and does not run back.
-        animationSpec = if (AppTheme.animationsEnabled && part != null) tween(FILL_MILLIS) else snap(),
+        targetValue = part ?: last.part,
+        animationSpec = if (AppTheme.animationsEnabled && last.isRunning) tween(FILL_MILLIS) else snap(),
         label = "progress",
     )
-    val filling = drawBehind { drawRect(color, size = Size(size.width * filled, size.height)) }
+    val shade by glidingTo(if (part != null) FILL_ALPHA else 0f)
+    SideEffect {
+        last.isRunning = part != null
+        if (part != null) last.part = part
+    }
+    val filling = drawBehind { drawRect(accent, size = Size(size.width * filled, size.height), alpha = shade) }
     if (part == null) return filling
     return filling.semantics { progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f) }
 }
+
+/** How far something was the last time, and whether it was running then. */
+private class Filled(var part: Float = 0f, var isRunning: Boolean = false)
 
 private const val FILL_ALPHA = 0.16f
 private const val FILL_MILLIS = 200

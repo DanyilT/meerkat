@@ -2,6 +2,7 @@ package com.danyt.meerkat.feature.nearby
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,10 +29,24 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SignalBars
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.design.onlyForTheEye
 
 /** Side padding of everything that is not a grouped card. */
 internal val NearbyInset = Modifier.padding(horizontal = 16.dp)
+
+/**
+ * A part of a tab, which fades when another tab takes its place, and unfolds when it is only there at times.
+ *
+ * @param key names it among the items of the list.
+ */
+internal fun LazyListScope.part(
+    key: String,
+    animate: Boolean,
+    visible: Boolean = true,
+    content: @Composable () -> Unit,
+) = item(key) { Box(Modifier.fades(this, animate)) { Unfolds(visible) { content() } } }
 
 /** Whether a section is folded away, and how to change it. */
 internal class Fold(val folded: Boolean, val onFold: (Boolean) -> Unit)

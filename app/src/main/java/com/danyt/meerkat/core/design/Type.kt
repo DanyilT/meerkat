@@ -1,14 +1,17 @@
 package com.danyt.meerkat.core.design
 
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +63,19 @@ internal fun sizesThatFit(style: TextStyle, smallest: Int = SMALLEST_TEXT, step:
     return remember(style.fontSize, density, smallest, step) {
         val least = if (density.fontScale > 1) with(density) { smallest.dp.toSp() } else smallest.sp
         TextAutoSize.StepBased(minFontSize = least, maxFontSize = style.fontSize, stepSize = step)
+    }
+}
+
+/**
+ * For a name that may take two lines: it gets a little smaller than [usual] if one line is enough for it then. A long
+ * word is broken anywhere, and its last letter would be alone in the second line.
+ */
+internal data class OneLineIfPossible(private val usual: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit =
+        SIZES.map { usual * it }.firstOrNull { performLayout(constraints, text, it).lineCount == 1 } ?: usual
+
+    private companion object {
+        val SIZES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f)
     }
 }
 

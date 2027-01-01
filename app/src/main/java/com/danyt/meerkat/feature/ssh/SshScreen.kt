@@ -26,9 +26,11 @@ import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
+import com.danyt.meerkat.core.design.Unfolds
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
@@ -117,10 +119,10 @@ private fun SshContent(
         onTitleClick = onBack,
         actions = { if (onInfo != null) IconButton(AppIcons.Info, stringResource(R.string.intro_button), onInfo) },
     ) {
-        if (state.sessions.isNotEmpty()) {
-            item(key = "sessions") {
+        item(key = "sessions") {
+            Unfolds(state.sessions.isNotEmpty()) {
                 GroupedSection(header = stringResource(R.string.ssh_sessions)) {
-                    state.sessions.forEach { (session, shown) ->
+                    MovingRows(state.sessions, rowKey = { it.first.id }) { (session, shown) ->
                         GroupedRow(
                             title = shown.host.label,
                             subtitle = shown.status(),
@@ -152,8 +154,11 @@ private fun SshContent(
         if (book != null) {
             item(key = "hosts") {
                 GroupedSection(header = stringResource(R.string.ssh_hosts)) {
-                    if (book.hosts.isEmpty()) GroupedRow(stringResource(R.string.ssh_hosts_empty))
-                    book.hosts.forEach { host ->
+                    MovingRows(
+                        rows = book.hosts,
+                        rowKey = { it.id },
+                        empty = { GroupedRow(stringResource(R.string.ssh_hosts_empty)) },
+                    ) { host ->
                         GroupedRow(
                             title = host.label,
                             subtitle = host.address.takeIf { host.name.isNotBlank() },

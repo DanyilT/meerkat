@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -14,13 +13,16 @@ import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.ComingRows
 import com.danyt.meerkat.core.design.EmptyState
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderButton
 import com.danyt.meerkat.core.design.Note
-import com.danyt.meerkat.core.design.animated
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.clockTime
+import com.danyt.meerkat.core.design.comingItems
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.nearby.CardProblem
 import com.danyt.meerkat.core.nearby.NfcNote
@@ -38,44 +40,42 @@ internal class NfcActions(
     val onReread: (readAt: Long?) -> Unit,
 )
 
-/** The NFC tab: hold a tag to the device to see what it is and what it holds. Nothing is written to tags. */
-internal fun LazyListScope.nfcItems(state: NfcTabState, animate: Boolean, actions: NfcActions) {
+/**
+ * The NFC tab: hold a tag to the device to see what it is and what it holds. Nothing is written to tags.
+ *
+ * @param tags those of the [state], the way they are to be seen.
+ */
+internal fun LazyListScope.nfcItems(
+    state: NfcTabState,
+    tags: ComingRows<NfcTag>,
+    animate: Boolean,
+    actions: NfcActions,
+) {
     if (!state.supported) {
-        item(key = "nfc-none") {
-            EmptyState(
-                title = stringResource(R.string.nearby_nfc_unsupported),
-                modifier = Modifier.animated(this, animate),
-            )
-        }
+        part("nfc-none", animate) { EmptyState(stringResource(R.string.nearby_nfc_unsupported)) }
         return
     }
-    if (!state.enabled) {
-        item(key = "nfc-off") {
-            SettingsPrompt(
-                text = stringResource(R.string.nearby_nfc_off),
-                button = stringResource(R.string.nearby_open_nfc_settings),
-                onClick = { actions.onOpenSettings(Settings.ACTION_NFC_SETTINGS) },
-                modifier = Modifier.padding(bottom = 22.dp).animated(this, animate),
-            )
-        }
-    } else {
-        item(key = "nfc-hint") {
-            Column(
-                modifier = NearbyInset.padding(bottom = 22.dp).animated(this, animate),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Note(stringResource(R.string.nearby_nfc_hold), icon = AppIcons.Nfc)
-                Note(stringResource(R.string.nearby_nfc_payments))
+    part("nfc-hint", animate) {
+        Swap(state.enabled) { isEnabled ->
+            if (isEnabled) {
+                Column(NearbyInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Note(stringResource(R.string.nearby_nfc_hold), icon = AppIcons.Nfc)
+                    Note(stringResource(R.string.nearby_nfc_payments))
+                }
+            } else {
+                SettingsPrompt(
+                    text = stringResource(R.string.nearby_nfc_off),
+                    button = stringResource(R.string.nearby_open_nfc_settings),
+                    onClick = { actions.onOpenSettings(Settings.ACTION_NFC_SETTINGS) },
+                    modifier = Modifier.padding(bottom = 22.dp),
+                )
             }
         }
     }
-    items(state.tags, key = { tag -> "nfc-${tag.readAt}-${tag.id}" }) { tag ->
+    comingItems(key = "nfc", rows = tags, modifier = { Modifier.fades(this, animate) }) { tag ->
         val resources = LocalResources.current
         val copy = rememberCopyText()
-        GroupedSection(
-            modifier = Modifier.animated(this, animate),
-            header = stringResource(R.string.nearby_nfc_read_at, clockTime(tag.readAt)),
-        ) {
+        GroupedSection(header = stringResource(R.string.nearby_nfc_read_at, clockTime(tag.readAt))) {
             // What the tag does when held to a phone, first: that is usually what one wants to know.
             GroupedRow(stringResource(R.string.nearby_nfc_does), subtitle = resources.tagPurpose(tag))
             // Notes first: the bank card one matters most.
@@ -162,19 +162,21 @@ private fun PaymentCardRows(tag: NfcTag, state: NfcTabState, actions: NfcActions
             )
         }
     }
-    if (state.rereading == tag.readAt) {
-        GroupedRow(
-            title = stringResource(R.string.nearby_nfc_hold_again),
-            titleColor = colors.secondaryLabel,
-            trailing = { HeaderButton(stringResource(R.string.action_cancel)) { actions.onReread(null) } },
-        )
-    } else {
-        GroupedRow(
-            title = stringResource(
-                if (tag.card == null) R.string.nearby_nfc_read_details else R.string.nearby_nfc_read_again,
-            ),
-            titleColor = colors.accent,
-            onClick = { actions.onReread(tag.readAt) },
-        )
+    Swap(state.rereading == tag.readAt) { isWaiting ->
+        if (isWaiting) {
+            GroupedRow(
+                title = stringResource(R.string.nearby_nfc_hold_again),
+                titleColor = colors.secondaryLabel,
+                trailing = { HeaderButton(stringResource(R.string.action_cancel)) { actions.onReread(null) } },
+            )
+        } else {
+            GroupedRow(
+                title = stringResource(
+                    if (tag.card == null) R.string.nearby_nfc_read_details else R.string.nearby_nfc_read_again,
+                ),
+                titleColor = colors.accent,
+                onClick = { actions.onReread(tag.readAt) },
+            )
+        }
     }
 }

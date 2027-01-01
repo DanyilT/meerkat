@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,6 +31,7 @@ import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.rememberComingRows
 import com.danyt.meerkat.core.design.rememberNeighbors
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
@@ -42,6 +44,7 @@ import com.danyt.meerkat.core.permission.openAppSettings
 import com.danyt.meerkat.core.permission.openSystemSettings
 import com.danyt.meerkat.core.permission.rememberPermissionsRequest
 import com.danyt.meerkat.core.reports.ToolReportSheet
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -89,7 +92,12 @@ fun NearbyScreen(
 
     // Bank card details on screen: keep them out of screenshots and the recent apps view.
     val secret = tab == NearbyTab.Nfc && nfc.cardDetailsAllowed && nfc.tags.any { it.card != null }
-    HideFromScreenshots(secret)
+    // They are still there to be seen for a moment while they fade.
+    val fades by produceState(secret, secret) {
+        if (!secret) delay(FADED_AFTER_MILLIS)
+        value = secret
+    }
+    HideFromScreenshots(secret || fades)
 
     // Only the radio of the tab in front is used, and only while the app is in front.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -129,6 +137,7 @@ fun NearbyScreen(
     }
     val openSettings: (String) -> Unit = { openSystemSettings(context, it) }
     val animate = AppTheme.animationsEnabled
+    val tags = rememberComingRows(nfc.tags) { "${it.readAt}-${it.id}" }
 
     AppScaffold(
         title = stringResource(R.string.feature_nearby_title),
@@ -192,6 +201,7 @@ fun NearbyScreen(
             )
             NearbyTab.Nfc -> nfcItems(
                 state = nfc,
+                tags = tags,
                 animate = animate,
                 actions = NfcActions(openSettings, onOpenToolSettings, viewModel.nfc::reread),
             )
@@ -301,6 +311,9 @@ fun NearbyScreen(
         )
     }
 }
+
+/** After this time nothing is left on the screen of what has gone. */
+private const val FADED_AFTER_MILLIS = 600L
 
 /**
  * What the list of [tab] shows, from top to bottom, by the keys of its entries, and which of them [selected] belongs

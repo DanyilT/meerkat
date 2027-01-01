@@ -34,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -64,7 +63,9 @@ import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.ColorPicker
 import com.danyt.meerkat.core.design.Corners
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextButton
+import com.danyt.meerkat.core.design.dimmedUnless
 import com.danyt.meerkat.core.design.onlyForTheEye
 import com.danyt.meerkat.core.design.toHexString
 import kotlinx.coroutines.delay
@@ -122,7 +123,7 @@ private fun AccentColorContent(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(Modifier.alpha(if (monochrome) 0.35f else 1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.dimmedUnless(!monochrome), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 AccentSwatches(color.takeIf { !monochrome }, onColorChange, enabled = !monochrome)
                 if (monochrome) {
                     // Block touches while keeping the picker visible but dimmed.
@@ -183,8 +184,8 @@ private fun PreviewCard(color: Color, monochrome: Boolean, onColorChange: (Color
     ) {
         Box(Modifier.size(36.dp).background(colors.accent, CircleShape))
         Spacer(Modifier.width(12.dp))
-        Box(Modifier.weight(1f)) {
-            if (monochrome) {
+        Swap(monochrome, Modifier.weight(1f), alignment = Alignment.CenterStart) { isMonochrome ->
+            if (isMonochrome) {
                 Text(
                     text = stringResource(R.string.accent_monochrome),
                     style = AppTheme.typography.headline,

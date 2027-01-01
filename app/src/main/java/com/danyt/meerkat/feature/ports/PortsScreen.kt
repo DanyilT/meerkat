@@ -42,7 +42,10 @@ import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.RunSummary
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.design.groupedItems
+import com.danyt.meerkat.core.design.rememberComingRows
 import com.danyt.meerkat.core.design.rememberNeighbors
 import com.danyt.meerkat.core.design.rememberSheetGate
 import com.danyt.meerkat.core.design.roughAgoText
@@ -282,6 +285,8 @@ private fun PortsContent(
     val links = remember(scan.host) {
         scan.host?.let { hostLinks(it.toString()) }.orEmpty().filterNot { it is ToolLink.Ports }
     }
+    val rows = rememberComingRows(scan.open) { it.port }
+    val animate = AppTheme.animationsEnabled
     AppScaffold(
         title = stringResource(R.string.feature_ports_title),
         onTitleClick = actions.onBack,
@@ -311,8 +316,7 @@ private fun PortsContent(
         }
         groupedItems(
             key = "ports",
-            rows = scan.open,
-            rowKey = { it.port },
+            rows = rows,
             header = { pluralStringResource(R.plurals.ports_open, scan.open.size, scan.open.size) },
             headerAction = { OpenInButton(links, actions.onOpenLink, dns) },
             footer = { countsOf(scan) },
@@ -331,6 +335,7 @@ private fun PortsContent(
             item(key = "none") {
                 EmptyState(
                     title = stringResource(R.string.ports_none_title),
+                    modifier = Modifier.fades(this, animate),
                     icon = AppIcons.Ports,
                     message = countsOf(scan),
                     action = { OpenInButton(links, actions.onOpenLink) },
@@ -386,10 +391,8 @@ private fun PortsSetup(state: PortsUiState, memory: HostMemory, running: Boolean
             transformInput = { old, new -> formatAddressInput(old, new, allowRange = false) },
             clearable = true,
             // Hidden while scanning, and once the field already holds this device's address.
-            trailing = if (running || state.hostIsOwn) {
-                null
-            } else {
-                {
+            trailing = {
+                Unfolds(!running && !state.hostIsOwn, sideways = true) {
                     FieldButton(
                         icon = AppIcons.Pin,
                         contentDescription = stringResource(R.string.ports_use_own),
@@ -409,7 +412,7 @@ private fun PortsSetup(state: PortsUiState, memory: HostMemory, running: Boolean
         selectedIndex = state.preset.ordinal,
         onSelected = { if (!running) actions.onPreset(PortPreset.entries[it]) },
     )
-    if (state.preset == PortPreset.Custom) {
+    Unfolds(state.preset == PortPreset.Custom) {
         TextField(
             value = state.customPorts,
             onValueChange = actions.onCustomPorts,
@@ -426,7 +429,7 @@ private fun PortsSetup(state: PortsUiState, memory: HostMemory, running: Boolean
             keyboardActions = KeyboardActions(onGo = { actions.onScan() }),
         )
     }
-    if (state.protocol == Protocol.Udp) {
+    Unfolds(state.protocol == Protocol.Udp) {
         Text(
             text = stringResource(R.string.ports_udp_hint),
             style = AppTheme.typography.subhead,

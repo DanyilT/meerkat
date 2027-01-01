@@ -1,8 +1,5 @@
 package com.danyt.meerkat.core.design
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -51,7 +49,9 @@ import kotlinx.coroutines.launch
  *
  * @param selectedIndex the chosen pill, or -1 for none.
  * @param onSelected called with the tapped pill, also when it is already the chosen one (so it can be cleared).
- * @param singleLine keeps them on one line, which scrolls sideways and fades out where there are more.
+ * @param singleLine keeps them on one line, which scrolls sideways and fades out where there are more. There, one that
+ *   comes in later makes room for itself.
+ * @param keys what tells the options apart, where the texts on them can change.
  */
 @Composable
 fun ChoiceChips(
@@ -60,8 +60,9 @@ fun ChoiceChips(
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
+    keys: List<Any> = options,
 ) {
-    val spacing = Arrangement.spacedBy(8.dp)
+    val spacing = Arrangement.spacedBy(ChipGap)
     if (!singleLine) {
         FlowRow(modifier, horizontalArrangement = spacing, verticalArrangement = spacing) {
             options.forEachIndexed { index, label -> Chip(label, index == selectedIndex) { onSelected(index) } }
@@ -71,10 +72,10 @@ fun ChoiceChips(
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val fade = with(LocalDensity.current) { FadeWidth.roundToPx() }
-    val places = remember { mutableMapOf<Int, IntRect>() }
+    val places = remember { mutableMapOf<Any, IntRect>() }
     // One at the edge comes all the way out from under it when it is tapped.
-    val show = { index: Int ->
-        places[index]?.let { place ->
+    val show = { key: Any ->
+        places[key]?.let { place ->
             val furthest = place.left - fade
             val nearest = place.right + fade - scroll.viewportSize
             if (scroll.value > furthest || scroll.value < nearest) {
@@ -82,36 +83,47 @@ fun ChoiceChips(
             }
         }
     }
-    Row(modifier.fadingEdges(scroll).horizontalScroll(scroll), horizontalArrangement = spacing) {
-        options.forEachIndexed { index, label ->
-            Box(Modifier.onPlaced { places[index] = IntRect(it.positionInParent().round(), it.size) }) {
-                Chip(label, index == selectedIndex) {
-                    show(index)
-                    onSelected(index)
+    val chips = rememberRows(
+        rows = options.mapIndexed { index, label -> ChipOption(keys[index], label, index, index == selectedIndex) },
+        key = { it.key },
+    )
+    Row(modifier.fadingEdges(scroll).horizontalScroll(scroll)) {
+        chips.shown.forEach { chip ->
+            key(chip.key) {
+                ComingItem(
+                    row = chip,
+                    modifier = Modifier.onPlaced { places[chip.key] = IntRect(it.positionInParent().round(), it.size) },
+                    sideways = true,
+                ) {
+                    val option = chip.item
+                    Box(Modifier.padding(start = if (option.index == 0) 0.dp else ChipGap)) {
+                        Chip(option.label, option.isChosen) {
+                            show(chip.key)
+                            onSelected(option.index)
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+private data class ChipOption(val key: Any, val label: String, val index: Int, val isChosen: Boolean)
+
 @Composable
 private fun Chip(label: String, chosen: Boolean, onClick: () -> Unit) {
     val colors = AppTheme.colors
-    val fill by animateColorAsState(
-        targetValue = if (chosen) colors.accent else colors.card,
-        animationSpec = if (AppTheme.animationsEnabled) tween(180) else snap(),
-        label = "chipFill",
-    )
+    val filling by glidingTo(if (chosen) 1f else 0f)
     Text(
         text = label,
         style = AppTheme.typography.subhead,
         fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (chosen) colors.onAccent else colors.label,
+        color = colors.label.towards(colors.onAccent, filling),
         maxLines = 1,
         modifier = Modifier
             .clip(CircleShape)
-            .background(fill, CircleShape)
-            .border(1.dp, if (chosen) colors.accent else colors.outline, CircleShape)
+            .background(colors.card.towards(colors.accent, filling), CircleShape)
+            .border(1.dp, colors.outline.towards(colors.accent, filling), CircleShape)
             .semantics { selected = chosen }
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -137,6 +149,7 @@ private fun Modifier.fadingEdges(scroll: ScrollState): Modifier = this
     }
 
 private val FadeWidth = 28.dp
+private val ChipGap = 8.dp
 
 @Preview(widthDp = 360)
 @Composable

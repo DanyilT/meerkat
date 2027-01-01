@@ -23,6 +23,7 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.net.formatAddressInput
@@ -52,8 +53,11 @@ private fun ScopeContent(
                 header = stringResource(R.string.scope_header),
                 help = stringResource(R.string.scope_footer),
             ) {
-                if (state.ranges.isEmpty()) GroupedRow(stringResource(R.string.scope_empty), enabled = false)
-                state.ranges.forEach { range ->
+                MovingRows(
+                    rows = state.ranges,
+                    rowKey = { it },
+                    empty = { GroupedRow(stringResource(R.string.scope_empty), enabled = false) },
+                ) { range ->
                     GroupedRow(
                         title = range,
                         trailing = {
@@ -95,8 +99,11 @@ private fun ScopeContent(
                 header = stringResource(R.string.scope_own_header),
                 help = stringResource(R.string.scope_own_footer),
             ) {
-                if (state.own.isEmpty()) GroupedRow(stringResource(R.string.scope_own_none), enabled = false)
-                state.own.forEach { GroupedRow(it) }
+                MovingRows(
+                    rows = state.own,
+                    rowKey = { it },
+                    empty = { GroupedRow(stringResource(R.string.scope_own_none), enabled = false) },
+                ) { GroupedRow(it) }
             }
         }
     }

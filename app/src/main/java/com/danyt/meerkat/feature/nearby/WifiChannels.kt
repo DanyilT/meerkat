@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,9 +40,13 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.Corners
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderButton
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.Swap
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.glidingTo
 import com.danyt.meerkat.core.nearby.WifiBand
 import com.danyt.meerkat.core.nearby.WifiNetwork
 import com.danyt.meerkat.core.nearby.band
@@ -70,7 +75,6 @@ internal fun ChannelsSection(
     onPickBand: (WifiBand) -> Unit,
     fold: Fold,
     onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
     val bands = ChartBands.filter { band -> networks.any { it.band == band } }
@@ -78,7 +82,6 @@ internal fun ChannelsSection(
     val band = pickedBand?.takeIf { it in bands } ?: bands.maxBy { band -> networks.count { it.band == band } }
     var allChannels by rememberSaveable { mutableStateOf(false) }
     GroupedSection(
-        modifier = modifier,
         header = stringResource(if (filtered) R.string.nearby_channels_filtered else R.string.nearby_channels),
         expanded = !fold.folded,
         headerAction = {
@@ -88,11 +91,8 @@ internal fun ChannelsSection(
             }
         },
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (bands.size > 1) {
+        FormColumn(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Unfolds(bands.size > 1) {
                 SegmentedControl(
                     options = bands.map { resources.band(it) },
                     selectedIndex = bands.indexOf(band),
@@ -101,12 +101,9 @@ internal fun ChannelsSection(
             }
             val about = stringResource(R.string.diagram_about)
             val summary = resources.channelAdvice(networks, band).joinToString("\n")
-            ChannelChart(
-                networks = networks.filter { it.band == band },
-                band = band,
-                onSelect = onSelect,
-                modifier = Modifier.semantics { contentDescription = about },
-            )
+            Swap(band, Modifier.semantics { contentDescription = about }) { shown ->
+                ChannelChart(networks.filter { it.band == shown }, shown, onSelect)
+            }
             Text(summary, style = AppTheme.typography.subhead, color = AppTheme.colors.secondaryLabel)
         }
     }
@@ -194,19 +191,17 @@ private fun ChannelRow(channel: Int, frequency: Int, count: Int, load: Int?, cro
 private const val CROWDED_COUNT = 5f
 
 @Composable
-private fun ChannelChart(
-    networks: List<WifiNetwork>,
-    band: WifiBand,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun ChannelChart(networks: List<WifiNetwork>, band: WifiBand, onSelect: (String) -> Unit) {
     val colors = AppTheme.colors
-    val measurer = rememberTextMeasurer()
+    // For all of its texts, or each of them would be laid out anew with every step of a hump that rises or sinks.
+    val measurer = rememberTextMeasurer(cacheSize = 64)
     val axisStyle = AppTheme.typography.caption.copy(color = colors.secondaryLabel)
     val nameStyle = AppTheme.typography.caption.copy(color = colors.label)
     val hidden = stringResource(R.string.nearby_wifi_hidden)
     val range = BandRange.getValue(band)
     val currentNetworks by rememberUpdatedState(networks)
+    // Every hump rises and sinks to its new height.
+    val signals = networks.associate { it.bssid to key(it.bssid) { glidingTo(it.dbm.toFloat()) } }
     val tap = Modifier.pointerInput(band) {
         detectTapGestures { at ->
             val scale = ChartScale(size.width.toFloat(), size.height.toFloat(), range, density)
@@ -214,18 +209,18 @@ private fun ChannelChart(
             currentNetworks
                 .filter { network ->
                     val span = network.span()
-                    val under = at.y >= scale.y(network.dbm) - 24.dp.toPx()
+                    val under = at.y >= scale.y(network.dbm.toFloat()) - 24.dp.toPx()
                     at.x in scale.x(span.start)..scale.x(span.endInclusive) && under
                 }
                 .maxByOrNull { it.dbm }
                 ?.let { onSelect(it.bssid) }
         }
     }
-    Canvas(modifier.fillMaxWidth().height(190.dp).then(tap)) {
+    Canvas(Modifier.fillMaxWidth().height(190.dp).then(tap)) {
         val scale = ChartScale(size.width, size.height, range, density)
         val bottom = scale.bottom
         fun x(frequency: Float) = scale.x(frequency)
-        fun y(dbm: Int) = scale.y(dbm)
+        fun y(network: WifiNetwork) = scale.y(signals[network.bssid]?.value ?: network.dbm.toFloat())
 
         drawLine(colors.outline, Offset(0f, bottom), Offset(size.width, bottom), strokeWidth = 1.dp.toPx())
         Ticks.getValue(band).forEach { channel ->
@@ -244,7 +239,7 @@ private fun ChannelChart(
             val right = x(span.endInclusive)
             // A cubic curve reaches three quarters of the way to its control points, so they sit higher than the
             // peak by that much.
-            val control = bottom + (y(network.dbm) - bottom) / 0.75f
+            val control = bottom + (y(network) - bottom) / 0.75f
             val width = right - left
             val hump = Path().apply {
                 moveTo(left, bottom)
@@ -267,11 +262,13 @@ private fun ChannelChart(
                 constraints = Constraints(maxWidth = (size.width / 3).toInt()),
             )
             val left = (center - name.size.width / 2f).coerceIn(0f, size.width - name.size.width)
-            val labelTop = (y(network.dbm) - name.size.height - 2.dp.toPx()).coerceAtLeast(0f)
-            val box = Rect(left, labelTop, left + name.size.width, labelTop + name.size.height)
+            fun top(y: Float) = (y - name.size.height - 2.dp.toPx()).coerceAtLeast(0f)
+            // Whether there is room goes by where it will be, or names would flicker on the way.
+            val goal = top(scale.y(network.dbm.toFloat()))
+            val box = Rect(left, goal, left + name.size.width, goal + name.size.height)
             if (placed.none { it.overlaps(box) }) {
                 placed += box
-                drawText(name, topLeft = Offset(left, labelTop))
+                drawText(name, topLeft = Offset(left, top(y(network))))
             }
         }
     }
@@ -290,7 +287,7 @@ private class ChartScale(
     fun x(frequency: Float) = (frequency - range.start) / (range.endInclusive - range.start) * width
 
     /** From -100 dBm (nothing) at the axis to -30 dBm (very close) at the top. */
-    fun y(dbm: Int) = bottom - (dbm + 100).coerceIn(0, 70) / 70f * (bottom - top)
+    fun y(dbm: Float) = bottom - (dbm + 100).coerceIn(0f, 70f) / 70f * (bottom - top)
 }
 
 /** The bands the chart can show, in display order. 60 GHz networks are too rare to chart. */

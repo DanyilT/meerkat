@@ -50,6 +50,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
@@ -71,14 +72,20 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ChoiceChips
+import com.danyt.meerkat.core.design.ComingRows
 import com.danyt.meerkat.core.design.Corners
 import com.danyt.meerkat.core.design.EmptyState
 import com.danyt.meerkat.core.design.GlassSurface
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderButton
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.OwnKeyboard
 import com.danyt.meerkat.core.design.SearchField
+import com.danyt.meerkat.core.design.UnfoldsWith
+import com.danyt.meerkat.core.design.comingItems
+import com.danyt.meerkat.core.design.fades
+import com.danyt.meerkat.core.design.rememberRows
 import com.danyt.meerkat.core.design.searchFieldHeight
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.settings.SearchBarPlace
@@ -262,13 +269,8 @@ private fun RecentHosts(
     gap: PaddingValues,
     modifier: Modifier,
 ) {
-    val animate = AppTheme.animationsEnabled
-    AnimatedVisibility(
-        visible = query.isFocused && !query.isActive && hosts.isNotEmpty(),
-        modifier = modifier,
-        enter = if (animate) expandVertically(tween(200)) + fadeIn(tween(200)) else EnterTransition.None,
-        exit = if (animate) shrinkVertically(tween(200)) + fadeOut(tween(120)) else ExitTransition.None,
-    ) {
+    val isOpen = query.isFocused && !query.isActive && hosts.isNotEmpty()
+    UnfoldsWith(hosts.takeIf { isOpen }, modifier) { shown ->
         val shape = RoundedCornerShape(Corners.Card)
         GlassSurface(
             modifier = Modifier.fillMaxWidth().padding(gap).border(1.dp, AppTheme.colors.outline, shape),
@@ -290,9 +292,9 @@ private fun RecentHosts(
                 }
                 // On one line, the last ones first, so that the panel never takes more room than there is.
                 ChoiceChips(
-                    options = hosts,
+                    options = shown,
                     selectedIndex = -1,
-                    onSelected = { query.fill(hosts[it]) },
+                    onSelected = { query.fill(shown[it]) },
                     singleLine = true,
                 )
             }
@@ -300,27 +302,39 @@ private fun RecentHosts(
     }
 }
 
+/**
+ * What a search has found, the way it is to be seen while more is typed.
+ *
+ * @property isEmpty whether there is nothing.
+ */
+internal class Found(val sections: ComingRows<FindingSection>, val isEmpty: Boolean)
+
+/** The [Found] for [sections]. What the first letter finds is there as a whole, as it replaces something else. */
+@Composable
+internal fun rememberFound(sections: List<FindingSection>, isSearching: Boolean): Found =
+    key(isSearching) { Found(rememberRows(sections, key = { it.title }), sections.isEmpty()) }
+
 /** What was found, in place of what the list has otherwise. */
-internal fun LazyListScope.findingItems(sections: List<FindingSection>) {
-    sections.forEach { section ->
-        item(key = "found-${section.title}") {
-            GroupedSection(header = stringResource(section.title)) {
-                section.findings.forEach { finding ->
-                    GroupedRow(
-                        title = finding.title,
-                        subtitle = finding.about,
-                        icon = finding.icon,
-                        chevron = finding.open != null && !finding.fillsIn,
-                        onClick = finding.open,
-                    )
-                }
+internal fun LazyListScope.findingItems(found: Found, animate: Boolean) {
+    // The rows of a section unfold by themselves, and its height goes along with them.
+    comingItems("found", found.sections, modifier = { Modifier.fades(this, animate) }, settles = false) { section ->
+        GroupedSection(header = stringResource(section.title)) {
+            MovingRows(section.findings, rowKey = { it.key }) { finding ->
+                GroupedRow(
+                    title = finding.title,
+                    subtitle = finding.about,
+                    icon = finding.icon,
+                    chevron = finding.open != null && !finding.fillsIn,
+                    onClick = finding.open,
+                )
             }
         }
     }
-    if (sections.isEmpty()) {
+    if (found.isEmpty) {
         item(key = "found-nothing") {
             EmptyState(
                 title = stringResource(R.string.toolbox_nothing),
+                modifier = Modifier.fades(this, animate),
                 icon = AppIcons.Search,
                 message = stringResource(R.string.toolbox_nothing_hint),
             )

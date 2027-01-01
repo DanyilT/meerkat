@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -89,7 +90,8 @@ fun LoadingIndicator(modifier: Modifier = Modifier, label: String? = null) {
         delay(SPINNER_AFTER_MILLIS)
         isShown = true
     }
-    Column(modifier.alpha(if (isShown) 1f else 0f), horizontalAlignment = Alignment.CenterHorizontally) {
+    val shade by glidingTo(if (isShown) 1f else 0f)
+    Column(modifier.graphicsLayer { alpha = shade }, horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator(
             modifier = Modifier.size(26.dp),
             color = colors.secondaryLabel,

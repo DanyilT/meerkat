@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -93,12 +94,14 @@ fun Menu(
  * The window of a [Menu], for anything that opens and closes like one.
  *
  * @param position where it stands, or null for the place of a menu.
+ * @param origin the part of it that stays where it is while it opens.
  */
 @Composable
 internal fun DropDown(
     expanded: Boolean,
     onDismiss: () -> Unit,
     position: PopupPositionProvider? = null,
+    origin: TransformOrigin = TransformOrigin.Center,
     content: @Composable () -> Unit,
 ) {
     val animate = AppTheme.animationsEnabled
@@ -119,7 +122,7 @@ internal fun DropDown(
         transition.AnimatedVisibility(
             visible = { it },
             enter = if (animate) {
-                fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.94f)
+                fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.94f, transformOrigin = origin)
             } else {
                 EnterTransition.None
             },

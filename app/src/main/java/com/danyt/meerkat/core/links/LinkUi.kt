@@ -143,7 +143,7 @@ class FoundDnsServer(val isSaved: Boolean, val onToggle: () -> Unit) {
 @Composable
 fun linkActions(links: List<ToolLink>, dns: FoundDnsServer?, onOpen: (ToolLink) -> Unit): List<SheetAction> =
     links.map { link -> SheetAction(link.actionText(), link.icon) { onOpen(link) } } +
-        listOfNotNull(dns?.let { SheetAction(stringResource(it.action), it.icon, onClick = it.onToggle) })
+        listOfNotNull(dns?.let { SheetAction(stringResource(it.action), it.icon, key = "dns", onClick = it.onToggle) })
 
 /**
  * A row for an open port, with a button for the tool that fits it best, where there is one. Holding the row offers all

@@ -2,9 +2,7 @@ package com.danyt.meerkat.feature.nearby
 
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
@@ -23,15 +21,15 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.HeaderButton
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
-import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.RangeDiagram
 import com.danyt.meerkat.core.design.RangePoint
 import com.danyt.meerkat.core.design.RangeRing
-import com.danyt.meerkat.core.design.SecondaryButton
+import com.danyt.meerkat.core.design.RunButton
 import com.danyt.meerkat.core.design.SheetNeighbors
+import com.danyt.meerkat.core.design.UnfoldsWith
 import com.danyt.meerkat.core.design.agoText
-import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.design.rememberNow
 import com.danyt.meerkat.core.design.stableAngle
@@ -64,126 +62,105 @@ internal fun LazyListScope.bluetoothItems(
     mapFold: Fold,
 ) {
     if (!state.supported) {
-        item(key = "bt-none") {
-            EmptyState(
-                title = stringResource(R.string.nearby_bt_unsupported),
-                modifier = Modifier.animated(this, animate),
-            )
-        }
+        part("bt-none", animate) { EmptyState(stringResource(R.string.nearby_bt_unsupported)) }
         return
     }
     if (!state.permitted) {
-        item(key = "bt-permission") {
-            PermissionPrompt(
-                text = stringResource(R.string.nearby_bt_permission),
-                onAllow = actions.onAllow,
-                modifier = Modifier.animated(this, animate),
-            )
+        part("bt-permission", animate) {
+            PermissionPrompt(text = stringResource(R.string.nearby_bt_permission), onAllow = actions.onAllow)
         }
         return
     }
-    if (!state.enabled) {
-        item(key = "bt-off") {
-            SettingsPrompt(
-                text = stringResource(R.string.nearby_bt_off),
-                button = stringResource(R.string.nearby_open_bt_settings),
-                onClick = { actions.onOpenSettings(Settings.ACTION_BLUETOOTH_SETTINGS) },
-                modifier = Modifier.padding(bottom = 16.dp).animated(this, animate),
-            )
+    part("bt-off", animate, visible = !state.enabled) {
+        SettingsPrompt(
+            text = stringResource(R.string.nearby_bt_off),
+            button = stringResource(R.string.nearby_open_bt_settings),
+            onClick = { actions.onOpenSettings(Settings.ACTION_BLUETOOTH_SETTINGS) },
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
+    }
+    part("bt-location", animate, visible = state.locationNeeded) {
+        SettingsPrompt(
+            text = stringResource(R.string.nearby_bt_location),
+            button = stringResource(R.string.nearby_open_location_settings),
+            onClick = { actions.onOpenSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
+    }
+    part("bt-scan", animate) {
+        // Scanning keeps going while the tab is open, so the button stops it rather than showing progress.
+        RunButton(
+            text = stringResource(R.string.nearby_scan),
+            isRunning = state.scanning,
+            onStart = actions.onStart,
+            onStop = actions.onStop,
+            modifier = NearbyInset.padding(bottom = 16.dp),
+            enabled = state.enabled,
+            isQuiet = true,
+        )
+    }
+    val failure = when (state.failure) {
+        BluetoothFailure.Off, null -> null
+        BluetoothFailure.NoPermission -> R.string.nearby_bt_permission
+        else -> R.string.nearby_bt_failed
+    }
+    part("bt-failure", animate) {
+        UnfoldsWith(failure) { Note(stringResource(it), NearbyInset.padding(bottom = 16.dp)) }
+    }
+    val hasStarted = state.startedAt != null || state.devices.isNotEmpty()
+    part("bt-diagram", animate) {
+        val filtered = state.filterOnMap && state.hideUnnamed
+        UnfoldsWith(state.onMap.takeIf { hasStarted && it.isNotEmpty() }) { devices ->
+            BluetoothDiagram(devices, filtered, mapFold, actions.onSelect)
         }
     }
-    if (state.locationNeeded) {
-        item(key = "bt-location") {
-            SettingsPrompt(
-                text = stringResource(R.string.nearby_bt_location),
-                button = stringResource(R.string.nearby_open_location_settings),
-                onClick = { actions.onOpenSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
-                modifier = Modifier.padding(bottom = 16.dp).animated(this, animate),
-            )
-        }
-    }
-    item(key = "bt-scan") {
-        Column(
-            modifier = NearbyInset.padding(bottom = 16.dp).animated(this, animate),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Scanning keeps going while the tab is open, so the button stops it rather than showing progress.
-            if (state.scanning) {
-                SecondaryButton(stringResource(R.string.nearby_stop), actions.onStop, Modifier.fillMaxWidth())
+    part("bt-list", animate, visible = hasStarted) { BluetoothList(state, actions) }
+}
+
+@Composable
+private fun BluetoothList(state: BluetoothTabState, actions: BluetoothActions) {
+    val resources = LocalResources.current
+    val copy = rememberCopyText()
+    val count = state.shown.size
+    val total = state.devices.size
+    GroupedSection(
+        header = if (count < total) {
+            resources.getQuantityString(R.plurals.nearby_bt_count_filtered, total, count, total)
+        } else {
+            resources.getQuantityString(R.plurals.nearby_bt_count, count, count)
+        },
+        // Android 12 and newer leave out beacons for apps that promise not to locate the user.
+        footer = stringResource(R.string.nearby_bt_beacons).takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+        // For now hiding unnamed devices is the only filter, so the button is named after it.
+        headerAction = {
+            val label = if (state.hideUnnamed) {
+                R.string.nearby_bt_hide_unnamed_on
             } else {
-                PrimaryButton(
-                    text = stringResource(R.string.nearby_scan),
-                    onClick = actions.onStart,
-                    enabled = state.enabled,
-                    modifier = Modifier.fillMaxWidth(),
+                R.string.nearby_bt_hide_unnamed_short
+            }
+            HeaderButton(stringResource(label), actions.onFilter)
+        },
+    ) {
+        MovingRows(
+            rows = state.shown,
+            rowKey = { it.address },
+            empty = {
+                val empty = if (state.scanning) R.string.nearby_bt_listening else R.string.nearby_bt_empty
+                GroupedRow(
+                    title = stringResource(empty),
+                    titleColor = AppTheme.colors.secondaryLabel,
+                    subtitle = stringResource(R.string.nearby_bt_empty_hint),
                 )
-            }
-        }
-    }
-    state.failure?.takeIf { it != BluetoothFailure.Off }?.let { failure ->
-        item(key = "bt-failure") {
-            val text = when (failure) {
-                BluetoothFailure.NoPermission -> R.string.nearby_bt_permission
-                else -> R.string.nearby_bt_failed
-            }
-            Note(stringResource(text), NearbyInset.padding(bottom = 16.dp).animated(this, animate))
-        }
-    }
-    if (state.startedAt != null || state.devices.isNotEmpty()) {
-        if (state.onMap.isNotEmpty()) {
-            item(key = "bt-diagram") {
-                val filtered = state.filterOnMap && state.hideUnnamed
-                BluetoothDiagram(state.onMap, filtered, mapFold, Modifier.animated(this, animate), actions.onSelect)
-            }
-        }
-        item(key = "bt-list") {
-            val resources = LocalResources.current
-            val copy = rememberCopyText()
-            val count = state.shown.size
-            val total = state.devices.size
-            // Android 12 and newer leave out beacons for apps that promise not to locate the user.
-            val footer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                stringResource(R.string.nearby_bt_beacons)
-            } else {
-                null
-            }
-            GroupedSection(
-                modifier = Modifier.animated(this, animate),
-                header = if (count < total) {
-                    resources.getQuantityString(R.plurals.nearby_bt_count_filtered, total, count, total)
-                } else {
-                    resources.getQuantityString(R.plurals.nearby_bt_count, count, count)
-                },
-                footer = footer,
-                // For now hiding unnamed devices is the only filter, so the button is named after it.
-                headerAction = {
-                    val label = if (state.hideUnnamed) {
-                        R.string.nearby_bt_hide_unnamed_on
-                    } else {
-                        R.string.nearby_bt_hide_unnamed_short
-                    }
-                    HeaderButton(stringResource(label), actions.onFilter)
-                },
-            ) {
-                if (state.shown.isEmpty()) {
-                    val empty = if (state.scanning) R.string.nearby_bt_listening else R.string.nearby_bt_empty
-                    GroupedRow(
-                        title = stringResource(empty),
-                        titleColor = AppTheme.colors.secondaryLabel,
-                        subtitle = stringResource(R.string.nearby_bt_empty_hint),
-                    )
-                }
-                state.shown.forEach { device ->
-                    GroupedRow(
-                        title = resources.deviceName(device),
-                        titleColor = if (device.name == null) AppTheme.colors.secondaryLabel else AppTheme.colors.label,
-                        subtitle = resources.deviceSummary(device),
-                        trailing = { SignalValue(device.dbm, signalLevel(device.dbm)) },
-                        onClick = { actions.onSelect(device.address) },
-                        onLongClick = { copy(device.address) },
-                    )
-                }
-            }
+            },
+        ) { device ->
+            GroupedRow(
+                title = resources.deviceName(device),
+                titleColor = if (device.name == null) AppTheme.colors.secondaryLabel else AppTheme.colors.label,
+                subtitle = resources.deviceSummary(device),
+                trailing = { SignalValue(device.dbm, signalLevel(device.dbm)) },
+                onClick = { actions.onSelect(device.address) },
+                onLongClick = { copy(device.address) },
+            )
         }
     }
 }
@@ -234,7 +211,6 @@ private fun BluetoothDiagram(
     devices: List<BluetoothSighting>,
     filtered: Boolean,
     fold: Fold,
-    modifier: Modifier,
     onSelect: (String) -> Unit,
 ) {
     val resources = LocalResources.current
@@ -248,7 +224,6 @@ private fun BluetoothDiagram(
         )
     }
     GroupedSection(
-        modifier = modifier,
         header = stringResource(if (filtered) R.string.nearby_bt_map_filtered else R.string.nearby_bt_map),
         footer = stringResource(R.string.nearby_bt_map_hint),
         expanded = !fold.folded,

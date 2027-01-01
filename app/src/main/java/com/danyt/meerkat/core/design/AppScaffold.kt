@@ -159,10 +159,7 @@ fun AppScaffold(
     val topInset = insets.calculateTopPadding()
     val collapsePx = with(LocalDensity.current) { CollapseDistance.toPx() }
     val collapsed by remember(listState, collapsePx) {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / collapsePx).coerceIn(0f, 1f)
-        }
+        derivedStateOf { listState.scrolled?.let { (it / collapsePx).coerceIn(0f, 1f) } ?: 1f }
     }
     val sideInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     // A list keeps the item it begins with where it is, so what comes in above it, such as entries that were read a
@@ -208,14 +205,27 @@ fun AppScaffold(
     }
 }
 
+/**
+ * How far a list was scrolled from its top, in pixels, or null where its first item is out of reach.
+ *
+ * The first visible item is not enough to know that. One that has no height at the moment, as it only unfolds at times,
+ * is passed with the first pixel. But behind the top row the list still knows where it is.
+ */
+private val LazyListState.scrolled: Int?
+    get() {
+        if (firstVisibleItemIndex == 0) return firstVisibleItemScrollOffset
+        val first = layoutInfo.visibleItemsInfo.firstOrNull() ?: return null
+        return if (first.index == 0) -first.offset else null
+    }
+
 /** The button for the onClear of an [AppScaffold], which comes and goes as [list] is scrolled. */
 @Composable
 private fun ClearButton(onClear: (() -> Unit)?, list: LazyListState, hazeState: HazeState, modifier: Modifier) {
     val slack = with(LocalDensity.current) { EndSlack.toPx() }
     val isAtEnd by remember(list, slack) {
         derivedStateOf {
-            val isAtTop = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset <= slack
-            isAtTop || !list.canScrollForward
+            val scrolled = list.scrolled
+            scrolled != null && scrolled <= slack || !list.canScrollForward
         }
     }
     val animate = AppTheme.animationsEnabled

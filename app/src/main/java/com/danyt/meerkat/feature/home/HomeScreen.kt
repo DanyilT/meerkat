@@ -1,22 +1,16 @@
 package com.danyt.meerkat.feature.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -78,8 +72,10 @@ import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HoldMenu
 import com.danyt.meerkat.core.design.HoldMenuOption
 import com.danyt.meerkat.core.design.IconButton
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TileSize
 import com.danyt.meerkat.core.design.TitleHint
 import com.danyt.meerkat.core.design.TitleOpening
@@ -307,6 +303,7 @@ private fun HomeContent(
         )
     }
     val isSearching = place != null && !editing && (query.isActive || query.isFocused)
+    val found = rememberFound(sections, isSearching && query.isActive)
     // Back leads to the tiles again, and not out of the app.
     BackHandler(enabled = isSearching) {
         query.clear()
@@ -346,7 +343,7 @@ private fun HomeContent(
             list = list,
             onHold = { isAskedFor = true },
             hazeState = tilesBehind,
-            findings = sections.takeIf { isSearching && query.isActive },
+            found = found.takeIf { isSearching && query.isActive },
             barPlace = place,
             isTyping = query.keyboard.isOpen,
             barAbove = if (place == SearchBarPlace.Top) ({ bar(place, Modifier.belowTitle(list)) }) else null,
@@ -426,7 +423,7 @@ private fun EditButton(onClick: () -> Unit, showsHint: Boolean, behind: HazeStat
 }
 
 /**
- * @param findings what the search bar has found, in place of the tiles, or null while nobody looks for anything.
+ * @param found what the search bar has found, in place of the tiles, or null while nobody looks for anything.
  * @param barPlace where the search bar floats over the list, or null without one. At the top it is [barAbove].
  * @param isTyping whether somebody is about to use it.
  */
@@ -441,7 +438,7 @@ private fun HomeList(
     list: LazyListState,
     onHold: () -> Unit,
     hazeState: HazeState,
-    findings: List<FindingSection>?,
+    found: Found?,
     barPlace: SearchBarPlace?,
     isTyping: Boolean,
     barAbove: (@Composable () -> Unit)?,
@@ -466,8 +463,8 @@ private fun HomeList(
         below = barAbove,
     ) {
         if (barPlace == SearchBarPlace.Top && !editing) searchBarRoom(barPlace)
-        if (findings != null) {
-            findingItems(findings)
+        if (found != null) {
+            findingItems(found, animate)
             if (barPlace == SearchBarPlace.Bottom) searchBarRoom(barPlace)
             return@AppScaffold
         }
@@ -542,23 +539,9 @@ private fun HomeList(
                         modifier = Modifier.animated(this, animate),
                         header = stringResource(R.string.edit_add_header),
                     ) {
-                        // The card grows and shrinks smoothly, and a tool that was just taken off the
-                        // dashboard fades and unfolds into the list.
-                        Column(if (animate) Modifier.animateContentSize(tween(220)) else Modifier) {
-                            state.hidden.forEach { item ->
-                                key(item.route) {
-                                    val shown = remember {
-                                        MutableTransitionState(!animate).apply { targetState = true }
-                                    }
-                                    AnimatedVisibility(
-                                        visibleState = shown,
-                                        enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                    ) {
-                                        // It comes back in the size it had.
-                                        AddRow(item, onAdd = { size -> actions.onAdd(item.route, size) })
-                                    }
-                                }
-                            }
+                        // A tool that was just taken off the dashboard unfolds here. It comes back in the size it had.
+                        MovingRows(state.hidden, rowKey = { it.route }) { item ->
+                            AddRow(item, onAdd = { size -> actions.onAdd(item.route, size) })
                         }
                     }
                 }
@@ -569,16 +552,12 @@ private fun HomeList(
                         modifier = Modifier.animated(this, animate),
                         header = stringResource(R.string.edit_add_tabs_header),
                     ) {
-                        Column(if (animate) Modifier.animateContentSize(tween(220)) else Modifier) {
-                            state.hiddenTabs.forEach { item ->
-                                key(item.route) {
-                                    AddRow(
-                                        item = item,
-                                        subtitle = item.parent?.let { stringResource(it.title) },
-                                        onAdd = { size -> actions.onAdd(item.route, size ?: TileSize.Small) },
-                                    )
-                                }
-                            }
+                        MovingRows(state.hiddenTabs, rowKey = { it.route }) { item ->
+                            AddRow(
+                                item = item,
+                                subtitle = item.parent?.let { stringResource(it.title) },
+                                onAdd = { size -> actions.onAdd(item.route, size ?: TileSize.Small) },
+                            )
                         }
                     }
                 }
@@ -630,19 +609,7 @@ private val TileSize.icon: ImageVector
 /** The top-right buttons. The normal set and the edit-mode set cross-fade when edit mode starts or ends. */
 @Composable
 private fun HomeBarButtons(editing: Boolean, actions: HomeActions) {
-    val animate = AppTheme.animationsEnabled
-    AnimatedContent(
-        targetState = editing,
-        transitionSpec = {
-            if (animate) {
-                fadeIn(tween(200)) togetherWith fadeOut(tween(120))
-            } else {
-                EnterTransition.None togetherWith ExitTransition.None
-            }
-        },
-        contentAlignment = Alignment.CenterEnd,
-        label = "actions",
-    ) { inEditMode ->
+    Swap(editing, alignment = Alignment.CenterEnd, resizes = false) { inEditMode ->
         Row {
             if (inEditMode) {
                 IconButton(AppIcons.Close, stringResource(R.string.edit_revert), actions.onRevertEditing)

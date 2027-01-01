@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,14 +84,17 @@ fun DetailSheet(
             }
         },
     ) {
-        Column(moving) {
-            Spacer(Modifier.height(4.dp))
-            if (figures.isNotEmpty()) StatRow(figures, Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp))
-            if (actions.isNotEmpty()) {
-                ActionRow(actions, Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp))
+        // Another entry comes in as a whole. The rows and buttons of the last one do not turn into its own.
+        key(about) {
+            Column(moving) {
+                Spacer(Modifier.height(4.dp))
+                if (figures.isNotEmpty()) StatRow(figures, Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp))
+                Unfolds(actions.isNotEmpty()) {
+                    ActionRow(actions, Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp))
+                }
+                Spacer(Modifier.height(6.dp))
+                content()
             }
-            Spacer(Modifier.height(6.dp))
-            content()
         }
     }
 }
@@ -104,6 +108,7 @@ private fun DetailHeader(
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
+    val style = AppTheme.typography.title.copy(fontWeight = FontWeight.SemiBold)
     // For those who cannot swipe. A screen reader offers them when it is at the name.
     val ways = listOfNotNull(
         neighbors?.next?.let { CustomAccessibilityAction(stringResource(R.string.sheet_next)) { it(); true } },
@@ -125,10 +130,11 @@ private fun DetailHeader(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = AppTheme.typography.title.copy(fontWeight = FontWeight.SemiBold),
+                style = style,
                 color = colors.label,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                autoSize = OneLineIfPossible(style.fontSize),
                 // The button stands at the end of this line. The next one can use all of the width.
                 modifier = Modifier.padding(end = neighbors?.let { placeWidth(it) + PlaceEnd - HeaderInset } ?: 0.dp),
             )
@@ -143,7 +149,7 @@ private fun DetailHeader(
 @Composable
 private fun PlaceButton(neighbors: SheetNeighbors, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     val color = AppTheme.colors.secondaryLabel
-    val sheet = LocalSheetPlace.current
+    val free = freeArea()
     var isOpen by remember { mutableStateOf(false) }
     var places by remember { mutableStateOf<Places?>(null) }
     val here = remember { arrayOf(Rect.Zero) }
@@ -155,7 +161,7 @@ private fun PlaceButton(neighbors: SheetNeighbors, onPick: (Int) -> Unit, modifi
                 .alpha(if (isOpen) 0f else 1f)
                 .clip(RoundedCornerShape(Corners.Touch))
                 .clickable(onClickLabel = stringResource(R.string.sheet_jump), role = Role.Button) {
-                    places = Places(here[0], sheet.bounds, neighbors.count, neighbors.index)
+                    places = Places(here[0], free(), neighbors.count, neighbors.index)
                     isOpen = true
                 }
                 .padding(horizontal = PlaceInset, vertical = 9.dp),

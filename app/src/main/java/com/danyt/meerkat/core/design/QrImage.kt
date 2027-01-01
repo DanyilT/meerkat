@@ -20,9 +20,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlin.math.floor
 import com.danyt.meerkat.core.qr.QrCode
 import com.danyt.meerkat.core.qr.wifiQrText
+import kotlin.math.floor
 
 /** Modules of light border that readers need around a QR code. */
 private const val QUIET_ZONE = 4

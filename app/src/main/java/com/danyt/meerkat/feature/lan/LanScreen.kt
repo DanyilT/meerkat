@@ -1,7 +1,5 @@
 package com.danyt.meerkat.feature.lan
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
@@ -33,6 +31,7 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
+import com.danyt.meerkat.core.design.ButtonPair
 import com.danyt.meerkat.core.design.CompactButton
 import com.danyt.meerkat.core.design.ConfirmDialog
 import com.danyt.meerkat.core.design.EmptyState
@@ -49,8 +48,13 @@ import com.danyt.meerkat.core.design.RunSummary
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.SheetNeighbors
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.UnfoldsWith
+import com.danyt.meerkat.core.design.fades
 import com.danyt.meerkat.core.design.groupedItems
+import com.danyt.meerkat.core.design.rememberComingRows
 import com.danyt.meerkat.core.design.rememberNeighbors
 import com.danyt.meerkat.core.design.rememberSheetGate
 import com.danyt.meerkat.core.design.roughAgoText
@@ -387,6 +391,8 @@ private fun LanContent(
 ) {
     val scan = state.scan
     val running = scan.status == ScanStatus.Running
+    val rows = rememberComingRows(shown) { it.address.toString() }
+    val animate = AppTheme.animationsEnabled
     AppScaffold(
         title = stringResource(R.string.feature_lan_title),
         onTitleClick = actions.onBack,
@@ -414,44 +420,50 @@ private fun LanContent(
                 onToggle = actions.onToggleForm.takeIf { !running },
             ) { ScanSetup(state, running, actions) }
         }
-        val movedTo = state.movedTo
-        if (movedTo != null && !formOpen) {
-            item(key = "moved") {
+        item(key = "moved") {
+            UnfoldsWith(state.movedTo.takeIf { !formOpen }) { network ->
                 GroupedSection {
                     GroupedRow(
                         title = stringResource(R.string.lan_moved),
-                        subtitle = movedTo,
+                        subtitle = network,
                         trailing = { CompactButton(stringResource(R.string.lan_scan), actions.onScanCurrentNetwork) },
                     )
                 }
             }
         }
-        if (scan.devices.isNotEmpty()) {
-            item(key = "filter") {
-                Box(Modifier.padding(bottom = 10.dp)) { DeviceFilterBar(choices, view) }
+        item(key = "filter") {
+            UnfoldsWith(choices.takeIf { scan.devices.isNotEmpty() }, Modifier.padding(bottom = 10.dp)) {
+                DeviceFilterBar(it, view)
             }
-            groupedItems(
-                key = "devices",
-                rows = shown,
-                rowKey = { it.address.toString() },
-                footer = { stringResource(R.string.lan_devices_footer) },
-            ) { device ->
-                DeviceRow(
-                    device = device,
-                    isMe = device.address in state.ownAddresses,
-                    isNew = scan.isNew(device),
-                    isGateway = device.address == state.gateway,
-                    maker = device.mac?.let { makers?.of(it) },
-                    onOpen = { actions.onOpenDevice(device) },
-                )
+        }
+        groupedItems(
+            key = "devices",
+            rows = rows,
+            footer = { stringResource(R.string.lan_devices_footer) },
+        ) { device ->
+            DeviceRow(
+                device = device,
+                isMe = device.address in state.ownAddresses,
+                isNew = scan.isNew(device),
+                isGateway = device.address == state.gateway,
+                maker = device.mac?.let { makers?.of(it) },
+                onOpen = { actions.onOpenDevice(device) },
+            )
+        }
+        when {
+            scan.devices.isNotEmpty() -> if (shown.isEmpty()) {
+                item(key = "no-match") {
+                    EmptyState(
+                        title = stringResource(R.string.lan_no_match),
+                        modifier = Modifier.fades(this, animate),
+                        icon = AppIcons.Search,
+                    )
+                }
             }
-            if (shown.isEmpty()) {
-                item(key = "no-match") { EmptyState(stringResource(R.string.lan_no_match), icon = AppIcons.Search) }
-            }
-        } else if (scan.status != ScanStatus.Idle && !running) {
-            item(key = "none") {
+            scan.status != ScanStatus.Idle && !running -> item(key = "none") {
                 EmptyState(
                     title = stringResource(R.string.lan_none_title),
+                    modifier = Modifier.fades(this, animate),
                     icon = AppIcons.Lan,
                     message = stringResource(R.string.lan_none_message),
                 )
@@ -485,7 +497,9 @@ private fun summaryOf(scan: LanScanState, running: Boolean, actions: LanActions)
 private fun ScanSetup(state: LanUiState, running: Boolean, actions: LanActions) {
     val colors = AppTheme.colors
     // Only when there is nothing to fill in: with the hotspot on, its button offers a target.
-    if (state.currentNetwork == null && state.hotspotNetwork == null) Note(stringResource(R.string.lan_no_network))
+    Unfolds(state.currentNetwork == null && state.hotspotNetwork == null) {
+        Note(stringResource(R.string.lan_no_network))
+    }
     TextField(
         value = state.target,
         onValueChange = actions.onTarget,
@@ -504,19 +518,18 @@ private fun ScanSetup(state: LanUiState, running: Boolean, actions: LanActions) 
         clearable = true,
         // Fill-in buttons: the network the phone is on, and its own hotspot when that is switched on.
         trailing = {
-            val network = state.currentNetwork
-            if (network != null && !running && state.target.trim() != network) {
+            fun String?.unlessThere() = takeIf { !running && state.target.trim() != it }
+            UnfoldsWith(state.currentNetwork.unlessThere(), sideways = true) { network ->
                 FieldButton(
                     icon = if (state.current?.wired == true) AppIcons.Ethernet else AppIcons.Wifi,
                     contentDescription = stringResource(R.string.lan_use_network, network),
                     onClick = actions.onUseCurrentNetwork,
                 )
             }
-            val hotspot = state.hotspotNetwork
-            if (hotspot != null && !running && state.target.trim() != hotspot) {
+            UnfoldsWith(state.hotspotNetwork.unlessThere(), sideways = true) { network ->
                 FieldButton(
                     icon = AppIcons.Hotspot,
-                    contentDescription = stringResource(R.string.lan_use_hotspot, hotspot),
+                    contentDescription = stringResource(R.string.lan_use_hotspot, network),
                     onClick = actions.onUseHotspot,
                 )
             }
@@ -529,21 +542,20 @@ private fun ScanSetup(state: LanUiState, running: Boolean, actions: LanActions) 
         onSelected = { if (!running) actions.onProfile(ScanProfile.entries[it]) },
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = stringResource(state.profile.description),
-            style = AppTheme.typography.subhead,
-            color = colors.secondaryLabel,
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-        )
+        Swap(state.profile, Modifier.weight(1f).padding(horizontal = 4.dp)) { profile ->
+            Text(
+                text = stringResource(profile.description),
+                style = AppTheme.typography.subhead,
+                color = colors.secondaryLabel,
+            )
+        }
         HelpButton(actions.onModeHelp)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (state.profile == ScanProfile.Custom) {
-            val options = stringResource(R.string.lan_options)
-            SecondaryButton(options, actions.onEditOptions, Modifier.weight(1f), enabled = !running)
-        }
-        PrimaryButton(stringResource(R.string.lan_scan), actions.onScan, Modifier.weight(1f), enabled = !running)
-    }
+    ButtonPair(
+        showsFirst = state.profile == ScanProfile.Custom,
+        first = { SecondaryButton(stringResource(R.string.lan_options), actions.onEditOptions, enabled = !running) },
+        second = { PrimaryButton(stringResource(R.string.lan_scan), actions.onScan, enabled = !running) },
+    )
 }
 
 private val ScanProfile.label: Int

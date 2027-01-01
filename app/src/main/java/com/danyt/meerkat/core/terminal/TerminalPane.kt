@@ -62,6 +62,7 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.Swap
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.links.LinkMenu
 import com.danyt.meerkat.core.links.ToolLink
@@ -199,39 +200,44 @@ fun TerminalPane(
                 )
             }
         }
-        when {
-            state.hasSelection -> SelectionRow(
-                terminal = terminal,
-                state = state,
-                onOpenIn = if (onOpenLink == null) {
-                    null
-                } else {
-                    { found ->
-                        links = found
-                        choosing = true
-                    }
-                },
-            )
-            enabled -> KeyRow(
-                state = keys,
-                moreKeys = moreKeys?.takeIf { inOneRow },
-                moreKeysFor = if (inOneRow) moreKeysFor(true) else null,
-                saved = saved,
-                onTypeSaved = typeSaved,
-                onShowSaved = {
-                    // The sheet needs the room.
-                    keyboard?.hide()
-                    showSaved = true
-                },
-                held = held,
-                onHold = { held = it },
-                typing = typing,
-                onPaste = { text ->
-                    // Each line would run at once, and nobody could stop the rest.
-                    if (runsLineByLine(text, terminal)) pasted = text else paste(text)
-                },
-            )
-            else -> footer()
+        val below = if (state.hasSelection) Below.Selection else if (enabled) Below.Keys else Below.Footer
+        // Of its new height at once, as the terminal is laid out anew for each other one.
+        Swap(below, resizes = false) { shown ->
+            when (shown) {
+                Below.Selection -> SelectionRow(
+                    terminal = terminal,
+                    state = state,
+                    onOpenIn = if (onOpenLink == null) {
+                        null
+                    } else {
+                        { found ->
+                            links = found
+                            choosing = true
+                        }
+                    },
+                )
+                Below.Keys -> KeyRow(
+                    state = keys,
+                    moreKeys = moreKeys?.takeIf { inOneRow },
+                    moreKeysFor = if (inOneRow) moreKeysFor(true) else null,
+                    saved = saved,
+                    onTypeSaved = typeSaved,
+                    onShowSaved = {
+                        // The sheet needs the room.
+                        keyboard?.hide()
+                        showSaved = true
+                    },
+                    held = held,
+                    onHold = { held = it },
+                    typing = typing,
+                    onPaste = { text ->
+                        // Each line would run at once, and nobody could stop the rest.
+                        if (runsLineByLine(text, terminal)) pasted = text else paste(text)
+                    },
+                )
+                // Not on its way out: it is about how things are now, and would say that nothing is connected.
+                Below.Footer -> if (!enabled) footer()
+            }
         }
     }
     // Also when the connection has ended meanwhile: someone may be writing in it.
@@ -263,6 +269,9 @@ fun TerminalPane(
         )
     }
 }
+
+/** What there is below the text of a terminal. */
+private enum class Below { Selection, Keys, Footer }
 
 private fun lineCount(text: String) = text.trimEnd('\r', '\n').lines().size
 

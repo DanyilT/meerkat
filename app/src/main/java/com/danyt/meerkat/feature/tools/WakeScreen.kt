@@ -29,6 +29,7 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
@@ -36,11 +37,13 @@ import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.Menu
 import com.danyt.meerkat.core.design.MenuItem
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.TextButton
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.UnfoldsWith
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
@@ -143,9 +146,9 @@ fun WakeScreen(viewModel: WakeViewModel, intros: Intros, onBack: () -> Unit) {
         actions = { if (intro.enabled) IconButton(AppIcons.Info, stringResource(R.string.intro_button), intro.open) },
     ) {
         item(key = "about") {
-            Column(ToolInset.padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormColumn(ToolInset.padding(bottom = 18.dp)) {
                 Note(stringResource(R.string.tool_wol_about))
-                result?.let { last ->
+                UnfoldsWith(result) { last ->
                     Note(
                         stringResource(
                             if (last.sent) R.string.tool_wol_sent else R.string.tool_wol_failed,
@@ -157,8 +160,11 @@ fun WakeScreen(viewModel: WakeViewModel, intros: Intros, onBack: () -> Unit) {
         }
         item(key = "devices") {
             GroupedSection(header = stringResource(R.string.tool_wol_devices)) {
-                if (devices.isEmpty()) GroupedRow(stringResource(R.string.tool_wol_empty))
-                devices.forEachIndexed { index, device ->
+                MovingRows(
+                    rows = devices.withIndex().toList(),
+                    rowKey = { it.value.mac },
+                    empty = { GroupedRow(stringResource(R.string.tool_wol_empty)) },
+                ) { (index, device) ->
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         GroupedRow(

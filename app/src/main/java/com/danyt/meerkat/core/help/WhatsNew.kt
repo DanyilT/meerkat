@@ -1,16 +1,6 @@
 package com.danyt.meerkat.core.help
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -34,6 +24,8 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
+import com.danyt.meerkat.core.design.Unfolds
+import com.danyt.meerkat.core.design.glidingTo
 import com.danyt.meerkat.core.design.rememberSheetGate
 import com.danyt.meerkat.core.design.unfolds
 
@@ -113,12 +105,7 @@ private fun NewsRows(news: List<News>, onOpen: (route: String) -> Unit) {
 /** A version that came before, which unfolds with a tap. */
 @Composable
 private fun EarlierVersion(version: Version, isOpen: Boolean, onOpen: (String) -> Unit, onToggle: () -> Unit) {
-    val animate = AppTheme.animationsEnabled
-    val turned by animateFloatAsState(
-        targetValue = if (isOpen) 180f else 0f,
-        animationSpec = if (animate) tween(UNFOLD_MILLIS) else snap(),
-        label = "chevron",
-    )
+    val turned by glidingTo(if (isOpen) 180f else 0f)
     Column {
         GroupedRow(
             title = version.name,
@@ -134,17 +121,9 @@ private fun EarlierVersion(version: Version, isOpen: Boolean, onOpen: (String) -
                 )
             },
         )
-        AnimatedVisibility(
-            visible = isOpen,
-            enter = if (animate) expandVertically(tween(UNFOLD_MILLIS)) + fadeIn() else EnterTransition.None,
-            exit = if (animate) shrinkVertically(tween(UNFOLD_MILLIS)) + fadeOut() else ExitTransition.None,
-        ) {
-            Column(Modifier.padding(bottom = 6.dp)) { NewsRows(version.news, onOpen) }
-        }
+        Unfolds(isOpen, Modifier.padding(bottom = 6.dp)) { NewsRows(version.news, onOpen) }
     }
 }
-
-private const val UNFOLD_MILLIS = 240
 
 @Preview
 @Composable

@@ -26,6 +26,7 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.IconButton
+import com.danyt.meerkat.core.design.MovingRows
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.net.DnsServers
@@ -122,8 +123,11 @@ private fun DnsServersContent(
                 header = stringResource(R.string.dns_servers_saved),
                 help = stringResource(R.string.dns_servers_help),
             ) {
-                if (state.saved.isEmpty()) GroupedRow(stringResource(R.string.dns_servers_empty), enabled = false)
-                state.saved.forEach { server ->
+                MovingRows(
+                    rows = state.saved,
+                    rowKey = { it.address },
+                    empty = { GroupedRow(stringResource(R.string.dns_servers_empty), enabled = false) },
+                ) { server ->
                     GroupedRow(
                         title = server.label,
                         subtitle = server.address.takeIf { it != server.label },

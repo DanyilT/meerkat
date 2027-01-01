@@ -25,12 +25,14 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.FieldButton
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.HelpButton
 import com.danyt.meerkat.core.design.Menu
 import com.danyt.meerkat.core.design.MenuItem
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
 import com.danyt.meerkat.core.help.PortsHelpDialog
 import com.danyt.meerkat.core.net.CustomOptions
 import com.danyt.meerkat.core.net.Ipv4
@@ -75,7 +77,7 @@ private fun ScanOptions(
         val server = options.dnsServer.trim().takeIf { it.isNotEmpty() && options.dnsServerValid }
         NamesHelpDialog(server, onDismiss = { namesHelp = false })
     }
-    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    FormColumn(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         GroupedSwitchRow(
             title = stringResource(R.string.lan_options_ping),
             subtitle = stringResource(R.string.lan_options_ping_description),
@@ -131,7 +133,7 @@ private fun ScanOptions(
             onCheckedChange = { onChange(options.copy(resolveNames = it)) },
             titleAccessory = { HelpButton(onClick = { namesHelp = true }) },
         )
-        if (options.resolveNames) {
+        Unfolds(options.resolveNames) {
             var presetsOpen by remember { mutableStateOf(false) }
             TextField(
                 value = options.dnsServer,
@@ -169,7 +171,7 @@ private fun ScanOptions(
                 },
             )
         }
-        if (options.hasNoProbe) {
+        Unfolds(options.hasNoProbe) {
             Note(stringResource(R.string.lan_options_no_probe), Modifier.padding(horizontal = 16.dp))
         }
     }

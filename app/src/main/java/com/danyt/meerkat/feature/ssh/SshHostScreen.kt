@@ -1,7 +1,6 @@
 package com.danyt.meerkat.feature.ssh
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +24,7 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ConfirmDialog
+import com.danyt.meerkat.core.design.FormColumn
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
@@ -34,6 +34,7 @@ import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.TextButton
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.Unfolds
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.links.WithHostsUsedLast
 
@@ -60,7 +61,7 @@ fun SshHostScreen(
     ) {
         val form = shown ?: return@AppScaffold
         item(key = "address") {
-            Column(FormInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormColumn(FormInset.padding(bottom = 22.dp)) {
                 AddressFields(form, viewModel, onGo = { if (form.isValid) connect() })
             }
         }
@@ -77,7 +78,7 @@ fun SshHostScreen(
                     label = { key -> key?.name ?: stringResource(R.string.ssh_password) },
                     onPick = { viewModel.setKey(it?.id) },
                 )
-                if (form.host.hasPassword) {
+                Unfolds(form.host.hasPassword) {
                     GroupedRow(
                         title = stringResource(R.string.ssh_password_saved),
                         trailing = { TextButton(stringResource(R.string.action_delete), viewModel::forgetPassword) },
@@ -104,7 +105,7 @@ fun SshHostScreen(
             }
         }
         item(key = "actions") {
-            Column(FormInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormColumn(FormInset.padding(bottom = 22.dp)) {
                 PrimaryButton(
                     text = stringResource(R.string.tool_connect),
                     onClick = connect,
@@ -119,7 +120,7 @@ fun SshHostScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (form.failed) Note(stringResource(R.string.ssh_store_failed))
+                Unfolds(form.failed) { Note(stringResource(R.string.ssh_store_failed)) }
             }
         }
         if (!form.isNew) {
@@ -188,7 +189,7 @@ private fun AddressFields(form: SshHostUiState, viewModel: SshHostViewModel, onG
             modifier = Modifier.weight(1f),
         )
     }
-    if (form.remember || !form.isNew) {
+    Unfolds(form.remember || !form.isNew) {
         TextField(
             value = form.host.name,
             onValueChange = viewModel::setName,

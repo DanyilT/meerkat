@@ -10,10 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,7 +34,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -72,8 +69,8 @@ private val HintMargin = 16.dp
 /** How much of the height a hint may take. Below or above the element there is always this much room. */
 private const val HINT_MAX_PART = 0.45f
 
-private const val UNFOLD_MILLIS = 190
-private const val FOLD_MILLIS = 110
+private const val HINT_IN_MILLIS = 190
+private const val HINT_OUT_MILLIS = 110
 
 /**
  * A few sentences about something, on a small card that unfolds right next to it, with a tip that points there: below
@@ -95,23 +92,15 @@ internal fun Hint(expanded: Boolean, about: String, text: String, onDismiss: () 
     val animate = AppTheme.animationsEnabled
     val part = transition.animateFloat(
         transitionSpec = {
-            val millis = if (targetState) UNFOLD_MILLIS else FOLD_MILLIS
+            val millis = if (targetState) HINT_IN_MILLIS else HINT_OUT_MILLIS
             if (animate) tween(millis, easing = FastOutSlowInEasing) else snap()
         },
         label = "hintPart",
     ) { if (it) 1f else 0f }
 
     val density = LocalDensity.current
-    val direction = LocalLayoutDirection.current
-    val window = LocalWindowSize.current
-    val insets = WindowInsets.safeDrawing
     val margin = with(density) { HintMargin.roundToPx() }
-    val free = IntRect(
-        left = insets.getLeft(density, direction) + margin,
-        top = insets.getTop(density),
-        right = window.width - insets.getRight(density, direction) - margin,
-        bottom = window.height - insets.getBottom(density),
-    )
+    val free = freeArea()().run { copy(left = left + margin, right = right - margin) }
     val maxWidth = with(density) {
         val widest = if (free.height.toDp() < LowScreen) HintMaxWidthOnLow else HintMaxWidth
         free.width.toDp().coerceAtMost(widest)

@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -59,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.danyt.meerkat.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -99,7 +99,7 @@ fun TextField(
     onHelp: (() -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
-    Column(modifier.alpha(if (enabled) 1f else 0.4f)) {
+    Column(modifier.dimmedUnless(enabled)) {
         if (label != null) {
             Row(Modifier.padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -153,9 +153,9 @@ fun TextField(
                 },
             )
         }
-        if (error != null) {
+        UnfoldsWith(error) {
             Text(
-                text = error,
+                text = it,
                 style = AppTheme.typography.caption,
                 color = colors.destructive,
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
@@ -179,15 +179,12 @@ private fun FieldFrame(
     input: @Composable () -> Unit,
 ) {
     val colors = AppTheme.colors
+    val wrong by glidingTo(if (isWrong) 1f else 0f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.card, FieldShape)
-            .border(
-                width = if (isWrong) 1.5.dp else 1.dp,
-                color = if (isWrong) colors.destructive else colors.outline,
-                shape = FieldShape,
-            )
+            .border(lerp(1.dp, 1.5.dp, wrong), colors.outline.towards(colors.destructive, wrong), FieldShape)
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -205,10 +202,11 @@ private fun FieldFrame(
             }
             input()
         }
-        val clear = onClear?.takeIf { !isEmpty }
-        if (clear != null) FieldButton(AppIcons.Close, stringResource(R.string.action_clear), clear)
+        Unfolds(onClear != null && !isEmpty, sideways = true) {
+            FieldButton(AppIcons.Close, stringResource(R.string.action_clear), onClick = { onClear?.invoke() })
+        }
         if (trailing != null) trailing()
-        if (trailing != null || clear != null) Spacer(Modifier.width(4.dp))
+        if (trailing != null || onClear != null) Spacer(Modifier.width(4.dp))
     }
 }
 
@@ -494,6 +492,7 @@ fun HelpButton(
  * addresses are made of, and corrects nothing.
  *
  * @param state holds the text, so that no key gets lost, however fast somebody types.
+ * @param hasFrame false for one that lies in a [searchFrame] of its own, which can have another size.
  * @param onSearch called with the keyboard's search key.
  */
 @Composable
@@ -501,6 +500,7 @@ fun SearchField(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = stringResource(R.string.search),
+    hasFrame: Boolean = true,
     onSearch: (() -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
@@ -519,9 +519,7 @@ fun SearchField(
         cursorBrush = SolidColor(colors.accent),
         decorator = { innerTextField ->
             Row(
-                modifier = Modifier
-                    .background(colors.card, CircleShape)
-                    .border(1.dp, colors.outline, CircleShape)
+                modifier = (if (hasFrame) Modifier.searchFrame() else Modifier)
                     .heightIn(min = SearchFieldMinHeight)
                     .padding(horizontal = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -547,7 +545,7 @@ fun SearchField(
                     }
                     innerTextField()
                 }
-                if (state.text.isNotEmpty()) {
+                Unfolds(state.text.isNotEmpty(), sideways = true) {
                     Box(
                         modifier = Modifier
                             .size(28.dp)
@@ -573,6 +571,11 @@ fun SearchField(
         },
     )
 }
+
+/** What a [SearchField] lies in. */
+@Composable
+internal fun Modifier.searchFrame(): Modifier =
+    background(AppTheme.colors.card, CircleShape).border(1.dp, AppTheme.colors.outline, CircleShape)
 
 private val SearchFieldMinHeight = 42.dp
 

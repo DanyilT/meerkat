@@ -1,14 +1,6 @@
 package com.danyt.meerkat.feature.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -30,6 +22,7 @@ import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.Menu
 import com.danyt.meerkat.core.design.MenuItem
+import com.danyt.meerkat.core.design.Unfolds
 import com.danyt.meerkat.core.settings.AppSettings
 
 /** A tool with tabs, as Settings needs to know it: its route, its name, and its tabs. */
@@ -53,7 +46,6 @@ internal fun ToolTabsSection(
     val choice = settings.startTabs[tool.route]
     val openLast = choice == AppSettings.LAST_TAB
     val fixed = tool.tabs.firstOrNull { it.key == choice } ?: tool.tabs.first()
-    val animate = AppTheme.animationsEnabled
     GroupedSection(
         header = stringResource(tool.title),
         help = stringResource(R.string.settings_start_tab_footer),
@@ -64,11 +56,7 @@ internal fun ToolTabsSection(
             onCheckedChange = { last -> onStartTab(tool.route, if (last) AppSettings.LAST_TAB else fixed.key) },
         )
         // The fixed choice folds away while "last used" is on.
-        AnimatedVisibility(
-            visible = !openLast,
-            enter = if (animate) expandVertically(tween(220)) + fadeIn(tween(220)) else EnterTransition.None,
-            exit = if (animate) shrinkVertically(tween(200)) + fadeOut(tween(150)) else ExitTransition.None,
-        ) {
+        Unfolds(!openLast) {
             var picking by remember { mutableStateOf(false) }
             Box {
                 GroupedRow(
