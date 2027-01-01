@@ -4,7 +4,9 @@ import com.danyt.meerkat.core.terminal.LiveTerminal
 import com.danyt.meerkat.core.terminal.pasteSequence
 import java.io.DataInputStream
 import java.io.IOException
+import java.net.ConnectException
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -465,10 +467,14 @@ class TelnetTest {
 
     @Test
     fun `the next address is tried when one refuses, and the first error is the one reported`() = runBlocking {
-        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).apply { soTimeout = PATIENCE }
-        val port = server.localPort
-        // Nothing listens on this address of the loopback network.
         val dead = InetAddress.getByName("::1")
+        // Another program can have the same port there. Then nobody refuses: a Mac says nothing at all.
+        fun refuses(port: Int) = runCatching { Socket().use { it.connect(InetSocketAddress(dead, port), 500) } }
+            .exceptionOrNull() is ConnectException
+        val server = generateSequence { ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")) }
+            .first { server -> refuses(server.localPort).also { if (!it) server.close() } }
+        server.soTimeout = PATIENCE
+        val port = server.localPort
         val connected = thread { server.accept().close() }
         withTimeout(10_000) { TelnetSession(LiveTerminal()).run(listOf(dead, server.inetAddress), port) {} }
         connected.join()

@@ -222,6 +222,9 @@ class ShellSessionTest {
 
     private fun shown() = session.transcript()
 
+    /** Empty while there is nothing at all, as in the moment in which the screen is cleared. */
+    private fun lastLine() = shown().lastOrNull().orEmpty()
+
     private suspend fun until(what: String, condition: () -> Boolean) {
         try {
             withTimeout(15_000) { while (!condition()) delay(5) }
@@ -282,7 +285,7 @@ class ShellSessionTest {
     fun `nothing of a password is shown`() = runBlocking {
         start()
         session.type("secret\r")
-        until("the question") { shown().last().startsWith("Passphrase?") }
+        until("the question") { lastLine().startsWith("Passphrase?") }
         session.type("hunter2${"\u007F"}3")
         // Tab, and Ctrl+R, which looks for something in the history elsewhere.
         session.type("\t\u0012")
@@ -298,7 +301,7 @@ class ShellSessionTest {
         start()
         session.type("clear\r")
         session.type("ask | ask\r")
-        until("the first question") { shown().last().startsWith("Name?") }
+        until("the first question") { lastLine().startsWith("Name?") }
         repeat(2) { session.type("me\ry\r") }
         until("both to be answered") { isWaiting { it.size > 3 } }
     }
@@ -535,9 +538,9 @@ class ShellSessionTest {
     fun `a command can ask, and gets the line`() = runBlocking {
         start()
         session.type("ask && say yes\r")
-        until("the question") { shown().last() == "Name?" }
+        until("the question") { lastLine() == "Name?" }
         session.type("Ann${BACKSPACE}a\r")
-        until("the second one") { shown().last() == "Sure? (y/N)" }
+        until("the second one") { lastLine() == "Sure? (y/N)" }
         assertTrue("Hello Ana" in shown())
         session.type("y\r")
         until("the end") { isWaiting() }
@@ -683,20 +686,20 @@ class ShellSessionTest {
     fun `a suggestion takes the place of the word, and Tab fills in the rest`() = runBlocking {
         start()
         session.type("say na")
-        until("what is typed") { shown().last().endsWith("say na") }
+        until("what is typed") { lastLine().endsWith("say na") }
         session.accept("nas.lan")
-        until("the suggestion") { shown().last().endsWith("say nas.lan") }
+        until("the suggestion") { lastLine().endsWith("say nas.lan") }
         session.type("${CLEAR_LINE}upp\t")
-        until("the rest of the word") { shown().last().endsWith("$ upper") }
+        until("the rest of the word") { lastLine().endsWith("$ upper") }
         session.type("${CLEAR_LINE}c\t")
         until("the choices") { shown().any { "colour" in it } && shown().any { "copy" in it } }
         assertTrue(shown().last(), shown().last().endsWith("$ c"))
         File(folder, "home/sub dir").mkdirs()
         session.type("${CLEAR_LINE}ls su")
-        until("the start of a name") { shown().last().endsWith("ls su") }
+        until("the start of a name") { lastLine().endsWith("ls su") }
         session.accept("sub\\ dir/")
         session.type("x")
-        until("a folder, with no blank after it") { shown().last().endsWith("ls sub\\ dir/x") }
+        until("a folder, with no blank after it") { lastLine().endsWith("ls sub\\ dir/x") }
     }
 
     @Test
@@ -728,7 +731,7 @@ class ShellSessionTest {
         until("the typed lines") { shown().any { it.endsWith("say more") } }
         session.run("say 'picked one'")
         until("what it prints") { shown().contains("picked one") }
-        until("the typed lines again") { session.state.value.running == null && shown().last().endsWith("say more") }
+        until("the typed lines again") { session.state.value.running == null && lastLine().endsWith("say more") }
         assertFalse("half" in shown())
         assertEquals("say 'picked one'", history.lines.last())
         session.type("\r")
@@ -739,26 +742,26 @@ class ShellSessionTest {
     fun `what was typed already is not the answer to a question, and is there after Ctrl+C`() = runBlocking {
         enter("say one")
         session.type("say half")
-        until("the typed line") { shown().last().endsWith("say half") }
+        until("the typed line") { lastLine().endsWith("say half") }
         session.run("ask")
-        until("the question") { shown().last().startsWith("Name?") }
+        until("the question") { lastLine().startsWith("Name?") }
         delay(50)
         assertEquals("Name?", shown().last().trim())
         session.type("me\r")
-        until("the next one") { shown().last().startsWith("Sure?") }
+        until("the next one") { lastLine().startsWith("Sure?") }
         session.type("y\r")
-        until("the typed line again") { shown().last().endsWith("$ say half") }
+        until("the typed line again") { lastLine().endsWith("$ say half") }
         session.run("wait")
         until("the command") { session.state.value.running == "wait" }
         session.run("say never")
         session.type("\u0003")
-        until("the typed line once more") { shown().last().endsWith("$ say half") }
+        until("the typed line once more") { lastLine().endsWith("$ say half") }
         assertNull(session.state.value.next)
         session.run("ask")
-        until("the question") { shown().last().startsWith("Name?") }
+        until("the question") { lastLine().startsWith("Name?") }
         session.run("say never")
         session.type("\u0003")
-        until("the typed line after the question") { shown().last().endsWith("$ say half") }
+        until("the typed line after the question") { lastLine().endsWith("$ say half") }
         assertFalse("never" in shown())
     }
 
@@ -766,12 +769,12 @@ class ShellSessionTest {
     fun `what was typed already is no part of what is typed after it`() = runBlocking {
         enter("say one")
         session.type("say half")
-        until("the typed line") { shown().last().endsWith("say half") }
+        until("the typed line") { lastLine().endsWith("say half") }
         session.run("sleep 1")
         until("the command") { session.state.value.running == "sleep 1" }
         session.type("say ahead\r")
         until("the line typed ahead") { "ahead" in shown() }
-        until("the other one after it") { shown().last().endsWith("$ say half") }
+        until("the other one after it") { lastLine().endsWith("$ say half") }
         assertFalse(shown().any { it == "half" })
     }
 
@@ -789,11 +792,11 @@ class ShellSessionTest {
         assertFalse("first" in shown())
         // A question of a command gets no answer that was not meant for it.
         session.type("ask\r")
-        until("the question") { shown().last().startsWith("Name?") }
+        until("the question") { lastLine().startsWith("Name?") }
         session.run("say third")
         assertEquals("Name?", shown().last().trim())
         session.type("nobody\r")
-        until("the next question") { shown().last().startsWith("Sure?") }
+        until("the next question") { lastLine().startsWith("Sure?") }
         session.type("y\r")
         until("the line after it") { isWaiting { "Hello nobody" in it && "third" in it } }
     }
