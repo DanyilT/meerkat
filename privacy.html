@@ -8,7 +8,7 @@
 <body>
 <main>
 <h1 id="privacy">Privacy Policy</h1>
-<p>Last updated: 26 December 2026.</p>
+<p>Last updated: 1 January 2027.</p>
 
 <h2>Summary</h2>
 <ul>
@@ -20,8 +20,12 @@
 <h2>What stays on your device</h2>
 <ul>
 <li><strong>Settings</strong>: theme, accent color, dashboard layout, scan profiles, authorized address
-ranges, filters, saved Wake-on-LAN devices, and similar choices. They are stored in the app's private
-storage.</li>
+ranges, filters, saved Wake-on-LAN devices, saved DNS servers with the names you give them, and similar choices. They
+are stored in the app's private storage.</li>
+<li><strong>Hosts used last</strong>: the names and addresses that you used the tools with last, at most twelve, so that
+you can pick one of them again. They are encrypted like the reports, and stored without the time and without the tool.
+You can clear them in the search, or turn remembering off in Storage and Help, which deletes them. What you type into
+the search is used on the device only, and is not kept.</li>
 <li><strong>Saved reports</strong>: scan results you choose to save. They are encrypted with a key held
 in the Android Keystore, which cannot leave the device.</li>
 <li><strong>SSH servers and keys</strong>: the servers you save, the keys you make or import, and the servers
@@ -30,14 +34,14 @@ encrypted with a second key, which Android lets the app use only after you have 
 face, or the screen lock. Private keys never leave the app. If you remove the screen lock, Android destroys that key,
 and saved passwords and private keys with it.</li>
 <li><strong>Commands</strong>: the lines you enter in the terminal, so that you can bring them back, and the commands
-you save. They are encrypted like the reports. You can turn remembering off in Tools Settings, which deletes what
-was remembered, and a line that begins with a space is never remembered. Files that your commands write go to the
-app's private storage, unless you name another folder. They are not encrypted.</li>
+you save. They are encrypted like the reports. You can clear the last lines in the terminal, or turn remembering off in
+Storage and Help, which deletes them. A line that begins with a space is never remembered. Files that your commands
+write go to the app's private storage, unless you name another folder. They are not encrypted.</li>
 <li><strong>Maker list</strong>: the public IEEE list of hardware makers, only if you download it.</li>
 <li>App data is excluded from Android backup and device-to-device transfer. Uninstalling the app or clearing
 its data deletes all of it.</li>
-<li><strong>Exports</strong>: when you export a report as text, CSV, or JSON, the file is written where you
-choose. Exported files are not encrypted. Sharing them is up to you.</li>
+<li><strong>Exports</strong>: when you export a report as text, CSV, or JSON, or several of them as one ZIP file, the
+file is written where you choose. Exported files are not encrypted. Sharing them is up to you.</li>
 </ul>
 
 <h2>What the app reads, and why</h2>
@@ -96,7 +100,7 @@ connection. Only devices on your local network are let in, and it ends when you 
 screen. Android's own programs do not keep to this: if you have one of them wait for a connection in the terminal,
 any device that can reach yours can connect.</li>
 <li><strong>DNS servers</strong>: your network's DNS server, or one you pick (such as Google, Cloudflare,
-or Quad9), to look up names.</li>
+or Quad9) or have saved yourself, to look up names.</li>
 <li><strong>IEEE</strong> (standards-oui.ieee.org): only when you ask the app to download or update the maker
 list.</li>
 <li><strong>Whois servers</strong> (whois.iana.org, and the registry or registrar it points to): only when you
@@ -106,8 +110,10 @@ it in the app. Test data is downloaded from and uploaded to Cloudflare, which se
 website does. Its <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a> applies. The app
 does not send your results to Cloudflare or anyone else. You can withdraw your agreement in the app at any
 time.</li>
-<li><strong>GitHub</strong>: only when you open the source code, this policy, or the terms of use from the app, in your
-browser.</li>
+<li><strong>Web pages</strong>: when you open an address or a link from a result or from the terminal, your browser
+opens it. The browser's own privacy policy applies then.</li>
+<li><strong>GitHub</strong>: only when you open the source code, the list of changes, this policy, or the terms of use
+from the app, in your browser.</li>
 </ul>
 
 <h2>Google Play</h2>
