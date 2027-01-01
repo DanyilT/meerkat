@@ -1,5 +1,7 @@
 package com.danyt.meerkat.feature.home
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -9,6 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,10 +79,31 @@ private fun FeaturesContent(
 ) {
     val list = rememberLazyListState()
     val query = rememberSearchQuery(list)
+    val scrolling = rememberBarVisibility(query)
+    val isBarVisible = scrolling.isVisible(list, query)
     val sections = rememberFindings(query.text, sources, places, actions, onQuery = query::fill)
-    val isAtBottom = state.searchBar == SearchBarPlace.Bottom
     val behind = rememberHazeState()
-    Box(Modifier.fillMaxSize()) {
+    val focus = LocalFocusManager.current
+    val bar = @Composable { modifier: Modifier ->
+        FloatingSearchBar(
+            place = state.searchBar,
+            isVisible = isBarVisible,
+            query = query,
+            sections = sections,
+            recents = sources.recents,
+            onClearRecents = onClearRecents,
+            hazeState = behind,
+            modifier = modifier,
+        )
+    }
+    // Closes what the empty field shows. With something typed, back leads to where the user came from.
+    BackHandler(enabled = query.isFocused && !query.isActive) { focus.clearFocus() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .nestedScroll(scrolling)
+            .pointerInput(focus) { detectTapGestures { focus.clearFocus() } },
+    ) {
         AppScaffold(
             title = stringResource(R.string.all_tools),
             onTitleClick = onBack,
@@ -89,25 +115,19 @@ private fun FeaturesContent(
             },
             listState = list,
             hazeState = behind,
-            givesWay = query.isFocused,
+            givesWay = query.keyboard.isOpen,
+            below = if (state.searchBar == SearchBarPlace.Top) ({ bar(Modifier.belowTitle(list)) }) else null,
         ) {
-            if (!isAtBottom) searchBarItem(query, sections, sources.recents, onClearRecents)
+            if (state.searchBar == SearchBarPlace.Top) searchBarRoom(state.searchBar)
             if (query.isActive) {
                 findingItems(sections)
             } else {
                 item(key = "tools") { GroupedSection { state.items.forEach { ToolRow(it, actions.onOpen) } } }
             }
-            if (isAtBottom) searchBarRoom()
+            if (state.searchBar == SearchBarPlace.Bottom) searchBarRoom(state.searchBar)
         }
-        if (isAtBottom) {
-            FloatingSearchBar(
-                query = query,
-                sections = sections,
-                recents = sources.recents,
-                onClearRecents = onClearRecents,
-                hazeState = behind,
-                modifier = Modifier.align(Alignment.BottomCenter).floatingOver(list, onKeyboard = query.isFocused),
-            )
+        if (state.searchBar == SearchBarPlace.Bottom) {
+            bar(Modifier.align(Alignment.BottomCenter).floatingOver(list, onKeyboard = query.keyboard.isOpen))
         }
     }
 }
@@ -132,6 +152,7 @@ private fun ToolRow(item: HomeItem, onOpen: (String) -> Unit) {
                 else -> null
             },
             onLongClick = if (tabs.isNotEmpty()) tabMenu::open else null,
+            longClickLabel = stringResource(R.string.tool_tabs_open),
         )
         if (tabs.isNotEmpty()) {
             HoldMenu(tabMenu, tabs.map { HoldMenuOption(stringResource(it.title), it.icon) }, openTab)

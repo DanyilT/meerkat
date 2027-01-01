@@ -15,6 +15,7 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.GlassBackdrop
 import com.danyt.meerkat.core.design.MatchSystemBars
 import com.danyt.meerkat.core.design.MeasuredWindow
+import com.danyt.meerkat.core.design.TakesFirstFocus
 import com.danyt.meerkat.core.settings.ThemeMode
 
 /** The app's only activity. Applies the saved theme and hosts the navigation graph. */
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 MatchSystemBars()
                 MeasuredWindow {
-                    GlassBackdrop {
+                    GlassBackdrop(TakesFirstFocus) {
                         AppNavHost(
                             container = container,
                             requestedSession = requestedSession,

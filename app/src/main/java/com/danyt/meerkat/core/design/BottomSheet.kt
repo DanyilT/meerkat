@@ -1,10 +1,9 @@
 package com.danyt.meerkat.core.design
 
-import android.os.Build
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -36,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,7 +49,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -64,7 +69,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -80,6 +87,17 @@ private val SheetShape = RoundedCornerShape(topStart = Corners.Window, topEnd = 
  * Outside a sheet it does nothing.
  */
 val LocalSheetClose = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Where a sheet is at the moment, in pixels of its window, for what comes up in it and must not stand out of it. */
+internal class SheetPlace {
+    var bounds = IntRect.Zero
+}
+
+internal val LocalSheetPlace = staticCompositionLocalOf { SheetPlace() }
+
+/** Keeps [place] up to date. */
+internal fun Modifier.tellsPlace(place: SheetPlace) =
+    onGloballyPositioned { place.bounds = it.boundsInWindow().roundToIntRect() }
 
 /**
  * Says when a screen may show its sheets, for those that lead to other screens. A sheet is a window of its own: it
@@ -111,6 +129,10 @@ fun rememberSheetGate(): SheetGate {
     return gate
 }
 
+/** Whether sheets are a panel at the side, as in landscape, where one from below would have no room. */
+@Composable
+internal fun isSidePanel(): Boolean = LocalWindowSize.current.run { width > height }
+
 /**
  * A modal sheet on a glass surface.
  *
@@ -129,6 +151,9 @@ fun rememberSheetGate(): SheetGate {
  * @param opensHalfWay for a tall sheet whose top is all that one looks for at first. Dragging or scrolling opens the
  * rest.
  * @param name what screen readers call the sheet, where it has no [title].
+ * @param about what the content is about, for a sheet that can go on to something else: that begins at its top.
+ * @param sideways takes swipes to the left and right, on all of the sheet. Without it they push away the panel that the
+ *   sheet is in landscape.
  * @param pinned optional controls under the title that stay in place while [content] scrolls, such as tabs.
  * @param content sheet content, laid out in a column above the navigation bar and keyboard. It scrolls only
  * when it is taller than the available space.
@@ -142,12 +167,13 @@ fun BottomSheet(
     titleStart: (@Composable () -> Unit)? = null,
     opensHalfWay: Boolean = false,
     name: String? = title,
+    about: Any? = null,
+    sideways: Modifier? = null,
     pinned: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val window = LocalWindowSize.current
-    if (window.width > window.height) {
-        SideSheet(onDismiss, title, titleStart, pinned, content)
+    if (isSidePanel()) {
+        SideSheet(onDismiss, title, titleStart, about, name, sideways, pinned, content)
         return
     }
     val scope = rememberCoroutineScope()
@@ -165,6 +191,7 @@ fun BottomSheet(
         MatchSystemBars()
         BackPushesDown(motion, close)
         val keyboard = rememberSheetKeyboard()
+        val place = remember { SheetPlace() }
         // A tall sheet ends below the status bar and the camera, and scrolls. With the keyboard open most of them do.
         val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
         val top = edges.calculateTopPadding() + 8.dp
@@ -178,6 +205,7 @@ fun BottomSheet(
                         .fillMaxWidth()
                         .risen(motion, top)
                         .then(if (swipeToDismiss) Modifier.movedByFinger(motion) else Modifier)
+                        .then(sideways ?: Modifier)
                         .onFocusChanged {
                             // One of its fields, and not the sheet itself.
                             if (!it.hasFocus || it.isFocused) return@onFocusChanged
@@ -186,8 +214,11 @@ fun BottomSheet(
                             if (motion.stop == SheetStop.Half) motion.goTo(SheetStop.Open)
                         }
                         .then(TakesFirstFocus)
-                        // Swallow taps on the sheet so they do not count as "outside".
-                        .clickable(remember { MutableInteractionSource() }, indication = null, onClick = {})
+                        // What has the focus is in here then, and not the sheet itself.
+                        .focusGroup()
+                        // Taps on the sheet do not count as "outside".
+                        .keepsTaps()
+                        .tellsPlace(place)
                         .semantics {
                             if (name != null) paneTitle = name
                             traversalIndex = 0f
@@ -195,10 +226,10 @@ fun BottomSheet(
                     shape = SheetShape,
                     hazeState = LocalBackdropHazeState.current,
                 ) {
-                    CompositionLocalProvider(LocalSheetClose provides close) {
-                        val expand = { motion.goTo(SheetStop.Open) }
+                    CompositionLocalProvider(LocalSheetClose provides close, LocalSheetPlace provides place) {
                         val isHalf = opensHalfWay && motion.stop == SheetStop.Half
-                        SheetContent(title, swipeToDismiss, titleStart, pinned, expand.takeIf { isHalf }, content)
+                        val expand = { motion.goTo(SheetStop.Open) }.takeIf { isHalf }
+                        SheetContent(title, swipeToDismiss, titleStart, about, pinned, expand, content)
                     }
                 }
             }
@@ -208,24 +239,8 @@ fun BottomSheet(
 
 /** What is darkened behind the sheet, the more the further it is open. A tap there closes it. */
 @Composable
-private fun Scrim(motion: SheetMotion, onClose: () -> Unit) {
-    val label = stringResource(R.string.sheet_close)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .drawBehind { drawRect(Color.Black, alpha = DIMMED * motion.dimming) }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClose,
-            )
-            .semantics {
-                contentDescription = label
-                traversalIndex = 1f
-            },
-    )
-}
+private fun Scrim(motion: SheetMotion, onClose: () -> Unit) =
+    Outside(onClose, Modifier.drawBehind { drawRect(Color.Black, alpha = DIMMED * motion.dimming) })
 
 /** Lets a sheet stand at the lower edge, as high as [motion] says, and never higher than [top] below the upper one. */
 private fun Modifier.risen(motion: SheetMotion, top: Dp) = layout { measurable, constraints ->
@@ -239,6 +254,14 @@ private fun Modifier.risen(motion: SheetMotion, top: Dp) = layout { measurable, 
 /** Lets a finger move the sheet: on what does not scroll, and where its content has come to its top. */
 @Composable
 private fun Modifier.movedByFinger(motion: SheetMotion) = this
+    .pointerInput(motion) {
+        awaitPointerEventScope {
+            while (true) {
+                val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                motion.touched(changes.any { it.pressed && it.type != PointerType.Mouse })
+            }
+        }
+    }
     .nestedScroll(motion.scrolling)
     .draggable(
         state = rememberDraggableState { motion.drag(it) },
@@ -285,12 +308,6 @@ internal class SheetKeyboard {
 @Composable
 internal fun rememberSheetKeyboard(): SheetKeyboard = remember { SheetKeyboard() }
 
-/**
- * Up to Android 8.1 the first thing in a new window that can have the focus gets it by itself. That would be the first
- * field of a sheet, and open the keyboard for it.
- */
-internal val TakesFirstFocus = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) Modifier.focusable() else Modifier
-
 private val FlingSpeed = 125.dp
 private val PushedByBack = 48.dp
 private val SheetMaxWidth = 640.dp
@@ -321,6 +338,7 @@ private fun SheetContent(
     title: String?,
     showGrabber: Boolean,
     titleStart: (@Composable () -> Unit)? = null,
+    about: Any? = null,
     pinned: (@Composable ColumnScope.() -> Unit)? = null,
     onExpand: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -352,7 +370,7 @@ private fun SheetContent(
         if (title != null) SheetTitle(title, titleStart)
         pinned?.invoke(this)
         // The bar with Android's buttons lies over the end of the content, which can be scrolled away from under it.
-        ScrollingPart(hasTop = title != null || pinned != null, Modifier.weight(1f, fill = false)) {
+        ScrollingPart(hasTop = title != null || pinned != null, about, Modifier.weight(1f, fill = false)) {
             content()
             Spacer(Modifier.navigationBarsPadding())
         }
@@ -361,11 +379,16 @@ private fun SheetContent(
 
 /**
  * The part of a sheet that scrolls, when it is taller than the room there is, as on a small screen or with the keyboard
- * open. What stays above it ([hasTop]) is then set off by a line.
+ * open. What stays above it ([hasTop]) is then set off by a line. When it is [about] something else, it is at its top.
  */
 @Composable
-internal fun ScrollingPart(hasTop: Boolean, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val scroll = rememberScrollState()
+internal fun ScrollingPart(
+    hasTop: Boolean,
+    about: Any?,
+    modifier: Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scroll = key(about) { rememberScrollState() }
     Box(modifier) {
         // Without the stretching at the end, which looks as if the sheet were pulled up.
         Column(Modifier.verticalScroll(scroll, overscrollEffect = null), content = content)

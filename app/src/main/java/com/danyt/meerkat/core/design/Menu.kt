@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -70,6 +72,35 @@ fun Menu(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
+    DropDown(expanded, onDismiss) {
+        Column(
+            modifier = Modifier
+                .width(IntrinsicSize.Max)
+                .widthIn(min = 200.dp)
+                .clip(MenuShape)
+                .background(colors.elevated)
+                .border(1.dp, colors.outline, MenuShape)
+                // A long list scrolls instead of running off the screen.
+                .heightIn(max = maxHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 6.dp),
+            content = content,
+        )
+    }
+}
+
+/**
+ * The window of a [Menu], for anything that opens and closes like one.
+ *
+ * @param position where it stands, or null for the place of a menu.
+ */
+@Composable
+internal fun DropDown(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    position: PopupPositionProvider? = null,
+    content: @Composable () -> Unit,
+) {
     val animate = AppTheme.animationsEnabled
     // Kept on screen until the closing fade has finished.
     val state = remember { MutableTransitionState(false) }
@@ -81,7 +112,7 @@ fun Menu(
     val gap = with(density) { MenuGap.roundToPx() }
     val top = WindowInsets.safeDrawing.getTop(density)
     Popup(
-        popupPositionProvider = remember(gap, top) { AttachedPosition(gap, top) },
+        popupPositionProvider = position ?: remember(gap, top) { AttachedPosition(gap, top) },
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
@@ -93,22 +124,19 @@ fun Menu(
                 EnterTransition.None
             },
             exit = if (animate) fadeOut(tween(110)) else ExitTransition.None,
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(IntrinsicSize.Max)
-                    .widthIn(min = 200.dp)
-                    .clip(MenuShape)
-                    .background(colors.elevated)
-                    .border(1.dp, colors.outline, MenuShape)
-                    // A long list scrolls instead of running off the screen.
-                    .heightIn(max = maxHeight)
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 6.dp),
-                content = content,
-            )
-        }
+        ) { content() }
     }
+}
+
+/** A few words above the choices in a [Menu] that belong together. */
+@Composable
+fun MenuHeading(text: String) {
+    Text(
+        text = text,
+        style = AppTheme.typography.caption,
+        color = AppTheme.colors.secondaryLabel,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp).semantics { heading() },
+    )
 }
 
 /**

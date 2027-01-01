@@ -1,5 +1,6 @@
 package com.danyt.meerkat.core.design
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.LocalContentColor
@@ -13,6 +14,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.danyt.meerkat.R
 import com.danyt.meerkat.core.settings.AppFont
 
 /** The default accent, a violet. Used in previews and before settings load. */
@@ -22,6 +24,13 @@ val DefaultAccent = Color(0xFF7C5CFC)
 val AccentPresets: List<Color> = listOf(
     0xFF7C5CFC, 0xFFC04FD9, 0xFFE8528F, 0xFFE5484D, 0xFFF08A24, 0xFF2FB36A, 0xFF1FA6B8, 0xFF3B82F6,
 ).map { Color(it) }
+
+/** What the [AccentPresets] are called, in the same order. */
+@get:StringRes
+internal val AccentNames = listOf(
+    R.string.color_violet, R.string.color_purple, R.string.color_pink, R.string.color_red,
+    R.string.color_orange, R.string.color_green, R.string.color_teal, R.string.color_blue,
+)
 
 private const val THEME_FADE_MILLIS = 320
 

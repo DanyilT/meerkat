@@ -65,6 +65,7 @@ import com.danyt.meerkat.core.design.ColorPicker
 import com.danyt.meerkat.core.design.Corners
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.TextButton
+import com.danyt.meerkat.core.design.onlyForTheEye
 import com.danyt.meerkat.core.design.toHexString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -193,8 +194,9 @@ private fun PreviewCard(color: Color, monochrome: Boolean, onColorChange: (Color
                 HexValue(color, onColorChange)
             }
         }
-        TextButton(stringResource(R.string.accent_preview_link), onClick = {})
-        PrimaryButton(stringResource(R.string.accent_preview_button), onClick = {})
+        // They do nothing.
+        TextButton(stringResource(R.string.accent_preview_link), onClick = {}, Modifier.onlyForTheEye())
+        PrimaryButton(stringResource(R.string.accent_preview_button), onClick = {}, Modifier.onlyForTheEye())
     }
 }
 

@@ -5,7 +5,6 @@ import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.ssh.SshHost
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -54,13 +53,22 @@ class ToolboxSearchTest {
 
     @Test
     fun `networks are told apart from single addresses`() {
-        assertNotNull(networkIn("192.168.1.0/24"))
-        assertNotNull(networkIn(" 10.0.0.1-10.0.0.9 "))
+        assertEquals(TypedNetwork.Scannable, networkIn("192.168.1.0/24"))
+        assertEquals(TypedNetwork.Scannable, networkIn(" 10.0.0.1-10.0.0.9 "))
         assertNull(networkIn("192.168.1.1"))
         assertNull(networkIn("192.168.1.1/32"))
         assertNull(networkIn("lan"))
         assertNull(networkIn(""))
-        assertNull("Too many addresses for one scan", networkIn("10.0.0.0/8"))
+        assertNull(networkIn("2001:db8::1"))
+        assertNull(networkIn("2001:db8::1/128"))
+        assertNull(networkIn("example.com/24"))
+    }
+
+    @Test
+    fun `networks that cannot be scanned are networks all the same`() {
+        assertEquals(TypedNetwork.TooLarge, networkIn("10.0.0.0/8"))
+        assertEquals(TypedNetwork.TooLarge, networkIn("10.0.0.0-10.255.255.255"))
+        assertEquals(TypedNetwork.NotIpv4, networkIn("2001:db8::/32"))
     }
 
     @Test
@@ -98,6 +106,32 @@ class ToolboxSearchTest {
         fun names(query: String) = knownHosts(query, listOf("example.com"), devices).map { it.name }
         assertEquals(emptyList<String>(), names("example.com"))
         assertEquals("Typed by its address", listOf("printer.lan"), names("192.168.1.1"))
+    }
+
+    @Test
+    fun `the name of a device leads to its address, also when all of it is typed`() {
+        val nas = listOf(Device(Ipv4.parse("192.168.1.5")!!, "NAS"))
+        val expected = listOf(KnownHost("NAS", "192.168.1.5", isRecent = false))
+        assertEquals(expected, knownHosts("na", emptyList(), nas))
+        assertEquals(expected, knownHosts("nas", emptyList(), nas))
+        assertEquals("Also after it was used", expected, knownHosts("nas", listOf("nas"), nas))
+    }
+
+    @Test
+    fun `devices with the same name are all there`() {
+        val same = listOf("192.168.1.20", "192.168.1.21").map { Device(Ipv4.parse(it)!!, "ESP") }
+        assertEquals(listOf("192.168.1.20", "192.168.1.21"), knownHosts("esp", emptyList(), same).map { it.address })
+    }
+
+    @Test
+    fun `devices are found by their MAC address, however it is written`() {
+        val nas = listOf(Device(Ipv4.parse("192.168.1.5")!!, "NAS", mac = "00:11:22:AA:BB:CC"))
+        listOf("00:11:22:AA:BB:CC", "00-11-22-aa-bb-cc", "001122aabbcc", "00:11:22", "22:aa", "aabbcc").forEach {
+            assertEquals(it, 1, knownHosts(it, emptyList(), nas).size)
+        }
+        listOf("00:11:23", "aabb", "2", "22aax").forEach {
+            assertEquals(it, 0, knownHosts(it, emptyList(), nas).size)
+        }
     }
 
     @Test

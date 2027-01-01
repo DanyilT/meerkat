@@ -42,6 +42,7 @@ import com.danyt.meerkat.core.design.Tags
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.links.icon
 import com.danyt.meerkat.core.links.label
+import com.danyt.meerkat.core.makers.MakerLookup
 import com.danyt.meerkat.core.net.Device
 import com.danyt.meerkat.core.net.DeviceKind
 import com.danyt.meerkat.core.net.Ipv4
@@ -65,9 +66,16 @@ internal class DeviceView(choice: String = DeviceChoice.ALL, query: String = "",
     var isSearching by mutableStateOf(isSearching)
         private set
 
+    /** Whether the search was just opened, and its field has yet to get the focus. It does not when it comes back. */
+    private var wantsFocus = false
+
+    /** Whether the field is to get the focus now, which it does once. */
+    fun takeFocus(): Boolean = wantsFocus.also { wantsFocus = false }
+
     /** Opens the search, which looks through all devices, or closes it again. */
     fun toggleSearch() {
         isSearching = !isSearching
+        wantsFocus = isSearching
         input.clearText()
         choice = DeviceChoice.ALL
     }
@@ -125,6 +133,15 @@ internal fun Device.matches(query: String, maker: String? = null): Boolean {
         ports.any { it.port.toString() == wanted || serviceName(it.port, it.protocol)?.has() == true }
 }
 
+/** The devices that the list shows: a part of [choices] or what was searched for, and this one, with [own], first. */
+@Composable
+internal fun DeviceView.shownOf(choices: List<DeviceChoice>, own: List<Ipv4>, makers: MakerLookup?): List<Device> =
+    remember(choices, choice, query, makers, own) {
+        val chosen = choices.firstOrNull { it.key == choice } ?: choices.first()
+        val shown = chosen.devices.filter { it.matches(query, it.mac?.let { mac -> makers?.of(mac) }) }
+        shown.partition { it.address in own }.run { first + second }
+    }
+
 /** The line above the devices: the parts of them to choose from, and a way to search. */
 @Composable
 internal fun DeviceFilterBar(choices: List<DeviceChoice>, view: DeviceView) {
@@ -135,7 +152,7 @@ internal fun DeviceFilterBar(choices: List<DeviceChoice>, view: DeviceView) {
     ) {
         if (view.isSearching) {
             val focus = remember { FocusRequester() }
-            LaunchedEffect(Unit) { focus.requestFocus() }
+            LaunchedEffect(Unit) { if (view.takeFocus()) focus.requestFocus() }
             SearchField(
                 state = view.input,
                 modifier = Modifier.weight(1f).padding(start = 16.dp).focusRequester(focus),
@@ -197,7 +214,13 @@ internal fun DeviceRow(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RoundIcon(kind.icon, Modifier.padding(top = 2.dp), size = 36.dp, soft = !isMe)
+        RoundIcon(
+            icon = kind.icon,
+            modifier = Modifier.padding(top = 2.dp),
+            size = 36.dp,
+            soft = !isMe,
+            name = kind.label?.takeIf { !isMe }?.let { stringResource(it) },
+        )
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

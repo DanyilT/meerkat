@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,6 +57,7 @@ import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.InfoTextWithIcon
 import com.danyt.meerkat.core.design.RoundIcon
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.unfolds
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroHandle
 import com.danyt.meerkat.core.settings.MainScreen
@@ -106,7 +108,7 @@ private fun ColumnScope.WelcomeContent(
 
 /**
  * The tools as icons with their names, next to each other. What each of them does is on its tile. Those that have
- * others inside stand out, and a tap unfolds these below the row.
+ * others inside have a chevron. A tap fills their icon with the accent color, and unfolds the others below the row.
  */
 @Composable
 private fun ToolGrid(tools: List<HomeItem>) = BoxWithConstraints {
@@ -119,7 +121,7 @@ private fun ToolGrid(tools: List<HomeItem>) = BoxWithConstraints {
                 val isOpen = tool.route in unfolded
                 val toggle = { unfolded = if (isOpen) unfolded - tool.route else unfolded + tool.route }
                 GridCell(tool.title, isOpen, toggle.takeIf { tool.tabs.isNotEmpty() }) {
-                    RoundIcon(tool.icon, size = 44.dp, soft = tool.tabs.isEmpty())
+                    ToolIcon(tool.icon, isFilled = isOpen)
                 }
             }
             row.forEach { tool ->
@@ -163,8 +165,7 @@ private fun GridCell(
         label = "chevron",
     )
     val click = if (onToggle != null) {
-        val label = stringResource(if (isOpen) R.string.action_collapse else R.string.action_expand)
-        Modifier.clickable(onClickLabel = label, role = Role.Button, onClick = onToggle)
+        Modifier.unfolds(isOpen, onToggle).clickable(role = Role.Button, onClick = onToggle)
     } else {
         Modifier
     }
@@ -195,6 +196,20 @@ private fun GridCell(
                 )
             }
         }
+    }
+}
+
+/** The icon of a tool. It [isFilled] with the accent color for as long as it shows what is inside. */
+@Composable
+private fun ToolIcon(icon: ImageVector, isFilled: Boolean) {
+    val filling by animateFloatAsState(
+        targetValue = if (isFilled) 1f else 0f,
+        animationSpec = if (AppTheme.animationsEnabled) tween(UNFOLD_MILLIS) else snap(),
+        label = "filling",
+    )
+    Box {
+        RoundIcon(icon, size = 44.dp, soft = true)
+        if (filling > 0f) RoundIcon(icon, Modifier.alpha(filling), size = 44.dp)
     }
 }
 

@@ -7,6 +7,9 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -27,7 +30,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -99,6 +102,7 @@ import kotlinx.coroutines.launch
  * @param onBack goes back, or null when the dashboard is what the app opens with. Then its title has the name of the
  *   app in it, and leads to the list of all tools.
  * @param opening what the title says first, or null.
+ * @param isCovered whether a window lies over it. A hint would not be seen there.
  * @param search what the search bar knows, asked for only when the user wants to have one here.
  */
 @Composable
@@ -113,6 +117,7 @@ fun HomeScreen(
     onOpenTerminal: () -> Unit,
     onOpenSettings: () -> Unit,
     opening: TitleOpening? = null,
+    isCovered: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -170,7 +175,7 @@ fun HomeScreen(
             null
         },
         editing = editing,
-        isEditNew = editHint.visible,
+        isEditNew = editHint.visible && !isCovered,
         selectedTile = selectedTile?.takeIf { route -> state.tiles.any { it.route == route } },
         isMain = onBack == null,
         opening = opening.takeIf { !editing },
@@ -278,18 +283,30 @@ private fun HomeContent(
         }
     }
 
-    // Not in the edit mode, which is about the tiles alone.
-    val bar = state.searchBar.takeIf { search != null && !editing }
+    val place = state.searchBar.takeIf { search != null }
     val query = rememberSearchQuery(list)
+    val scrolling = rememberBarVisibility(query)
+    // Not in the edit mode, which is about the tiles alone.
+    val isBarVisible = scrolling.isVisible(list, query) && !editing
     val focus = LocalFocusManager.current
     val sections = if (search != null) {
         rememberFindings(query.text, search.sources, search.places, search.actions, onQuery = query::fill)
     } else {
         emptyList()
     }
-    val recents = search?.sources?.recents.orEmpty()
-    val clearRecents = search?.onClearRecents ?: {}
-    val isSearching = bar != null && (query.isActive || query.isFocused)
+    val bar = @Composable { place: SearchBarPlace, modifier: Modifier ->
+        FloatingSearchBar(
+            place = place,
+            isVisible = isBarVisible,
+            query = query,
+            sections = sections,
+            recents = search?.sources?.recents.orEmpty(),
+            onClearRecents = search?.onClearRecents ?: {},
+            hazeState = tilesBehind,
+            modifier = modifier,
+        )
+    }
+    val isSearching = place != null && !editing && (query.isActive || query.isFocused)
     // Back leads to the tiles again, and not out of the app.
     BackHandler(enabled = isSearching) {
         query.clear()
@@ -301,7 +318,7 @@ private fun HomeContent(
     val slideOut = if (animate) slideOutVertically { it } + fadeOut() else ExitTransition.None
     val onSelect by rememberUpdatedState(actions.onSelect)
     Box(
-        Modifier.fillMaxSize().pointerInput(editing) {
+        Modifier.fillMaxSize().nestedScroll(scrolling).pointerInput(editing) {
             // Tiles and buttons take the touches meant for them, so this only hears of empty places.
             if (editing) {
                 detectTapGestures { onSelect(null) }
@@ -329,31 +346,29 @@ private fun HomeContent(
             list = list,
             onHold = { isAskedFor = true },
             hazeState = tilesBehind,
-            findings = sections.takeIf { bar != null && query.isActive },
-            isBarBelow = bar == SearchBarPlace.Bottom,
-            isTyping = query.isFocused,
-            barAbove = if (bar == SearchBarPlace.Top) {
-                { searchBarItem(query, sections, recents, clearRecents) }
-            } else {
-                {}
-            },
+            findings = sections.takeIf { isSearching && query.isActive },
+            barPlace = place,
+            isTyping = query.keyboard.isOpen,
+            barAbove = if (place == SearchBarPlace.Top) ({ bar(place, Modifier.belowTitle(list)) }) else null,
         )
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter).floatingOver(list, onKeyboard = query.isFocused),
+            modifier = Modifier.align(Alignment.BottomCenter).floatingOver(list, onKeyboard = query.keyboard.isOpen),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val isEditOffered = isAtEnd || isAskedFor || showsHint
+            val gap by animateDpAsState(
+                targetValue = if (place == SearchBarPlace.Bottom && isBarVisible) BarGap else 0.dp,
+                animationSpec = if (animate) spring() else snap(),
+                label = "gap",
+            )
             AnimatedVisibility(
                 visible = !editing && !isSearching && state.tiles.isNotEmpty() && isEditOffered,
                 enter = slideIn,
                 exit = slideOut,
             ) {
-                val below = if (bar == SearchBarPlace.Bottom) 10.dp else 0.dp
-                EditButton(actions.onStartEditing, showsHint, tilesBehind, Modifier.padding(bottom = below))
+                EditButton(actions.onStartEditing, showsHint, tilesBehind, Modifier.padding(bottom = gap))
             }
-            if (bar == SearchBarPlace.Bottom) {
-                FloatingSearchBar(query, sections, recents, clearRecents, tilesBehind)
-            }
+            if (place == SearchBarPlace.Bottom) bar(place, Modifier)
         }
     }
 }
@@ -412,7 +427,7 @@ private fun EditButton(onClick: () -> Unit, showsHint: Boolean, behind: HazeStat
 
 /**
  * @param findings what the search bar has found, in place of the tiles, or null while nobody looks for anything.
- * @param isBarBelow whether the search bar lies over the end of the list, and [barAbove] adds it to the top otherwise.
+ * @param barPlace where the search bar floats over the list, or null without one. At the top it is [barAbove].
  * @param isTyping whether somebody is about to use it.
  */
 @Composable
@@ -427,9 +442,9 @@ private fun HomeList(
     onHold: () -> Unit,
     hazeState: HazeState,
     findings: List<FindingSection>?,
-    isBarBelow: Boolean,
+    barPlace: SearchBarPlace?,
     isTyping: Boolean,
-    barAbove: LazyListScope.() -> Unit,
+    barAbove: (@Composable () -> Unit)?,
 ) {
     val animate = AppTheme.animationsEnabled
     val scope = rememberCoroutineScope()
@@ -448,11 +463,12 @@ private fun HomeList(
         listState = list,
         hazeState = hazeState,
         givesWay = isTyping,
+        below = barAbove,
     ) {
-        barAbove()
+        if (barPlace == SearchBarPlace.Top && !editing) searchBarRoom(barPlace)
         if (findings != null) {
             findingItems(findings)
-            if (isBarBelow) searchBarRoom()
+            if (barPlace == SearchBarPlace.Bottom) searchBarRoom(barPlace)
             return@AppScaffold
         }
         if (state.tiles.isEmpty() && !editing) {
@@ -505,7 +521,7 @@ private fun HomeList(
                     }
                     Spacer(Modifier.height(44.dp).clearAndSetSemantics {}.then(toEnd).focusable())
                 }
-                if (isBarBelow) searchBarRoom()
+                if (barPlace == SearchBarPlace.Bottom) searchBarRoom(barPlace)
             }
         }
         if (editing) {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -28,12 +31,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import kotlinx.coroutines.launch
 
 /**
  * A choice of one option among many, as pills that wrap onto as many rows as they need. Each pill is as wide as
@@ -53,14 +62,35 @@ fun ChoiceChips(
     singleLine: Boolean = false,
 ) {
     val spacing = Arrangement.spacedBy(8.dp)
-    val chips = @Composable {
-        options.forEachIndexed { index, label -> Chip(label, index == selectedIndex) { onSelected(index) } }
+    if (!singleLine) {
+        FlowRow(modifier, horizontalArrangement = spacing, verticalArrangement = spacing) {
+            options.forEachIndexed { index, label -> Chip(label, index == selectedIndex) { onSelected(index) } }
+        }
+        return
     }
-    if (singleLine) {
-        val scroll = rememberScrollState()
-        Row(modifier.fadingEdges(scroll).horizontalScroll(scroll), horizontalArrangement = spacing) { chips() }
-    } else {
-        FlowRow(modifier, horizontalArrangement = spacing, verticalArrangement = spacing) { chips() }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val fade = with(LocalDensity.current) { FadeWidth.roundToPx() }
+    val places = remember { mutableMapOf<Int, IntRect>() }
+    // One at the edge comes all the way out from under it when it is tapped.
+    val show = { index: Int ->
+        places[index]?.let { place ->
+            val furthest = place.left - fade
+            val nearest = place.right + fade - scroll.viewportSize
+            if (scroll.value > furthest || scroll.value < nearest) {
+                scope.launch { scroll.animateScrollTo(if (scroll.value > furthest) furthest else nearest) }
+            }
+        }
+    }
+    Row(modifier.fadingEdges(scroll).horizontalScroll(scroll), horizontalArrangement = spacing) {
+        options.forEachIndexed { index, label ->
+            Box(Modifier.onPlaced { places[index] = IntRect(it.positionInParent().round(), it.size) }) {
+                Chip(label, index == selectedIndex) {
+                    show(index)
+                    onSelected(index)
+                }
+            }
+        }
     }
 }
 

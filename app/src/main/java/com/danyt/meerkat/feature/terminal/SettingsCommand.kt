@@ -7,7 +7,12 @@ import com.danyt.meerkat.core.design.AccentPresets
 import com.danyt.meerkat.core.design.deviceSupportsBlur
 import com.danyt.meerkat.core.links.RecentHosts
 import com.danyt.meerkat.core.makers.MakerList
+import com.danyt.meerkat.core.net.addressOf
+import com.danyt.meerkat.core.net.dnsServerAt
+import com.danyt.meerkat.core.net.holds
 import com.danyt.meerkat.core.net.parseScopeRange
+import com.danyt.meerkat.core.net.with
+import com.danyt.meerkat.core.net.without
 import com.danyt.meerkat.core.reports.formatReportDate
 import com.danyt.meerkat.core.settings.AppFont
 import com.danyt.meerkat.core.settings.AppSettings
@@ -150,6 +155,16 @@ class SettingsCommand(
             change = { words -> changeRanges(words) },
         ),
         Setting(
+            name = "dns",
+            about = R.string.shell_settings_dns,
+            choices = listOf("add 192.168.1.5 pi-hole", "remove 192.168.1.5"),
+            show = { now ->
+                now.dnsServers.joinToString("\n") { listOf(it.address, it.name).joinToString("  ").trim() }
+                    .ifEmpty { text(R.string.shell_settings_none) }
+            },
+            change = { words -> changeDnsServers(words) },
+        ),
+        Setting(
             name = "makers",
             about = R.string.maker_list_footer,
             choices = listOf(DOWNLOAD, DELETE),
@@ -267,6 +282,23 @@ class SettingsCommand(
             else -> {
                 if (range !in ranges) throw ShellException(R.string.shell_settings_no_range, range)
                 settings.setAuthorizedRanges(ranges - range)
+            }
+        }
+    }
+
+    private suspend fun changeDnsServers(words: List<String>) {
+        val address = words.getOrNull(1).orEmpty()
+        when (choice(words.take(1), listOf(ADD, REMOVE))) {
+            ADD -> {
+                val server = dnsServerAt(address, words.drop(2).joinToString(" "))
+                    ?: throw ShellException(R.string.tool_dns_bad_server)
+                settings.changeDnsServers { it.with(server) }
+            }
+            else -> {
+                val known = settings.settings.first().dnsServers
+                val saved = known.addressOf(words.drop(1).joinToString(" "))
+                if (!known.holds(saved)) throw ShellException(R.string.shell_settings_no_range, saved)
+                settings.changeDnsServers { it.without(saved) }
             }
         }
     }

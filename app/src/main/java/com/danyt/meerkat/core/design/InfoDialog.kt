@@ -54,7 +54,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
@@ -94,24 +97,26 @@ fun InfoDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val noRipple = remember { MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(interactionSource = noRipple, indication = null, onClick = onDismiss)
-                .safeDrawingPadding()
-                .padding(horizontal = 20.dp, vertical = 28.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            InfoCard(
-                title = title,
-                onClose = onDismiss,
-                modifier = Modifier.clickable(noRipple, indication = null) {},
-                containerColor = containerColor,
-                pinned = pinned,
-                action = action,
-                content = content,
-            )
+        Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
+            Outside(onDismiss)
+            Box(
+                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 28.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                InfoCard(
+                    title = title,
+                    onClose = onDismiss,
+                    // Taps on the card do not count as "outside".
+                    modifier = Modifier.keepsTaps().semantics {
+                        paneTitle = title
+                        isTraversalGroup = true
+                    },
+                    containerColor = containerColor,
+                    pinned = pinned,
+                    action = action,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -159,7 +164,8 @@ private fun InfoCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content,
         )
-        Box(Modifier.fillMaxWidth()) {
+        // It lies above the text, and a screen reader is to begin with it.
+        Box(Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = -1f }) {
             GlassSurface(Modifier.matchParentSize().graphicsLayer { alpha = covered }, hazeState = hazeState)
             Hairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = covered })
             Column {
@@ -235,11 +241,12 @@ private fun InfoTitle(title: String, onClose: () -> Unit) {
                 interactionSource = presses,
                 indication = LocalIndication.current,
                 role = Role.Button,
-                onClickLabel = stringResource(R.string.action_close),
+                onClickLabel = stringResource(R.string.label_close),
             ) {
                 closing = true
                 onClose()
             }
+            .semantics { heading() }
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -266,7 +273,6 @@ private fun InfoTitle(title: String, onClose: () -> Unit) {
             text = title,
             style = AppTheme.typography.title.copy(fontWeight = FontWeight.SemiBold),
             color = colors.label,
-            modifier = Modifier.semantics { heading() },
         )
     }
 }
@@ -280,15 +286,17 @@ fun InfoText(text: String, modifier: Modifier = Modifier) {
 /**
  * A paragraph in the info style where `%1$s` in [text] is replaced by [icon], drawn at the size of the text,
  * so the words can point at a button by showing it.
+ *
+ * @param name what screen readers say in the place of the icon, or nothing where it only stands before the text.
  */
 @Composable
-fun InfoTextWithIcon(text: String, icon: ImageVector) {
+fun InfoTextWithIcon(text: String, icon: ImageVector, name: String? = null) {
     val colors = AppTheme.colors
     val style = AppTheme.typography.subhead
     val content = buildAnnotatedString {
         append(text.substringBefore("%1\$s"))
         if ("%1\$s" in text) {
-            appendInlineContent("icon", "[icon]")
+            appendInlineContent("icon", name ?: " ")
             append(text.substringAfter("%1\$s"))
         }
     }
@@ -320,7 +328,7 @@ fun InfoHeading(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun InfoItem(label: String, text: String, modifier: Modifier = Modifier, labelWidth: Dp = 76.dp) {
     val colors = AppTheme.colors
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier.fillMaxWidth().readAsOne(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(label, style = AppTheme.typography.subhead, color = colors.label, modifier = Modifier.width(labelWidth))
         Text(text, style = AppTheme.typography.subhead, color = colors.secondaryLabel, modifier = Modifier.weight(1f))
     }

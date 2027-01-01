@@ -5,6 +5,8 @@ import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.feature.home.HomeItem
 import com.danyt.meerkat.feature.home.HomeTab
+import com.danyt.meerkat.feature.tools.ToolGroup
+import com.danyt.meerkat.feature.tools.ToolsTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,6 +18,13 @@ class FeatureCatalogTest {
         val built = Features.map { it.built }
         assertEquals(built.sortedDescending(), built)
         assertEquals(Features.size, Features.map { it.route }.distinct().size)
+    }
+
+    @Test
+    fun `the tools of a section stand together`() {
+        val groups = ToolsTab.entries.map { it.group }
+        assertEquals(groups.sorted(), groups)
+        assertEquals(ToolGroup.entries, groups.distinct())
     }
 
     @Test

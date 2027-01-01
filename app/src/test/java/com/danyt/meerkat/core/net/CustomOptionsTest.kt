@@ -71,4 +71,21 @@ class CustomOptionsTest {
             assertEquals(ports, parsePorts(text))
         }
     }
+
+    @Test
+    fun `the options of a scan can be had back from it`() {
+        val options = CustomOptions(
+            ping = false,
+            tcpPorts = "22, 80, 8000-8010",
+            udpPorts = "53",
+            timeout = "250",
+            concurrency = "32",
+            resolveNames = false,
+            dnsServer = "192.168.1.1",
+        )
+        assertEquals(options, CustomOptions.from(options.config!!))
+        val typedAnotherWay = options.copy(tcpPorts = "8000-8010,80,22", timeout = " 250 ")
+        assertEquals(options, CustomOptions.from(typedAnotherWay.config!!))
+        assertEquals(CustomOptions().config, CustomOptions.from(CustomOptions().config!!).config)
+    }
 }

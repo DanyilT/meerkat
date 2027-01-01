@@ -19,6 +19,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -43,7 +45,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -66,7 +69,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -84,6 +89,17 @@ private val BarHeight = 60.dp
 /** Less than this above the keyboard is little: the bars would take most of it. */
 private val TightHeight = 280.dp
 private val CollapseDistance = 24.dp
+
+/** How far below the top row a list begins, and what floats there. */
+private val ListGap = 8.dp
+
+/** The room at the end of a list for the button that clears the results. */
+private val ClearRoom = 40.dp
+
+/** How far a list may be scrolled and still counts as being at its top. */
+private val EndSlack = 12.dp
+private const val CLEAR_MILLIS = 160
+
 /** How long a title must be held before it shows what a tap does. Shared with [InfoDialog]. */
 internal const val HOLD_REVEAL_MILLIS = 180L
 private const val CollapsedTitleScale = 0.72f
@@ -109,8 +125,13 @@ private const val SMALLEST_TITLE = 20
  * @param actions buttons on the right of the title, for example [IconButton]s.
  * @param listState scroll state, hoist it to control or observe scrolling.
  * @param hazeState what the top row blurs: the list. Hoist it for something else that floats above the list.
- * @param givesWay whether the top row and the status bar go away while the keyboard leaves little of the height, as on
- *   a phone held sideways. For a screen that is all about what one types just then.
+ * @param below something that floats right below the top row, such as a search bar. The list goes on behind it, and has
+ *   to keep room for it at its top.
+ * @param givesWay whether the keyboard is open for something that floats over this. As with a field in the list, the
+ *   top row and the status bar go away then where it leaves little of the height, as on a phone held sideways.
+ * @param onClear clears the results that the list shows, or null while there are none. The small button for it floats
+ *   at the lower edge, but only at both ends of the list, and where all of it is on the screen.
+ * @param outcome how the last run of the tool has ended, for those who cannot see it, or null while one is running.
  * @param content list items placed below the top row.
  */
 @Composable
@@ -124,12 +145,17 @@ fun AppScaffold(
     listState: LazyListState = rememberLazyListState(),
     hazeState: HazeState = rememberHazeState(),
     givesWay: Boolean = false,
+    below: (@Composable () -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    outcome: RunOutcome? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
-    val tight = givesWay && isTight()
-    if (givesWay) HideStatusBar(active = tight)
+    val keyboard = rememberOwnKeyboard()
+    val tight = (givesWay || keyboard.isOpen) && isTight()
+    HideStatusBar(active = tight)
     val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val covered = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val topInset = insets.calculateTopPadding()
     val collapsePx = with(LocalDensity.current) { CollapseDistance.toPx() }
     val collapsed by remember(listState, collapsePx) {
@@ -147,20 +173,68 @@ fun AppScaffold(
         if (atTop && !listState.isScrollInProgress) listState.requestScrollToItem(0)
     }
 
+    val barEnd = topInset + if (tight) 0.dp else BarHeight
+
     // Capturing the list for blur has a cost, so it is skipped entirely while blur is off or unsupported.
     val blurSource = if (isBlurSupported()) Modifier.hazeSource(hazeState) else Modifier
-    Box(modifier.fillMaxSize().background(colors.background)) {
+    Box(modifier.fillMaxSize().background(colors.background).onFocusChanged { keyboard.hasFocus = it.hasFocus }) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().then(blurSource).then(sideInsets),
+            // It ends at the keyboard, and does not go on behind it like behind the navigation bar. Or it would take a
+            // field back there for one that can be seen.
+            modifier = Modifier.fillMaxSize().padding(bottom = covered).then(blurSource).then(sideInsets),
             state = listState,
             contentPadding = PaddingValues(
-                top = topInset + (if (tight) 0.dp else BarHeight) + 8.dp,
-                bottom = insets.calculateBottomPadding() + 32.dp,
+                top = barEnd + ListGap,
+                bottom = (insets.calculateBottomPadding() - covered).coerceAtLeast(0.dp) + 32.dp +
+                    if (onClear != null) ClearRoom else 0.dp,
             ),
             content = content,
         )
 
-        if (!tight) TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = { collapsed }, hazeState)
+        // The list reaches to the top of the screen as well, but a screen reader is to begin with what lies over it.
+        Box(Modifier.semantics { isTraversalGroup = true; traversalIndex = -1f }) {
+            if (!tight) TopRow(title, onTitleClick, titleHint, opening, actions, collapsed = { collapsed }, hazeState)
+            if (below != null) {
+                val edges = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                // Cut off at the top row, so that it looks as if it went behind that when it goes away.
+                val room = Modifier.padding(top = barEnd).clipToBounds().padding(top = ListGap)
+                Box(Modifier.windowInsetsPadding(edges).then(room)) { below() }
+            }
+        }
+        SaysOutcome(outcome)
+        // Not above a keyboard, which leaves little room as it is.
+        val isTyping = keyboard.isOpen && covered > 0.dp
+        ClearButton(onClear.takeIf { !isTyping }, listState, hazeState, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** The button for the onClear of an [AppScaffold], which comes and goes as [list] is scrolled. */
+@Composable
+private fun ClearButton(onClear: (() -> Unit)?, list: LazyListState, hazeState: HazeState, modifier: Modifier) {
+    val slack = with(LocalDensity.current) { EndSlack.toPx() }
+    val isAtEnd by remember(list, slack) {
+        derivedStateOf {
+            val isAtTop = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset <= slack
+            isAtTop || !list.canScrollForward
+        }
+    }
+    val animate = AppTheme.animationsEnabled
+    val edges = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    AnimatedVisibility(
+        visible = onClear != null && isAtEnd,
+        modifier = modifier.windowInsetsPadding(edges).padding(bottom = 12.dp),
+        enter = if (animate) slideInVertically { it / 2 } + fadeIn(tween(CLEAR_MILLIS)) else EnterTransition.None,
+        exit = if (animate) slideOutVertically { it / 2 } + fadeOut(tween(CLEAR_MILLIS)) else ExitTransition.None,
+    ) {
+        FloatingButton(
+            text = stringResource(R.string.clear_results),
+            icon = AppIcons.Close,
+            onClick = { onClear?.invoke() },
+            // A finger that begins here scrolls the list as well.
+            modifier = Modifier.scrollable(list, Orientation.Vertical, reverseDirection = true),
+            hazeState = hazeState,
+            isSmall = true,
+        )
     }
 }
 
@@ -238,13 +312,7 @@ private fun TopRow(
 ) {
     val colors = AppTheme.colors
     val smallness = collapsed ?: { 1f }
-    val density = LocalDensity.current
-    // Large text is made smaller again rather than cut.
-    val largest = AppTheme.typography.largeTitle.fontSize
-    val titleSizes = remember(density, largest) {
-        val smallest = if (density.fontScale > 1) with(density) { SMALLEST_TITLE.dp.toSp() } else SMALLEST_TITLE.sp
-        TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = largest, stepSize = 1.sp)
-    }
+    val titleSizes = sizesThatFit(AppTheme.typography.largeTitle, SMALLEST_TITLE, step = 1.sp)
     val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
     // Tapping the title goes back, and slides a back chevron in from the left, pushing the title aside.
     val animate = AppTheme.animationsEnabled
@@ -258,7 +326,8 @@ private fun TopRow(
             revealed = false
         }
     }
-    val clickLabel = titleHint?.label ?: stringResource(R.string.action_back)
+    val clickLabel = titleHint?.let { stringResource(R.string.label_open, it.label) }
+        ?: stringResource(R.string.label_back)
     // Holding the title shows the chevron too, as a hint of what a tap does.
     val titlePresses = remember { MutableInteractionSource() }
     val held by titlePresses.collectIsPressedAsState()
@@ -314,6 +383,7 @@ private fun TopRow(
                         }
                         .clip(RoundedCornerShape(Corners.Touch))
                         .then(titleClick)
+                        .semantics(mergeDescendants = true) { heading() }
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -367,7 +437,7 @@ private fun TopRow(
                             overflow = TextOverflow.Ellipsis,
                             autoSize = titleSizes,
                             onTextLayout = wipe?.let { { layout -> it.title = layout } },
-                            modifier = Modifier.semantics { heading() }.then(wipe?.modifier ?: Modifier),
+                            modifier = wipe?.modifier ?: Modifier,
                         )
                     }
                 }

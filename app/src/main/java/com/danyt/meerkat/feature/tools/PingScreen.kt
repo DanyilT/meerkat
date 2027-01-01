@@ -39,6 +39,7 @@ import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.StatRow
 import com.danyt.meerkat.core.design.TextField
@@ -49,6 +50,7 @@ import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.WithHostsUsedLast
 import com.danyt.meerkat.core.links.hostLinks
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.NoRouteException
@@ -86,6 +88,7 @@ enum class PingProblem { UnknownHost, IcmpBlocked, NoRoute, NeedsLocalAccess, Fa
  * @property tally totals over every reply of the run, for the statistics.
  * @property ranMode the mode the run used; the form's [mode] can change after it.
  * @property ranPort the TCP port the run used, or null for ICMP.
+ * @property isFinished whether the run has come to its end, and was not stopped.
  */
 @Immutable
 data class PingUiState(
@@ -102,6 +105,7 @@ data class PingUiState(
     val tally: PingTally = PingTally(),
     val ranMode: PingMode = PingMode.Icmp,
     val ranPort: Int? = null,
+    val isFinished: Boolean = false,
 ) {
     val stats: PingStats get() = tally.stats
 }
@@ -114,7 +118,7 @@ class PingViewModel(
     private val pinger: Pinger,
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
-    private val memory: HostMemory,
+    val memory: HostMemory,
     host: String? = null,
 ) : ReportingViewModel(reportStore) {
     private val _state = MutableStateFlow(PingUiState(host = host.orEmpty()))
@@ -151,6 +155,7 @@ class PingViewModel(
                     startedAt = System.currentTimeMillis(),
                     ranMode = form.mode,
                     ranPort = if (form.mode == PingMode.Tcp) form.tcpPort else null,
+                    isFinished = false,
                 )
             }
             val address = try {
@@ -182,7 +187,7 @@ class PingViewModel(
                         it.copy(replies = (it.replies + reply).takeLast(MAX_PING_REPLIES), tally = it.tally + reply)
                     }
                 }
-            _state.update { it.copy(running = false) }
+            _state.update { it.copy(running = false, isFinished = true) }
         }
     }
 
@@ -190,6 +195,8 @@ class PingViewModel(
         job?.cancel()
         _state.update { it.copy(running = false) }
     }
+
+    fun clear() = _state.update { PingUiState(it.host, it.mode, it.port, it.count) }
 
     private val PingUiState.tcpPort: Int get() = port.toIntOrNull() ?: Pinger.DEFAULT_TCP_PORT
 
@@ -225,23 +232,27 @@ fun PingScreen(
         title = stringResource(R.string.tool_ping_title),
         onTitleClick = onBack,
         actions = { ToolActions(intro, hasReport = state.hasReport(), onReport = { showReport = true }) },
+        onClear = viewModel::clear.takeIf { state.hasReport() },
+        outcome = RunOutcome.Found.takeIf { state.hasReport() && state.isFinished },
     ) {
         item(key = "form") {
             Column(ToolInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextField(
-                    value = state.host,
-                    onValueChange = viewModel::setHost,
-                    label = stringResource(R.string.tool_host),
-                    placeholder = stringResource(R.string.tool_host_placeholder),
-                    enabled = !state.running,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Go,
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { start() }),
-                    clearable = true,
-                )
+                WithHostsUsedLast(viewModel.memory, state.host, viewModel::setHost, fits = { it is ToolLink.Ping }) {
+                    TextField(
+                        value = state.host,
+                        onValueChange = viewModel::setHost,
+                        label = stringResource(R.string.tool_host),
+                        placeholder = stringResource(R.string.tool_host_placeholder),
+                        enabled = !state.running,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Go,
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { start() }),
+                        clearable = true,
+                    )
+                }
                 SegmentedControl(
                     options = listOf(stringResource(R.string.tool_ping_icmp), stringResource(R.string.tool_ping_tcp)),
                     selectedIndex = state.mode.ordinal,

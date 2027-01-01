@@ -1,5 +1,6 @@
 package com.danyt.meerkat.feature.tools
 
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
@@ -29,7 +30,7 @@ class ToolsViewModel(settingsRepository: SettingsRepository) : ViewModel() {
 }
 
 /**
- * Tools: a plain list of small tools, each opening its own screen. Unlike Nearby there is no tab switcher, since
+ * Tools: a list of small tools in sections, each opening its own screen. Unlike Nearby there is no tab switcher, since
  * the tools have little in common.
  *
  * @param routeOf the route that opens a tool, also its key in the "New" badges.
@@ -65,9 +66,9 @@ private fun ToolsContent(
         onTitleClick = onBack,
         actions = { onInfo?.let { IconButton(AppIcons.Info, stringResource(R.string.intro_button), it) } },
     ) {
-        item(key = "tools") {
-            GroupedSection {
-                ToolsTab.entries.forEach { tool ->
+        items(ToolGroup.entries, key = { it.name }) { group ->
+            GroupedSection(header = stringResource(group.title), help = stringResource(group.about)) {
+                ToolsTab.entries.filter { it.group == group }.forEach { tool ->
                     val route = routeOf(tool)
                     GroupedRow(
                         title = stringResource(tool.title),

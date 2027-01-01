@@ -18,6 +18,7 @@ import com.danyt.meerkat.core.nearby.CellReader
 import com.danyt.meerkat.core.nearby.NfcReader
 import com.danyt.meerkat.core.nearby.WifiScanner
 import com.danyt.meerkat.core.net.DnsLookup
+import com.danyt.meerkat.core.net.DnsServers
 import com.danyt.meerkat.core.net.LanScanSession
 import com.danyt.meerkat.core.net.LanScanner
 import com.danyt.meerkat.core.net.LocalHotspot
@@ -97,7 +98,9 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Manual dependency container. Creates app-wide singletons lazily, on first use. */
 class AppContainer(context: Context) {
@@ -125,6 +128,8 @@ class AppContainer(context: Context) {
 
     private val lanScanner by lazy { LanScanner(SocketProber(localNetwork), NetworkNameResolver(localNetwork)) }
     private val portScanner by lazy { PortScanner(SocketProber(localNetwork)) }
+
+    val dnsServers: DnsServers by lazy { DnsServers(settingsRepository, appScope) }
 
     // Tools.
     val pinger: Pinger by lazy { Pinger(localNetwork) }
@@ -187,7 +192,7 @@ class AppContainer(context: Context) {
         RecentHosts(
             stored = SealedText(File(appContext.filesDir, "recent/hosts"), AesGcmSealer { key }),
             scope = appScope,
-            keeps = { settingsRepository.settings.first().keepsRecentHosts },
+            keeps = settingsRepository.settings.map { it.keepsRecentHosts }.distinctUntilChanged(),
         )
     }
 
@@ -245,7 +250,7 @@ class AppContainer(context: Context) {
             scan,
             PingCommand(pinger, localNetwork),
             TracerouteCommand(tracer, localNetwork),
-            DigCommand(dnsLookup, localNetwork),
+            DigCommand(dnsLookup, localNetwork, dnsServers),
             WhoisCommand(whois),
             IpCommand(localNetwork, deviceInfoReader),
             WakeCommand(wakeOnLan, settingsRepository) { localNetwork.currentSubnet()?.broadcast?.toString() },

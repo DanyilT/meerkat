@@ -1,10 +1,16 @@
 package com.danyt.meerkat.core.design
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.danyt.meerkat.R
 import com.danyt.meerkat.core.settings.AppFont
@@ -43,6 +49,21 @@ fun appTypography(font: AppFont = AppFont.System): AppTypography {
         caption = style(12, FontWeight.Normal, lineHeight = 16),
     )
 }
+
+/**
+ * The sizes for a line in [style] that gets smaller where it does not fit, which is better than half of it. It never
+ * gets smaller than [smallest]. With large text that is the size on the screen, or a narrow one would have no room.
+ */
+@Composable
+internal fun sizesThatFit(style: TextStyle, smallest: Int = SMALLEST_TEXT, step: TextUnit = 0.5.sp): TextAutoSize {
+    val density = LocalDensity.current
+    return remember(style.fontSize, density, smallest, step) {
+        val least = if (density.fontScale > 1) with(density) { smallest.dp.toSp() } else smallest.sp
+        TextAutoSize.StepBased(minFontSize = least, maxFontSize = style.fontSize, stepSize = step)
+    }
+}
+
+private const val SMALLEST_TEXT = 12
 
 private val AppFont.family: FontFamily
     get() = when (this) {

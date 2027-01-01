@@ -58,6 +58,7 @@ import com.danyt.meerkat.core.design.KeepScreenOn
 import com.danyt.meerkat.core.design.LeaveEffect
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.StatRow
 import com.danyt.meerkat.core.design.TextButton
@@ -228,6 +229,8 @@ class SpeedTestViewModel(
         _state.update { it.copy(running = false, listening = false) }
     }
 
+    fun clear() = _state.update { it.copy(progress = null, failed = false, startedAt = null) }
+
     private companion object {
         const val MAX_TESTS = 10
     }
@@ -278,6 +281,8 @@ fun SpeedTestScreen(
         title = stringResource(R.string.tool_speed_title),
         onTitleClick = onBack,
         actions = { ToolActions(intro, hasReport = state.hasReport(), onReport = { showReport = true }) },
+        onClear = viewModel::clear.takeIf { state.hasReport() },
+        outcome = RunOutcome.Found.takeIf { state.hasReport() },
     ) {
         item(key = "mode") {
             SegmentedControl(

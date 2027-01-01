@@ -19,10 +19,17 @@ import androidx.compose.ui.unit.dp
 /**
  * An [icon] on a round tile in the accent color.
  *
+ * @param name what screen readers say, where the icon tells something that is not written next to it.
  * @param soft only tints the tile, for lists where many of them stand below each other and one is to stand out.
  */
 @Composable
-fun RoundIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 32.dp, soft: Boolean = false) {
+fun RoundIcon(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    size: Dp = 32.dp,
+    soft: Boolean = false,
+    name: String? = null,
+) {
     val colors = AppTheme.colors
     Box(
         modifier = modifier
@@ -32,7 +39,7 @@ fun RoundIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 32.dp
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
+            contentDescription = name,
             tint = if (soft) colors.accent else colors.onAccent,
             modifier = Modifier.size(size * ICON_PART),
         )

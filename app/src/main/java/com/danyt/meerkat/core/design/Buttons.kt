@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,7 +30,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -42,10 +41,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.danyt.meerkat.R
 import dev.chrisbanes.haze.HazeState
 
-/** Filled button in the accent color, for the main action on a screen or sheet. */
+/**
+ * Filled button in the accent color, for the main action on a screen or sheet.
+ *
+ * @param icon is shown instead of [text], where there is no room for that. Screen readers say the text all the same.
+ * @param onHold called when it is held.
+ */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -53,6 +57,8 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     destructive: Boolean = false,
+    icon: ImageVector? = null,
+    onHold: (() -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
     BaseButton(
@@ -62,11 +68,13 @@ fun PrimaryButton(
         enabled = enabled,
         background = if (destructive) colors.destructive else colors.accent,
         contentColor = if (destructive) Color.White else colors.onAccent,
+        icon = icon,
+        onHold = onHold,
     )
 }
 
 /**
- * Outlined button with accent text, for secondary actions.
+ * Outlined button with accent text, for secondary actions. See [PrimaryButton] for [icon] and [onHold].
  *
  * @param progress how far that is what the button stops, from 0 to 1. It fills with color accordingly.
  */
@@ -78,6 +86,8 @@ fun SecondaryButton(
     enabled: Boolean = true,
     destructive: Boolean = false,
     progress: Float? = null,
+    icon: ImageVector? = null,
+    onHold: (() -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
     BaseButton(
@@ -89,6 +99,8 @@ fun SecondaryButton(
         contentColor = if (destructive) colors.destructive else colors.accent,
         outline = colors.outline,
         progress = progress,
+        icon = icon,
+        onHold = onHold,
     )
 }
 
@@ -165,6 +177,7 @@ fun IconButton(
  * the bottom edge, and leave room below the content, so that it covers nothing.
  *
  * @param hazeState what it blurs, on devices that can.
+ * @param isSmall for something that is only offered by the way.
  */
 @Composable
 fun FloatingButton(
@@ -173,6 +186,7 @@ fun FloatingButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
+    isSmall: Boolean = false,
 ) {
     val colors = AppTheme.colors
     GlassSurface(
@@ -184,12 +198,18 @@ fun FloatingButton(
         hazeState = hazeState,
     ) {
         Row(
-            modifier = Modifier.heightIn(min = 48.dp).padding(start = 18.dp, end = 22.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = if (isSmall) {
+                Modifier.heightIn(min = 40.dp).padding(start = 14.dp, end = 17.dp)
+            } else {
+                Modifier.heightIn(min = 48.dp).padding(start = 18.dp, end = 22.dp)
+            },
+            horizontalArrangement = Arrangement.spacedBy(if (isSmall) 7.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-            Text(text, style = AppTheme.typography.headline, color = colors.accent, maxLines = 1)
+            val type = AppTheme.typography
+            val style = if (isSmall) type.subhead.copy(fontWeight = FontWeight.SemiBold) else type.headline
+            Icon(icon, contentDescription = null, Modifier.size(if (isSmall) 14.dp else 20.dp), tint = colors.accent)
+            Text(text, style = style, color = colors.accent, maxLines = 1)
         }
     }
 }
@@ -207,8 +227,20 @@ private fun BaseButton(
     textStyle: TextStyle = AppTheme.typography.headline,
     outline: Color = Color.Transparent,
     progress: Float? = null,
+    icon: ImageVector? = null,
+    onHold: (() -> Unit)? = null,
 ) {
-    val density = LocalDensity.current
+    val click = if (onHold == null) {
+        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    } else {
+        Modifier.combinedClickable(
+            enabled = enabled,
+            role = Role.Button,
+            onLongClickLabel = stringResource(R.string.label_name),
+            onLongClick = onHold,
+            onClick = onClick,
+        )
+    }
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
@@ -216,11 +248,15 @@ private fun BaseButton(
             .background(background)
             .fillsUp(progress)
             .border(1.dp, outline, CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(click)
             .heightIn(min = minHeight)
-            .padding(horizontal = horizontalPadding),
+            .padding(horizontal = if (icon == null) horizontalPadding else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = text, Modifier.size(22.dp), tint = contentColor)
+            return@Box
+        }
         Text(
             text = text,
             style = textStyle,
@@ -228,16 +264,10 @@ private fun BaseButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             // Two buttons next to each other leave little room on a narrow phone. Smaller is better than half the text.
-            autoSize = remember(textStyle, density) {
-                val isLarge = density.fontScale > 1
-                val smallest = if (isLarge) with(density) { MIN_TEXT_SIZE.dp.toSp() } else MIN_TEXT_SIZE.sp
-                TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = textStyle.fontSize, stepSize = 0.5.sp)
-            },
+            autoSize = sizesThatFit(textStyle),
         )
     }
 }
-
-private const val MIN_TEXT_SIZE = 12
 
 /**
  * Fills what it is put on with the accent color, from the left, as [progress] goes from 0 to 1. Unlike a bar it takes

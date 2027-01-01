@@ -104,7 +104,7 @@ data class NetcatUiState(
 class NetcatViewModel(
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
-    private val memory: HostMemory,
+    val memory: HostMemory,
     host: String? = null,
     port: Int? = null,
     protocol: Protocol = Protocol.Tcp,
@@ -219,6 +219,9 @@ class NetcatViewModel(
     fun stop() {
         job?.cancel()
     }
+
+    /** Forgets the log of a session that has ended. */
+    fun clear() = _state.update { if (it.running) it else it.copy(run = null, record = NetcatRecord()) }
 
     /**
      * Called when the app leaves the screen. A port open to the network closes then, because nobody would see who

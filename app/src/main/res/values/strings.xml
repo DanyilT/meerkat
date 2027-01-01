@@ -8,10 +8,12 @@
     <string name="terminal_main">Meerkat Terminal</string>
 
     <!-- Shared actions and labels -->
-    <string name="action_back">Go back</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_save">Save</string>
     <string name="action_revert">Revert</string>
+    <string name="results_done">Finished. The results are below.</string>
+    <string name="results_none">Finished. Nothing was found.</string>
+    <string name="clear_results">Clear Results</string>
     <string name="action_clear">Clear</string>
     <string name="action_ok">OK</string>
     <string name="action_close">Close</string>
@@ -19,8 +21,6 @@
     <string name="action_help_about">Explain %1$s</string>
     <string name="action_turn_on">Turn On</string>
     <string name="action_turn_off">Turn Off</string>
-    <string name="action_expand">Show</string>
-    <string name="action_collapse">Hide</string>
     <string name="action_delete">Delete</string>
     <string name="action_add">Add</string>
     <string name="action_remove">Remove</string>
@@ -40,6 +40,14 @@
     <string name="link_open_browser">Open in Browser</string>
     <string name="link_show">show tools for this</string>
     <string name="link_copy">copy</string>
+    <!-- What a tap does. A screen reader reads it after "double-tap to". -->
+    <string name="label_back">go back</string>
+    <string name="label_close">close</string>
+    <string name="label_open">open %1$s</string>
+    <string name="label_name">show its name</string>
+    <string name="diagram_about">A diagram of what is in the list below.</string>
+    <string name="section_show">Show %1$s</string>
+    <string name="section_hide">Hide %1$s</string>
     <string name="settings_font">Font</string>
     <string name="settings_font_footer">OpenDyslexic and Lexend come with the app. Both are made for easier reading. Terminals and raw output keep a font in which all characters are equally wide.</string>
     <string name="font_system">System</string>
@@ -56,7 +64,7 @@
     <string name="settings_search_bottom">Bottom</string>
     <string name="settings_search_dashboard">Search Bar on the Dashboard</string>
     <string name="settings_recent">Remember Hosts Used Last</string>
-    <string name="settings_recent_footer">The names and addresses that you used the tools with last, to pick one of them again in the toolbox. They are stored encrypted on this device, at most twelve of them, without a time and without the tool. Turning this off deletes them.</string>
+    <string name="settings_recent_footer">The names and addresses that you used the tools with last, to pick one of them again in the toolbox and below the fields for a host. They are stored encrypted on this device, at most twelve of them, without a time and without the tool. Turning this off deletes them.</string>
     <string name="link_hint_ports">Which ports are open</string>
     <string name="link_hint_ping">Whether it answers, and how fast</string>
     <string name="link_hint_traceroute">The way there</string>
@@ -82,6 +90,14 @@
     <string name="service_dns">DNS</string>
 
     <!-- What a device probably is -->
+    <string name="device_router">Router</string>
+    <string name="device_computer">Computer</string>
+    <string name="device_server">Server</string>
+    <string name="device_printer">Printer</string>
+    <string name="device_tv">TV</string>
+    <string name="device_camera">Camera</string>
+    <string name="device_speaker">Speaker</string>
+    <string name="device_phone">Phone</string>
     <string name="device_kind_router">Probably a router</string>
     <string name="device_kind_computer">Probably a computer</string>
     <string name="device_kind_server">Probably a server or storage</string>
@@ -93,7 +109,8 @@
 
     <string name="password_show">Show the text</string>
     <string name="password_hide">Hide the text</string>
-    <string name="terminal_label">Terminal</string>
+    <string name="terminal_type">type</string>
+    <string name="terminal_copy_all">Copy all text</string>
     <plurals name="terminal_paste_title">
         <item quantity="one">Paste %1$d Line?</item>
         <item quantity="other">Paste %1$d Lines?</item>
@@ -166,6 +183,7 @@
     <string name="search_blur">glass transparency</string>
     <string name="search_search_bar">position top bottom dashboard field find</string>
     <string name="search_tool_settings">options preferences start tab nearby</string>
+    <string name="search_dns_servers">nameserver resolver pi-hole adguard cloudflare google quad9</string>
     <string name="search_scope">scope guard allowed networks permission</string>
     <string name="search_mac">random hardware address wifi</string>
     <string name="search_recent">history used last privacy forget</string>
@@ -179,7 +197,7 @@
     <string name="search_license">gpl open source code github copyright</string>
     <string name="search_credits">libraries thanks jsch haze</string>
     <string name="search_privacy">data terms legal</string>
-    <string name="sort_by">Sort by %1$s</string>
+    <string name="sort_by">sort by %1$s</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
     <string name="picker_shade">Saturation and brightness</string>
@@ -200,7 +218,7 @@
     <string name="feature_hotspot_description">Check your hotspot and find the devices on it.</string>
     <string name="feature_nearby_title">Nearby</string>
     <string name="feature_nearby_description">Wi-Fi, Bluetooth, cells, and NFC in range.</string>
-    <string name="tool_tabs_open">Choose a tab</string>
+    <string name="tool_tabs_open">choose a tab</string>
     <string name="tool_settings_title">Tools Settings</string>
     <string name="maker_list">Device makers</string>
     <string name="maker_list_title">IEEE Maker List</string>
@@ -224,16 +242,24 @@
     <string name="settings_card_details_title">Read Bank Cards?</string>
     <string name="settings_card_details_footer">Reads a bank card held to the device the way a payment terminal does, without a payment, to show its number and expiry date. Some cards answer only when an amount is named, so as a last try the app names one cent; the card is only asked, nothing is sent to a bank, and no payment can be made. Read only your own cards. The details stay on screen, are never saved or reported, and are hidden from screenshots.</string>
     <string name="settings_tools_row">Tools Settings</string>
-    <string name="settings_tools_about">Scanning, maker list, terminal, and more</string>
+    <string name="settings_tools_about">Scanning, tabs, bank cards, and the maker list</string>
     <string name="settings_start_tab_last">Open the Last Used Tab</string>
     <string name="settings_start_tab">Opens On</string>
     <string name="settings_start_tab_footer">Hold the tool\'s tile on the dashboard to open any tab directly.</string>
     <string name="feature_ssh_title">SSH</string>
     <string name="feature_ssh_description">Log in to a server and use its command line.</string>
+    <string name="feature_linux_title">Linux</string>
+    <string name="feature_linux_description">A Linux system, without root.</string>
     <string name="feature_traffic_title">Traffic</string>
     <string name="feature_traffic_description">Watch network activity on this device.</string>
     <string name="feature_tools_title">Tools</string>
     <string name="feature_tools_description">Device info, speed test, ping, and more.</string>
+    <string name="tools_network">Network</string>
+    <string name="tools_network_about">Talks to another device or server, or measures the way there.</string>
+    <string name="tools_records">Public records</string>
+    <string name="tools_records_about">What others tell about a name or an address. The host itself hears nothing of it.</string>
+    <string name="tools_device">On this device</string>
+    <string name="tools_device_about">Works without a network, and sends nothing.</string>
     <string name="tool_device_title">Device Info</string>
     <string name="tool_device_description">This device\'s hardware, software, and network, inside and out.</string>
     <string name="tool_speed_title">Speed Test</string>
@@ -256,6 +282,10 @@
     <string name="form_open">change it</string>
     <string name="form_close">close the form</string>
     <string name="sheet_expand">Show everything</string>
+    <string name="sheet_jump">jump to another one</string>
+    <string name="sheet_next">Next</string>
+    <string name="sheet_previous">Previous</string>
+    <string name="sheet_place">%1$d of %2$d</string>
     <string name="sheet_close">Close</string>
     <string name="tool_whois_input">Domain or address</string>
     <string name="tool_whois_placeholder">example.com or 8.8.8.8</string>
@@ -273,7 +303,7 @@
     <string name="tool_whois_dnssec">DNSSEC</string>
     <string name="tool_whois_range">Address range</string>
     <string name="tool_whois_net_name">Network name</string>
-    <string name="tool_whois_organisation">Organisation</string>
+    <string name="tool_whois_organisation">Organization</string>
     <string name="tool_whois_country">Country</string>
     <string name="tool_whois_abuse">Abuse contact</string>
     <string name="intro_privacy_heading">Privacy</string>
@@ -306,11 +336,11 @@
     <string name="intro_dns_ptr">The name of an address: type the address.</string>
     <string name="intro_dns_srv">Services, such as calls or chat.</string>
     <string name="intro_dns_caa">Which authorities may issue certificates.</string>
-    <string name="intro_dns_servers">Network asks the server your network gave this device. Cloudflare, Google, and Quad9 are public servers; comparing them can show a filtered or wrong answer.</string>
+    <string name="intro_dns_servers">Network asks the server your network gave this device. Cloudflare, Google, and Quad9 are public servers; comparing them can show a filtered or wrong answer. You can add servers of your own to the list.</string>
     <string name="intro_wol_what">Switches on a sleeping or powered-off computer by sending it a "magic packet".</string>
     <string name="intro_wol_needs">Wake-on-LAN turned on in the computer\'s BIOS or UEFI and network settings, usually a cable connection, and the same network as this device. From elsewhere it works only through a VPN.</string>
     <string name="intro_wol_mac">You need the computer\'s MAC address: in its network settings, or in the router\'s list of devices. The LAN scanner shows it when the device gives it out.</string>
-    <string name="intro_whois_what">Shows who registered a domain or an IP address block: the registrar, dates, name servers, and the organisation, from the public registration databases.</string>
+    <string name="intro_whois_what">Shows who registered a domain or an IP address block: the registrar, dates, name servers, and the organization, from the public registration databases.</string>
     <string name="intro_whois_how_heading">How it works</string>
     <string name="intro_whois_how">The question goes to IANA first, which points to the registry that holds the answer; for names such as .com the registrar is asked too. Personal details are often hidden for privacy.</string>
     <string name="intro_whois_privacy">The whois servers see the name or address you look up and this device\'s IP address. Nothing is sent before you tap Look Up.</string>
@@ -333,6 +363,7 @@
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_terms">Terms of Use</string>
     <string name="device_tap_hint">Slide down to look inside the phone. Tap a part for its details; tap elsewhere to clear.</string>
+    <string name="device_drawing">the drawing</string>
     <string name="device_phone_description">A drawing of this device. Its details are listed below.</string>
     <string name="device_layer_front">Front</string>
     <string name="device_layer_back">Back</string>
@@ -359,7 +390,7 @@
     <string name="device_zoom">%1$s×</string>
     <string name="device_equivalent">%1$d mm equiv.</string>
     <string name="device_aperture">f/%1$s</string>
-    <string name="device_ois">Stabilised</string>
+    <string name="device_ois">Stabilized</string>
     <string name="device_autofocus">Autofocus</string>
     <string name="device_lens_ultrawide">Ultra-wide</string>
     <string name="device_lens_wide">Wide</string>
@@ -375,7 +406,7 @@
     <string name="device_cutout_top">top</string>
     <string name="device_cutout_bottom">bottom</string>
     <string name="device_cutout_left">left</string>
-    <string name="device_cutout_centre">centre</string>
+    <string name="device_cutout_centre">center</string>
     <string name="device_cutout_right">right</string>
     <plurals name="device_lenses">
         <item quantity="one">%1$d lens</item>
@@ -406,7 +437,7 @@
     <string name="device_hertz">%1$d Hz</string>
     <string name="device_hertz_range">%1$d–%2$d Hz</string>
     <string name="device_hdr">HDR</string>
-    <string name="device_wide_color">Wide colour</string>
+    <string name="device_wide_color">Wide color</string>
     <string name="device_megapixels">%1$s MP</string>
     <string name="device_flash">Flash</string>
     <string name="device_camera_front">Front</string>
@@ -524,10 +555,10 @@
     <string name="tool_speed_used">Data used: %1$d MB</string>
     <string name="tool_speed_mobile_data">You are on mobile data. One test can use up to about 260 MB.</string>
     <string name="tool_speed_failed">The test could not finish. Check the connection and try again.</string>
-    <string name="tool_speed_cloudflare_footer">Measured with Cloudflare\'s speed test servers, at the nearest data centre. Results stay on this device.</string>
+    <string name="tool_speed_cloudflare_footer">Measured with Cloudflare\'s speed test servers, at the nearest data center. Results stay on this device.</string>
     <string name="tool_speed_withdraw">Stop Using Cloudflare</string>
     <string name="tool_speed_consent_header">Before the first internet test</string>
-    <string name="tool_speed_consent_what">The test downloads and uploads test data with Cloudflare (speed.cloudflare.com), at its nearest data centre.</string>
+    <string name="tool_speed_consent_what">The test downloads and uploads test data with Cloudflare (speed.cloudflare.com), at its nearest data center.</string>
     <string name="tool_speed_consent_ip">Cloudflare sees this device\'s IP address, as any website does. Cloudflare\'s privacy policy applies to that.</string>
     <string name="tool_speed_consent_results">Your results stay on this device. The app sends them nowhere, not even to Cloudflare\'s own result log.</string>
     <string name="tool_speed_consent_data">One test uses up to about 260 MB of data, less on slower connections. Each test runs only when you start it.</string>
@@ -828,8 +859,8 @@
         <item quantity="other">Finished. %1$d of %2$d ports checked.</item>
     </plurals>
     <plurals name="ports_status_cancelled">
-        <item quantity="one">Cancelled after %1$d of %2$d port.</item>
-        <item quantity="other">Cancelled after %1$d of %2$d ports.</item>
+        <item quantity="one">Canceled after %1$d of %2$d port.</item>
+        <item quantity="other">Canceled after %1$d of %2$d ports.</item>
     </plurals>
     <string name="ports_summary">%1$d open, %2$d closed, %3$d no answer.</string>
     <plurals name="ports_progress">
@@ -859,18 +890,20 @@
     <string name="port_note_dns">Finds the addresses that belong to names. At home that is usually the router, or a filter such as Pi-hole.</string>
     <string name="port_note_finger">Tells something about who uses this machine. A leftover from the early internet.</string>
     <string name="port_note_kerberos">Checks logins in a Windows domain. Macs that share something have it open too.</string>
+    <string name="port_note_klogin">Logs in to another machine with Kerberos. SSH has replaced it nearly everywhere.</string>
     <string name="port_note_mail">Lets mail apps fetch mail. The connection begins without encryption.</string>
     <string name="port_note_mail_tls">Lets mail apps fetch mail, over an encrypted connection.</string>
     <string name="port_note_submission">Takes the mail that people send with their mail apps.</string>
     <string name="port_note_rpc">Tells other machines where services such as shared folders (NFS) are to be found.</string>
     <string name="port_note_news">Newsgroups: discussions from before there was a web.</string>
     <string name="port_note_msrpc">Tells other computers where the services of Windows are to be found. It is meant for the local network only.</string>
+    <string name="port_note_msrpc_part">One of the services of Windows. Which one it is can differ from computer to computer.</string>
     <string name="port_note_smb">Shared folders and printers of Windows and of many storage devices. It should never be reachable from the internet.</string>
     <string name="port_note_bgp">Routers tell each other the ways through the internet here.</string>
     <string name="port_note_ldap">A directory of people and computers, as companies have it.</string>
     <string name="port_note_slp">Devices announce here what they offer, mostly printers and servers.</string>
     <string name="port_note_rsh">Runs commands from other machines with hardly any protection. Long outdated.</string>
-    <string name="port_note_print">Takes print jobs, usually from everyone in the network.</string>
+    <string name="port_note_print">Takes print jobs, usually from everyone on the network.</string>
     <string name="port_note_afp">Shared folders of older Macs and of storage devices.</string>
     <string name="port_note_video">Live pictures, usually from a security camera.</string>
     <string name="port_note_rsync">Keeps copies of files up to date between machines.</string>
@@ -884,7 +917,7 @@
     <string name="port_note_docker">Controls Docker without any login: whoever reaches this port controls the machine.</string>
     <string name="port_note_docker_tls">Controls Docker, for those who have the right certificate.</string>
     <string name="port_note_rdp">Remote control of a Windows computer. It is a popular target when it can be reached from the internet.</string>
-    <string name="port_note_media">Films, music, and pictures for the other devices in the network.</string>
+    <string name="port_note_media">Movies, music, and pictures for the other devices on the network.</string>
     <string name="port_note_metasploit">No usual service. Tools for testing security use it by default, so find out why it is open.</string>
     <string name="port_note_5000">Several things use it: the settings page of Synology storage, AirPlay on Macs, and UPnP.</string>
     <string name="port_note_synology">The settings page of Synology storage, over an encrypted connection.</string>
@@ -899,6 +932,7 @@
     <string name="port_note_winrm">Administration of Windows computers over the network.</string>
     <string name="port_note_x11">Lets programs on other machines show their windows here.</string>
     <string name="port_note_airplay">Takes sound and pictures from Apple devices.</string>
+    <string name="port_note_realserver">Once the sound and video of RealPlayer. Today it is usually AnyDesk, which lets others control this computer.</string>
     <string name="port_note_cast">Takes what apps cast to it, as a TV or a Chromecast does.</string>
     <string name="port_note_home">Home Assistant: a smart home in the browser.</string>
     <string name="port_note_git">Source code for everyone who can reach it. There is no login.</string>
@@ -909,6 +943,7 @@
     <string name="port_note_http">A web page, often with the settings of a device. It has no encryption: what you type there can be read on the way.</string>
     <string name="port_note_https">A web page over an encrypted connection. Devices at home often have a certificate that browsers do not know, and warn about.</string>
     <string name="port_note_dhcp">Gives devices their addresses. Usually only the router does that.</string>
+    <string name="port_note_dhcp_client">Where a device waits for the address that the router gives it.</string>
     <string name="port_note_tftp">Files without any login, used to start devices over the network.</string>
     <string name="port_note_ntp">Tells other devices the exact time.</string>
     <string name="port_note_netbios">Names and announcements of Windows computers.</string>
@@ -921,6 +956,23 @@
     <!-- Scope guard and privacy -->
     <string name="settings_scanning">Scanning</string>
     <string name="settings_scanning_footer">Scanning a network you do not own or manage can be illegal. The scope guard asks before a scan leaves the ranges you listed.</string>
+    <string name="dns_servers_title">DNS Servers</string>
+    <string name="dns_servers_saved">Your servers</string>
+    <string name="dns_servers_help">You can pick them wherever a DNS server is asked for: in DNS Lookup, in the options of the LAN Scanner if they have an IPv4 address, and in the terminal. Tap one to change it.</string>
+    <string name="dns_servers_empty">No servers added</string>
+    <string name="dns_servers_address">Address</string>
+    <string name="dns_servers_name">Name (optional)</string>
+    <string name="dns_servers_name_placeholder">Pi-hole</string>
+    <string name="dns_servers_add">Add Server</string>
+    <string name="dns_servers_change">Save Changes</string>
+    <string name="dns_servers_edit">change it</string>
+    <string name="dns_servers_public">Always offered</string>
+    <string name="dns_servers_public_help">Public servers that everyone may ask. The server of your network is always offered as well.</string>
+    <string name="dns_servers_edit_list">Edit DNS Servers</string>
+    <string name="dns_server_save">Save DNS Server</string>
+    <string name="dns_server_remove">Remove DNS Server</string>
+    <string name="dns_server_save_hint">To pick it in DNS Lookup and for the names in a scan</string>
+    <string name="dns_server_saved_hint">It is in your list. Tap to take it out.</string>
     <string name="scope_title">Authorized Ranges</string>
     <string name="scope_none">None</string>
     <string name="scope_header">Ranges you may scan</string>
@@ -993,7 +1045,7 @@
     <string name="report_tool">Tool</string>
     <string name="report_status">Status</string>
     <string name="report_status_finished">Finished</string>
-    <string name="report_status_cancelled">Cancelled</string>
+    <string name="report_status_cancelled">Canceled</string>
     <string name="report_addresses_checked">Addresses checked</string>
     <string name="report_devices_found">Devices found</string>
     <string name="report_protocol">Protocol</string>
@@ -1065,14 +1117,14 @@
     <string name="intro_home_back">A tap on the title of a page goes back, like the back gesture. That closes this window, too.</string>
     <string name="intro_home_main_screen_title">Main screen</string>
     <string name="intro_home_main_screen">If you would rather type than tap, the app can open with the terminal, which has all tools as commands.</string>
-    <string name="intro_home_more">More choices, including any accent color, are in Settings.</string>
+    <string name="intro_home_more">* More choices, including any accent color, are in Settings.</string>
     <string name="intro_lan_what">Finds the devices on a network. Type an address, a range, or a network such as 192.168.1.0/24, or use the buttons in the field to fill in your Wi-Fi network or hotspot.</string>
-    <string name="intro_lan_features">Tap a device for its details, its open ports, and the tools that fit. The pills above the list show only the new devices, or those with a web page, SSH, and so on. To scan something else, tap the card with the target. The “?” next to the mode tells you exactly what a scan sends.</string>
+    <string name="intro_lan_features">Tap a device for its details, its open ports, and the tools that fit. Hold a port there to copy it or to open it in another tool, and swipe sideways for the next device. The pills above the list show only the new devices, or those with a web page, SSH, and so on. To scan something else, tap the card with the target. The “?” next to the mode tells you exactly what a scan sends.</string>
     <string name="intro_ports_what" formatted="false">Checks which ports are open on one device, over TCP or UDP. The %1$s button in the field fills in this device’s own address, to see what it exposes.</string>
     <string name="intro_ports_common">About 100 ports with a well-known use.</string>
     <string name="intro_ports_well_known">Every port from 1 to 1024.</string>
     <string name="intro_ports_custom">Your own list, such as 22, 80, 8000-8010.</string>
-    <string name="intro_ports_features">Results show each open port with the service that usually runs there, which is a guess from the port number. Tap a port to read what it is for, or the tool next to it to go on there. To scan something else, tap the card with the host.</string>
+    <string name="intro_ports_features">Results show each open port with the service that usually runs there, which is a guess from the port number. Tap a port to read what it is for, or the tool next to it to go on there. Hold it to copy it. To scan something else, tap the card with the host.</string>
     <string name="intro_reports_what">Keeps the scan results you saved from the other tools.</string>
     <string name="intro_reports_features">Open a report to give it your own title and notes, export it, or delete it. The plus button imports a report that was exported as JSON. Hold a value to copy it.</string>
     <string name="intro_reports_encrypted">Saved reports are encrypted with a key that never leaves this device, and they are not backed up. Exported files are not encrypted.</string>
@@ -1155,19 +1207,21 @@
     <!-- Dashboard -->
     <string name="edit_dashboard">Edit Dashboard</string>
     <string name="edit_button_hint">Arrange your tiles here. This button shows at the end of the dashboard, or when you hold an empty spot.</string>
-    <string name="edit_button_show">Show the edit button</string>
+    <string name="edit_button_show">show the edit button</string>
     <string name="edit_revert">Revert changes</string>
     <string name="edit_done">Done editing</string>
     <string name="edit_drag_hint">Hold a tile to move it. Tap one to change its size.</string>
     <string name="edit_empty_hint">Your dashboard is empty. Add tools below.</string>
     <string name="edit_add_header">Add to dashboard</string>
     <string name="edit_add_tabs_header">Add a tab or tool inside a tool</string>
-    <string name="edit_add_size">Choose its size</string>
+    <string name="edit_add_size">choose its size</string>
     <string name="edit_size_of">Size of %1$s</string>
     <string name="edit_size_large">2×2</string>
     <string name="edit_size_wide">2×1</string>
     <string name="edit_size_small">1×1</string>
-    <string name="edit_remove_tile">Remove %1$s from dashboard</string>
+    <string name="edit_move_before">Move forward</string>
+    <string name="edit_move_after">Move back</string>
+    <string name="edit_remove_tile">remove %1$s from the dashboard</string>
     <string name="edit_save_title">Save Changes?</string>
     <string name="edit_save_message">You changed your dashboard.</string>
     <string name="dashboard_empty_title">No Tiles</string>
@@ -1189,8 +1243,9 @@
     <string name="settings_blur_needs">Needs Android 12 or newer</string>
     <string name="settings_more">More</string>
     <string name="settings_storage_help">Storage and Help</string>
-    <string name="settings_storage_help_about">Cache, saved reports, and introductions</string>
+    <string name="settings_storage_help_about">Saved data, memory, introductions, and what’s new</string>
     <string name="settings_storage">Storage</string>
+    <string name="settings_memory">Memory</string>
     <string name="settings_storage_footer">The cache holds temporary files that can be safely removed.</string>
     <string name="settings_clear_cache">Clear Cache</string>
     <string name="clear_cache_title">Clear Cache?</string>
@@ -1198,6 +1253,8 @@
     <string name="cache_cleared_title">Cache Cleared</string>
     <string name="cache_cleared_message">%1$s freed.</string>
     <string name="settings_about">About</string>
+
+    <!-- What each version has brought: a sheet after an update and under "Storage and Help", and "about news" in the terminal. -->
     <string name="settings_version">Version</string>
     <string name="settings_version_value">%1$s (%2$d)</string>
     <string name="credits">Credits</string>
@@ -1211,8 +1268,16 @@
     <string name="accent_hex_hint">Tap to edit, hold to copy</string>
     <string name="accent_hex_typing">Type 6 characters, 0–9 and A–F</string>
     <string name="accent_hex_copied">Copied</string>
-    <string name="accent_hex_edit">Edit hex code</string>
-    <string name="accent_hex_copy">Copy hex code</string>
+    <string name="color_violet">Violet</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_green">Green</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_blue">Blue</string>
+    <string name="accent_hex_edit">edit the hex code</string>
+    <string name="accent_hex_copy">copy the hex code</string>
     <string name="accent_clip_label">Accent color</string>
 
     <!-- Credits -->
@@ -1320,7 +1385,7 @@
     <string name="nearby_wifi_pmf_off">Off</string>
     <string name="nearby_wifi_features">Features</string>
     <string name="nearby_wifi_fast_roaming">Fast roaming (802.11r)</string>
-    <string name="nearby_wifi_neighbors">Neighbour reports (802.11k)</string>
+    <string name="nearby_wifi_neighbors">Neighbor reports (802.11k)</string>
     <string name="nearby_wifi_steering">Network steering (802.11v)</string>
     <string name="nearby_wifi_connected">Connected</string>
     <string name="nearby_wifi_connection">This device\'s connection</string>
@@ -1330,7 +1395,7 @@
     <string name="nearby_wifi_rx_speed">Receiving</string>
     <string name="nearby_mbps">%1$d Mbit/s</string>
     <string name="nearby_wifi_streams">Spatial streams</string>
-    <string name="nearby_wifi_bss_color">BSS colour</string>
+    <string name="nearby_wifi_bss_color">BSS color</string>
     <string name="nearby_wifi_multi_link">Multi-link (Wi-Fi 7)</string>
     <string name="nearby_wifi_access_points_heading">Access points</string>
     <plurals name="nearby_wifi_access_points">
@@ -1467,11 +1532,11 @@
     <string name="nearby_cell_unsupported">This device has no mobile network radio</string>
     <string name="nearby_cell_permission">Android treats mobile cell details as location data, so it shares them only with precise location access. The app only shows the cells; it never works out where you are.</string>
     <string name="nearby_cell_location">Android shares mobile cell details only while Location is on.</string>
-    <string name="nearby_cell_empty">No cell reported. There may be no SIM card, or flight mode is on.</string>
+    <string name="nearby_cell_empty">No cell reported. There may be no SIM card, or airplane mode is on.</string>
     <string name="nearby_cell_serving">In use</string>
-    <string name="nearby_cell_neighbours">Neighbouring cells</string>
+    <string name="nearby_cell_neighbours">Neighboring cells</string>
     <string name="nearby_cell_serving_one">In use</string>
-    <string name="nearby_cell_neighbour_one">Neighbour</string>
+    <string name="nearby_cell_neighbour_one">Neighbor</string>
     <string name="nearby_cell_role">Role</string>
     <string name="nearby_cell_tech">Technology</string>
     <string name="nearby_cell_operator">Network</string>
@@ -1482,7 +1547,7 @@
     <string name="nearby_cell_timing_advance">Timing advance</string>
     <string name="nearby_cell_nr">5G NR</string>
     <string name="nearby_cell_map">Signal map</string>
-    <string name="nearby_cell_map_hint">Closer to the centre means a stronger signal. The cell in use shows its distance when the network reports it. Phones cannot tell which direction a mast is in, so positions around the circle are spread out, not real.</string>
+    <string name="nearby_cell_map_hint">Closer to the center means a stronger signal. The cell in use shows its distance when the network reports it. Phones cannot tell which direction a mast is in, so positions around the circle are spread out, not real.</string>
     <string name="nearby_this_device">This device</string>
     <string name="nearby_meters">%1$d m</string>
     <string name="nearby_wifi_scan_network">Scan Network</string>
@@ -1539,7 +1604,6 @@
     <string name="nearby_nfc_ndef">NDEF</string>
     <string name="nearby_nfc_ndef_summary">%1$s, %2$s, writable: %3$s</string>
     <string name="nearby_nfc_ndef_empty">No records</string>
-    <string name="nearby_nfc_clear">Clear List</string>
     <string name="nearby_ndef_text">Text (%1$s)</string>
     <string name="nearby_ndef_uri">Link</string>
     <string name="nearby_ndef_app">Opens app</string>
@@ -1584,7 +1648,7 @@
     <string name="intro_nearby_what">Shows what this device\'s radios can sense around it. Pick a tab at the top, or hold the tool\'s tile on the dashboard and slide to a tab.</string>
     <string name="intro_nearby_wifi">Access points in range: name, signal, channel, band, security, and Wi-Fi generation. Tap one for details, hold it to copy its address. Android allows about four scans every two minutes.</string>
     <string name="intro_nearby_bluetooth">Devices that are discoverable or announcing themselves over Low Energy. Scanning starts when you open the tab and keeps going until you tap Stop or leave the tab.</string>
-    <string name="intro_nearby_cell">The mobile network cell in use and the neighbouring cells the modem hears, with their identities and signal. Refreshed every few seconds; nothing is sent.</string>
+    <string name="intro_nearby_cell">The mobile network cell in use and the neighboring cells the modem hears, with their identities and signal. Refreshed every few seconds; nothing is sent.</string>
     <string name="intro_nearby_nfc">Hold a tag or card to the device to see what it does, its chip and ID, and its content such as links and text. Bank cards show only their payment network unless you turn on showing the card number and expiry in Tools Settings. Tags are only read, never written.</string>
     <string name="intro_nearby_privacy_heading">Permissions</string>
     <string name="intro_nearby_privacy">Each tab asks for its permission only when you open it. Android counts Wi-Fi, Bluetooth, and cell data as location data; the app never reads your position, and results stay on this device unless you save or export them.</string>
@@ -1785,6 +1849,7 @@
     <string name="shell_scan_full">more ports, slower</string>
     <string name="shell_scan_fast">fewer ports, faster</string>
     <string name="shell_scan_custom">the Custom profile of the LAN scanner</string>
+    <string name="shell_scan_dns_ipv4">A scan can only ask a DNS server that has an IPv4 address.</string>
     <string name="shell_scan_dns">the DNS server to ask for names</string>
     <string name="shell_scan_timeout">how long to wait for each answer, in milliseconds</string>
     <string name="shell_scan_threads">how much to ask at the same time, up to 256</string>
@@ -1825,7 +1890,7 @@
     <string name="shell_trace_start">The way to %1$s (%2$s), at most %3$d hops</string>
     <string name="shell_no_names">do not look up names</string>
     <string name="shell_dig">What DNS knows about a name</string>
-    <string name="shell_dig_about">Asks the DNS server of the network unless you name another one with @. “host” and “nslookup” are the same command. An address is asked for its name.</string>
+    <string name="shell_dig_about">Asks the DNS server of the network unless you name another one with @, by its address or by the name it has in your list. “host” and “nslookup” are the same command. An address is asked for its name.</string>
     <string name="shell_dig_type">a, aaaa, mx, txt, ns, cname, soa, ptr, srv, or caa</string>
     <string name="shell_dig_reverse">the name of an address, which needs no option here</string>
     <string name="shell_dig_short">only the values</string>
@@ -1974,6 +2039,7 @@
     <string name="shell_settings_accent">The color of buttons, links, and the prompt: six characters from 0 to 9 and A to F, such as 7C5CFC, or mono for black and white.</string>
     <string name="shell_settings_no_blur">Blur needs Android 12 or newer.</string>
     <string name="shell_settings_nearby">The tab that the Nearby tool opens on. With last, it is the one you used last.</string>
+    <string name="shell_settings_dns">Your own DNS servers. A name can stand for the address: “dig @pi-hole example.com”, “scan --dns pi-hole”.</string>
     <string name="shell_settings_no_range">“%1$s” is not among them.</string>
     <string name="shell_settings_cloudflare">Whether the speed test over the internet may use Cloudflare\'s servers. Without it, you are asked before the next test.</string>
     <string name="shell_settings_intros">Whether each screen explains itself the first time you open it. With again, all of them do so once more.</string>
@@ -2000,7 +2066,7 @@
     <string name="saved_new">New Command</string>
     <string name="saved_edit">Edit Command</string>
     <string name="saved_delete">Delete Command</string>
-    <string name="saved_type">Type it</string>
+    <string name="saved_type">type it</string>
     <string name="saved_empty">Save what you type often, and a tap types it here, over SSH, and over Telnet. They are stored encrypted on this device.</string>
     <string name="saved_load_failed">Your saved commands cannot be read right now. They are still there.</string>
     <string name="saved_save_failed">That could not be stored on this device.</string>
@@ -2021,7 +2087,7 @@
     <string name="intro_terminal_touch">Hold a word to select it. If it is a host, Open In goes on with it in another tool. Two fingers change the size of the text. The first key in the row holds commands you have saved.</string>
     <string name="intro_terminal_android_heading">Android\'s own commands</string>
     <string name="intro_terminal_android">Everything else goes to the shell that comes with Android: ls, cat, grep, ps, uname, and more. It runs as this app and without root, so it sees only this app\'s files. Programs that fill the whole screen, such as vi and top, do not work in it.</string>
-    <string name="intro_terminal_privacy">The lines you enter are kept on this device, encrypted, so that they can be brought back. Tools Settings turns that off, and a line that begins with a space is never kept.</string>
+    <string name="intro_terminal_privacy">The lines you enter are kept on this device, encrypted, so that they can be brought back. The settings under “Storage and Help” turn that off, and a line that begins with a space is never kept.</string>
     <string name="settings_history">Remember Entered Commands</string>
     <string name="settings_history_footer">For the up arrow in the terminal, stored encrypted on this device. Turning this off deletes them. A line that begins with a space is never remembered.</string>
     <string name="settings_history_off_title">Stop Remembering Commands?</string>

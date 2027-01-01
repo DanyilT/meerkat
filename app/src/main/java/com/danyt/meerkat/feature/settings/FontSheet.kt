@@ -25,6 +25,7 @@ import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.BottomSheet
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.appTypography
+import com.danyt.meerkat.core.design.onlyForTheEye
 import com.danyt.meerkat.core.settings.AppFont
 
 /** The fonts to choose from, each shown in itself. A tap uses one at once, also behind this sheet. */
@@ -52,7 +53,8 @@ private fun FontRow(font: AppFont, isSelected: Boolean, onPick: () -> Unit) {
             Text(stringResource(font.title), style = type.headline, color = colors.label)
             Text(stringResource(font.about), style = type.subhead, color = colors.secondaryLabel)
             // What this app shows most, and the letters that are easiest to mix up.
-            Text(stringResource(R.string.font_sample), style = type.subhead, color = colors.label)
+            val sample = stringResource(R.string.font_sample)
+            Text(sample, style = type.subhead, color = colors.label, modifier = Modifier.onlyForTheEye())
         }
         Icon(
             imageVector = AppIcons.Check,

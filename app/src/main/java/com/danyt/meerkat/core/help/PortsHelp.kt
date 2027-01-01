@@ -36,6 +36,7 @@ import com.danyt.meerkat.core.design.InfoDialog
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
+import com.danyt.meerkat.core.design.unfolds
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.commonPorts
 import com.danyt.meerkat.core.net.serviceName
@@ -57,6 +58,7 @@ fun PortsHelpDialog(protocol: Protocol, onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Corners.Touch))
+                .unfolds(expanded) { expanded = !expanded }
                 .clickable(role = Role.Button) { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -66,7 +68,7 @@ fun PortsHelpDialog(protocol: Protocol, onDismiss: () -> Unit) {
             )
             Icon(
                 imageVector = if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown,
-                contentDescription = stringResource(if (expanded) R.string.action_collapse else R.string.action_expand),
+                contentDescription = null,
                 tint = AppTheme.colors.accent,
                 modifier = Modifier.size(18.dp),
             )

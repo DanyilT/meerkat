@@ -48,11 +48,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -102,7 +102,12 @@ fun TerminalPane(
 ) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val currentOnType by rememberUpdatedState(onType)
+    val news = rememberSpokenNews(terminal)
+    val type = { text: String ->
+        news?.typed(text)
+        onType(text)
+    }
+    val currentOnType by rememberUpdatedState(type)
     // Ctrl and Alt from the key row. They wait for the next key, since a phone has no way to hold them.
     var held by remember { mutableStateOf(KeyModifiers()) }
     // Kept here, as the row of keys goes away while text is selected.
@@ -133,7 +138,7 @@ fun TerminalPane(
     var pasted by remember { mutableStateOf<String?>(null) }
     val paste = { text: String ->
         state.follow()
-        onType(pasteSequence(text, terminal.bracketedPaste))
+        type(pasteSequence(text, terminal.bracketedPaste))
     }
     val typeSaved = { command: SavedCommand ->
         if (!command.enters && runsLineByLine(command.text, terminal)) {
@@ -141,7 +146,7 @@ fun TerminalPane(
             pasted = command.text
         } else {
             state.follow()
-            onType(pasteSequence(command.text, terminal.bracketedPaste) + if (command.enters) "\r" else "")
+            type(pasteSequence(command.text, terminal.bracketedPaste) + if (command.enters) "\r" else "")
         }
     }
     var showSaved by remember { mutableStateOf(false) }
@@ -170,7 +175,6 @@ fun TerminalPane(
             state = state,
             typing = typing,
             onResize = onResize,
-            label = stringResource(R.string.terminal_label),
             focus = focus,
             // Or the first row would touch the line under the title.
             modifier = Modifier.weight(1f).padding(top = 4.dp),
@@ -429,7 +433,8 @@ internal fun PillKey(
             .clip(CircleShape)
             .background(if (active) colors.accent else if (down) colors.outline else colors.fill)
             .border(1.dp, if (active) colors.accent else colors.outline, CircleShape)
-            .semantics {
+            // Instead of the text that is on it, or a screen reader would find both.
+            .clearAndSetSemantics {
                 role = Role.Button
                 contentDescription = text
                 if (toggle) selected = active

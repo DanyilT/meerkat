@@ -2,11 +2,10 @@ package com.danyt.meerkat.core.design
 
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -41,6 +40,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -52,10 +54,14 @@ import kotlinx.coroutines.launch
  * so the title is small while it is open.
  */
 @Composable
+@Suppress("ModifierParameter") // It is for the swipes only.
 internal fun SideSheet(
     onDismiss: () -> Unit,
     title: String?,
     titleStart: (@Composable () -> Unit)?,
+    about: Any?,
+    name: String?,
+    sideways: Modifier?,
     pinned: (@Composable ColumnScope.() -> Unit)?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -67,7 +73,6 @@ internal fun SideSheet(
     // A plain state, so a drag can set it directly and nothing can cancel the closing animation half way.
     var hidden by remember { mutableFloatStateOf(1f) }
     var widthPx by remember { mutableIntStateOf(0) }
-    val noRipple = remember { MutableInteractionSource() }
 
     suspend fun slideTo(target: Float) {
         if (animate) animate(hidden, target, animationSpec = tween(SIDE_SHEET_MILLIS)) { value, _ -> hidden = value }
@@ -86,6 +91,7 @@ internal fun SideSheet(
     ) {
         val density = LocalDensity.current
         val keyboard = rememberSheetKeyboard()
+        val place = remember { SheetPlace() }
         val open = WindowInsets.ime
         val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         val typing by remember(density, open, keyboard) {
@@ -94,10 +100,11 @@ internal fun SideSheet(
         // A camera on this side: the panel still reaches the edge, only what is in it makes room.
         val camera = WindowInsets.displayCutout.exclude(WindowInsets.systemBars).only(WindowInsetsSides.Right)
         val cameraWidth = with(density) { camera.getRight(this, LayoutDirection.Ltr).toDp() }
+        Outside(close)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = noRipple, indication = null, onClick = close)
+                .semantics { isTraversalGroup = true }
                 .windowInsetsPadding((if (keyboard.isUsed) edges.union(open) else edges).exclude(camera)),
             contentAlignment = Alignment.CenterEnd,
         ) {
@@ -111,27 +118,32 @@ internal fun SideSheet(
                         // Stay invisible until the width is known, so the panel never flashes in place before sliding.
                         alpha = if (widthPx == 0) 0f else 1f
                     }
-                    .draggable(
-                        state = rememberDraggableState { delta ->
-                            if (widthPx > 0) hidden = (hidden + delta / widthPx).coerceIn(0f, 1f)
-                        },
-                        orientation = Orientation.Horizontal,
-                        onDragStopped = { velocity ->
-                            if (hidden > 0.3f || velocity > 1200f) close() else slideTo(0f)
-                        },
+                    .then(
+                        sideways ?: Modifier.draggable(
+                            state = rememberDraggableState { delta ->
+                                if (widthPx > 0) hidden = (hidden + delta / widthPx).coerceIn(0f, 1f)
+                            },
+                            orientation = Orientation.Horizontal,
+                            onDragStopped = { velocity ->
+                                if (hidden > 0.3f || velocity > 1200f) close() else slideTo(0f)
+                            },
+                        ),
                     )
                     .onFocusChanged { if (it.hasFocus && !it.isFocused) keyboard.isUsed = true }
                     .then(TakesFirstFocus)
-                    // Swallow taps on the panel so they do not count as "outside".
-                    .clickable(interactionSource = noRipple, indication = null, onClick = {}),
+                    .focusGroup()
+                    // Taps on the panel do not count as "outside".
+                    .keepsTaps()
+                    .tellsPlace(place)
+                    .semantics { if (name != null) paneTitle = name },
                 shape = SideSheetShape,
                 hazeState = LocalBackdropHazeState.current,
             ) {
-                Column(Modifier.fillMaxSize().padding(top = if (typing) 6.dp else 18.dp, end = cameraWidth)) {
-                    if (title != null) SheetTitle(title, titleStart, small = typing)
-                    pinned?.invoke(this)
-                    CompositionLocalProvider(LocalSheetClose provides close) {
-                        ScrollingPart(hasTop = title != null || pinned != null, Modifier.weight(1f), content)
+                CompositionLocalProvider(LocalSheetClose provides close, LocalSheetPlace provides place) {
+                    Column(Modifier.fillMaxSize().padding(top = if (typing) 6.dp else 18.dp, end = cameraWidth)) {
+                        if (title != null) SheetTitle(title, titleStart, small = typing)
+                        pinned?.invoke(this)
+                        ScrollingPart(hasTop = title != null || pinned != null, about, Modifier.weight(1f), content)
                     }
                 }
             }

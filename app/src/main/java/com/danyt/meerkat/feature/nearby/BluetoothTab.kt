@@ -29,6 +29,7 @@ import com.danyt.meerkat.core.design.RangeDiagram
 import com.danyt.meerkat.core.design.RangePoint
 import com.danyt.meerkat.core.design.RangeRing
 import com.danyt.meerkat.core.design.SecondaryButton
+import com.danyt.meerkat.core.design.SheetNeighbors
 import com.danyt.meerkat.core.design.agoText
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
@@ -189,14 +190,21 @@ internal fun LazyListScope.bluetoothItems(
 
 /** Everything heard from one device, with its signal over the last two minutes. */
 @Composable
-internal fun BluetoothDetails(device: BluetoothSighting, onDismiss: () -> Unit, maker: String? = null) {
+internal fun BluetoothDetails(
+    device: BluetoothSighting,
+    onDismiss: () -> Unit,
+    neighbors: SheetNeighbors? = null,
+    maker: String? = null,
+) {
     val now = rememberNow()
     val resources = LocalResources.current
     val battery = device.battery?.let { stringResource(R.string.nearby_percent, it) }
     DetailSheet(
+        about = device.address,
         title = resources.deviceName(device),
         icon = AppIcons.Bluetooth,
         onDismiss = onDismiss,
+        neighbors = neighbors,
         subtitle = resources.deviceSummary(device),
         figures = listOfNotNull(
             stringResource(R.string.nearby_signal) to stringResource(R.string.nearby_dbm, device.dbm),
@@ -244,13 +252,12 @@ private fun BluetoothDiagram(
         header = stringResource(if (filtered) R.string.nearby_bt_map_filtered else R.string.nearby_bt_map),
         footer = stringResource(R.string.nearby_bt_map_hint),
         expanded = !fold.folded,
-        headerAction = { FoldButton(fold) },
+        headerAction = { FoldButton(fold, stringResource(R.string.nearby_bt_map)) },
     ) {
         RangeDiagram(
             points = points,
             rings = MeterRings.map { RangeRing(meterDistance(it), stringResource(R.string.nearby_meters, it.toInt())) },
             centerLabel = stringResource(R.string.nearby_this_device),
-            description = stringResource(R.string.nearby_bt_map_hint),
             modifier = Modifier.padding(8.dp),
             onSelect = onSelect,
         )

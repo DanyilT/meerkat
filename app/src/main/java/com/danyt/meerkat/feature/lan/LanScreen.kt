@@ -1,8 +1,8 @@
 package com.danyt.meerkat.feature.lan
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,24 +44,30 @@ import com.danyt.meerkat.core.design.HelpButton
 import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.RunSummary
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.SheetNeighbors
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.design.groupedItems
+import com.danyt.meerkat.core.design.rememberNeighbors
 import com.danyt.meerkat.core.design.rememberSheetGate
 import com.danyt.meerkat.core.design.roughAgoText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.FoundDnsServer
 import com.danyt.meerkat.core.links.ToolLink
 import com.danyt.meerkat.core.makers.MakerLookup
+import com.danyt.meerkat.core.net.DNS_PORT
 import com.danyt.meerkat.core.net.Device
 import com.danyt.meerkat.core.net.DeviceKind
 import com.danyt.meerkat.core.net.IpRange
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.LanScanState
+import com.danyt.meerkat.core.net.LocalSubnet
 import com.danyt.meerkat.core.net.MAX_TARGET_SIZE
 import com.danyt.meerkat.core.net.PortResult
 import com.danyt.meerkat.core.net.PortState
@@ -71,9 +77,10 @@ import com.danyt.meerkat.core.net.ScanStatus
 import com.danyt.meerkat.core.net.TargetError
 import com.danyt.meerkat.core.net.formatAddressInput
 import com.danyt.meerkat.core.net.guessKind
+import com.danyt.meerkat.core.net.holds
 import com.danyt.meerkat.core.net.touchesLocalNetwork
 import com.danyt.meerkat.core.permission.openAppSettings
-import com.danyt.meerkat.core.permission.rememberLocalAccess
+import com.danyt.meerkat.core.permission.rememberLocalAccessRequest
 import com.danyt.meerkat.core.permission.rememberLocalNetworkRequest
 import com.danyt.meerkat.core.privacy.MacPrivacyDialog
 import com.danyt.meerkat.core.reports.ToolReportSheet
@@ -89,6 +96,7 @@ fun LanScreen(
     intros: Intros,
     onBack: () -> Unit,
     onOpenScope: () -> Unit,
+    onOpenDnsServers: () -> Unit,
     onOpenReport: (id: String) -> Unit,
     onOpenLink: (ToolLink) -> Unit,
 ) {
@@ -97,6 +105,7 @@ fun LanScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val view = rememberDeviceView()
+    val gate = rememberSheetGate()
     var formOpen by rememberSaveable { mutableStateOf(false) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var showOptions by rememberSaveable { mutableStateOf(false) }
@@ -118,10 +127,11 @@ fun LanScreen(
     val proceed = { if (viewModel.targetIsLocal()) requestAccess() else start() }
     val scan = {
         focusManager.clearFocus()
-        when {
-            viewModel.validate() -> if (viewModel.targetIsOutsideScope()) confirmScope = true else proceed()
-            // The target is fine but the custom options are not: take the user to them.
-            state.profile == ScanProfile.Custom && state.custom.config == null -> showOptions = true
+        when (viewModel.validate()) {
+            ScanCheck.Ready -> if (viewModel.targetIsOutsideScope()) confirmScope = true else proceed()
+            // The field says what is wrong with it.
+            ScanCheck.BadTarget -> formOpen = true
+            ScanCheck.BadOptions -> showOptions = true
         }
     }
 
@@ -138,8 +148,12 @@ fun LanScreen(
         }
     }
 
+    val choices = remember(state.scan.devices, state.scan.known) { choicesOf(state.scan) }
+    val shown = view.shownOf(choices, state.ownAddresses, makers)
     LanContent(
         state = state,
+        choices = choices,
+        shown = shown,
         view = view,
         makers = makers,
         formOpen = formOpen,
@@ -170,6 +184,10 @@ fun LanScreen(
                 opened = it.address.toString()
             },
             onReport = { showReport = true },
+            onClear = {
+                viewModel.clearResults()
+                view.reset()
+            },
             onOpenScope = onOpenScope,
             onInfo = intro.open.takeIf { intro.enabled },
             onModeHelp = { showModeHelp = true },
@@ -179,7 +197,8 @@ fun LanScreen(
     // It goes away for good when a new scan no longer has the device.
     val device = opened?.let(Ipv4::parse)?.let { address -> state.scan.devices.firstOrNull { it.address == address } }
     LaunchedEffect(opened, device == null) { if (device == null) opened = null }
-    OpenedDevice(viewModel, device, state, makers, onOpenLink, onDismiss = { opened = null })
+    val neighbors = rememberNeighbors(shown.map { it.address.toString() }, device?.address?.toString()) { opened = it }
+    OpenedDevice(viewModel, device, neighbors, state, makers, onOpenLink, onDismiss = { opened = null })
 
     IntroDialog(intro, stringResource(R.string.feature_lan_title)) { LanIntro() }
     if (showModeHelp) {
@@ -202,7 +221,16 @@ fun LanScreen(
     )
 
     if (showOptions) {
-        ScanOptionsSheet(state.custom, onChange = viewModel::setCustom, onDismiss = { showOptions = false })
+        val saved by viewModel.dnsServers.collectAsStateWithLifecycle()
+        if (gate.isOpen) {
+            ScanOptionsSheet(
+                options = state.custom,
+                servers = saved,
+                onChange = viewModel::setCustom,
+                onEditServers = { gate.leave(onOpenDnsServers) },
+                onDismiss = { showOptions = false },
+            )
+        }
     }
     if (confirmScope) {
         ScopeWarning(
@@ -238,6 +266,7 @@ fun LanScreen(
 private fun OpenedDevice(
     viewModel: LanViewModel,
     device: Device?,
+    neighbors: SheetNeighbors?,
     state: LanUiState,
     makers: MakerLookup?,
     onOpenLink: (ToolLink) -> Unit,
@@ -245,10 +274,12 @@ private fun OpenedDevice(
 ) {
     val portScan by viewModel.portScan.collectAsStateWithLifecycle()
     val woken by viewModel.woken.collectAsStateWithLifecycle()
+    val dnsServers by viewModel.dnsServers.collectAsStateWithLifecycle()
     val gate = rememberSheetGate()
-    var confirmPorts by rememberSaveable { mutableStateOf(false) }
+    // Whose ports are waiting for an answer to the scope guard's question.
+    var asksFor by rememberSaveable { mutableStateOf<String?>(null) }
     var allowed by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val askLocalAccess = rememberLocalAccess {
+    val access = rememberLocalAccessRequest {
         allowed?.invoke()
         allowed = null
     }
@@ -257,45 +288,59 @@ private fun OpenedDevice(
     val scanPorts = {
         if (IpRange(address, address).touchesLocalNetwork()) {
             allowed = { viewModel.scanPorts(address) }
-            askLocalAccess()
+            access.ask()
         } else {
             viewModel.scanPorts(address)
         }
     }
     val canWake = remember(address, device.mac) { viewModel.canWake(device) }
+    // An older one can be of a device that had this address on another network.
+    val scan = portScan.takeIf { it.host == address && (it.startedAt ?: 0) >= (state.scan.startedAt ?: 0) }
+    val answersNames = remember(device, scan?.open) { portsOf(device, scan).any { it.port == DNS_PORT } }
     val isMe = address in state.ownAddresses
     val isGateway = address == state.gateway
     DeviceSheet(
         device = device,
+        neighbors = neighbors,
         kind = remember(device, isMe, isGateway) { if (isMe) DeviceKind.Phone else guessKind(device, isGateway) },
         isMe = isMe,
         isGateway = isGateway,
         maker = device.mac?.let { makers?.of(it) },
-        portScan = portScan.takeIf { it.host == address },
-        onScanPorts = { if (viewModel.isOutsideScope(address)) confirmPorts = true else scanPorts() },
+        portScan = scan,
+        onScanPorts = { if (viewModel.isOutsideScope(address)) asksFor = address.toString() else scanPorts() },
         onCancelScan = viewModel::cancelPortScan,
         onWake = if (canWake) {
             {
                 allowed = { viewModel.wake(device) }
-                askLocalAccess()
+                access.ask()
             }
         } else {
             null
         },
         woken = woken?.takeIf { it.first == address }?.second,
+        dns = if (answersNames) {
+            FoundDnsServer(dnsServers.holds(address.toString())) { viewModel.toggleDnsServer(device) }
+        } else {
+            null
+        },
         // The browser covers the whole app, so the sheet can stay as it is.
         onOpen = { link -> if (link is ToolLink.Web) onOpenLink(link) else gate.leave { onOpenLink(link) } },
-        onDismiss = onDismiss,
-    )
-    if (confirmPorts) {
-        ScopeWarning(
-            target = address.toString(),
-            onConfirm = {
-                confirmPorts = false
-                scanPorts()
-            },
-            onDismiss = { confirmPorts = false },
-        )
+        onDismiss = {
+            asksFor = null
+            onDismiss()
+        },
+    ) {
+        access.Refusal()
+        if (asksFor == address.toString()) {
+            ScopeWarning(
+                target = address.toString(),
+                onConfirm = {
+                    asksFor = null
+                    scanPorts()
+                },
+                onDismiss = { asksFor = null },
+            )
+        }
     }
 }
 
@@ -324,6 +369,7 @@ private class LanActions(
     val onCancel: () -> Unit = {},
     val onOpenDevice: (Device) -> Unit = {},
     val onReport: () -> Unit = {},
+    val onClear: () -> Unit = {},
     val onOpenScope: () -> Unit = {},
     val onInfo: (() -> Unit)? = null,
     val onModeHelp: () -> Unit = {},
@@ -332,6 +378,8 @@ private class LanActions(
 @Composable
 private fun LanContent(
     state: LanUiState,
+    choices: List<DeviceChoice>,
+    shown: List<Device>,
     view: DeviceView,
     makers: MakerLookup?,
     formOpen: Boolean,
@@ -339,13 +387,6 @@ private fun LanContent(
 ) {
     val scan = state.scan
     val running = scan.status == ScanStatus.Running
-    val choices = remember(scan.devices, scan.known) { choicesOf(scan) }
-    val shown = remember(choices, view.choice, view.query, makers) {
-        val chosen = choices.firstOrNull { it.key == view.choice } ?: choices.first()
-        chosen.devices.filter { it.matches(view.query, it.mac?.let { mac -> makers?.of(mac) }) }
-    }
-    // This phone comes first, before the devices that were found around it.
-    val (mine, others) = remember(shown, state.ownAddresses) { shown.partition { it.address in state.ownAddresses } }
     AppScaffold(
         title = stringResource(R.string.feature_lan_title),
         onTitleClick = actions.onBack,
@@ -358,6 +399,12 @@ private fun LanContent(
                 onClick = actions.onReport,
                 enabled = state.hasReport,
             )
+        },
+        onClear = actions.onClear.takeIf { state.hasReport },
+        outcome = when {
+            scan.status != ScanStatus.Finished -> null
+            scan.devices.isEmpty() -> RunOutcome.FoundNothing
+            else -> RunOutcome.Found
         },
     ) {
         item(key = "setup") {
@@ -385,7 +432,7 @@ private fun LanContent(
             }
             groupedItems(
                 key = "devices",
-                rows = mine + others,
+                rows = shown,
                 rowKey = { it.address.toString() },
                 footer = { stringResource(R.string.lan_devices_footer) },
             ) { device ->
@@ -460,7 +507,7 @@ private fun ScanSetup(state: LanUiState, running: Boolean, actions: LanActions) 
             val network = state.currentNetwork
             if (network != null && !running && state.target.trim() != network) {
                 FieldButton(
-                    icon = if (state.currentNetworkWired) AppIcons.Ethernet else AppIcons.Wifi,
+                    icon = if (state.current?.wired == true) AppIcons.Ethernet else AppIcons.Wifi,
                     contentDescription = stringResource(R.string.lan_use_network, network),
                     onClick = actions.onUseCurrentNetwork,
                 )
@@ -490,20 +537,13 @@ private fun ScanSetup(state: LanUiState, running: Boolean, actions: LanActions) 
         )
         HelpButton(actions.onModeHelp)
     }
-    if (state.profile == ScanProfile.Custom) {
-        SecondaryButton(
-            text = stringResource(R.string.lan_options),
-            onClick = actions.onEditOptions,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !running,
-        )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (state.profile == ScanProfile.Custom) {
+            val options = stringResource(R.string.lan_options)
+            SecondaryButton(options, actions.onEditOptions, Modifier.weight(1f), enabled = !running)
+        }
+        PrimaryButton(stringResource(R.string.lan_scan), actions.onScan, Modifier.weight(1f), enabled = !running)
     }
-    PrimaryButton(
-        text = stringResource(R.string.lan_scan),
-        onClick = actions.onScan,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !running,
-    )
 }
 
 private val ScanProfile.label: Int
@@ -541,14 +581,17 @@ private fun LanScreenPreview() {
         Device(Ipv4.parse("192.168.1.24")!!, latencyMillis = 14),
     )
     AppTheme {
+        val scan = LanScanState("192.168.1.0/24", ScanStatus.Running, 90, 254, devices)
         LanContent(
             state = LanUiState(
                 target = "192.168.1.0/24",
-                currentNetwork = "192.168.1.0/24",
+                current = LocalSubnet(Ipv4.parse("192.168.1.23")!!, prefixLength = 24),
                 hotspotNetwork = "192.168.43.0/24",
                 ownAddresses = listOf(Ipv4.parse("192.168.1.24")!!),
-                scan = LanScanState("192.168.1.0/24", ScanStatus.Running, 90, 254, devices),
+                scan = scan,
             ),
+            choices = choicesOf(scan),
+            shown = devices,
             view = remember { DeviceView() },
             makers = null,
             formOpen = false,

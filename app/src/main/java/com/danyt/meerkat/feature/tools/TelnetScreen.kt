@@ -51,6 +51,7 @@ import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
 import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.WithHostsUsedLast
 import com.danyt.meerkat.core.net.BackspaceKey
 import com.danyt.meerkat.core.net.EnterKey
 import com.danyt.meerkat.core.net.TelnetCommand
@@ -144,20 +145,22 @@ private fun TelnetForm(
     ) {
         item(key = "form") {
             Column(ToolInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextField(
-                    value = state.host,
-                    onValueChange = viewModel::setHost,
-                    label = stringResource(R.string.tool_host),
-                    placeholder = stringResource(R.string.tool_host_placeholder),
-                    enabled = !connecting,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Go,
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { onConnect() }),
-                    clearable = true,
-                )
+                WithHostsUsedLast(viewModel.memory, state.host, viewModel::setHost, fits = { it is ToolLink.Ping }) {
+                    TextField(
+                        value = state.host,
+                        onValueChange = viewModel::setHost,
+                        label = stringResource(R.string.tool_host),
+                        placeholder = stringResource(R.string.tool_host_placeholder),
+                        enabled = !connecting,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Go,
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { onConnect() }),
+                        clearable = true,
+                    )
+                }
                 TextField(
                     value = state.port,
                     onValueChange = viewModel::setPort,

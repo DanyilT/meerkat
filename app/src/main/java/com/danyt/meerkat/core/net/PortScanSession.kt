@@ -105,6 +105,13 @@ class PortScanSession(
         update(generation.get()) { if (it.status == ScanStatus.Running) it.copy(status = ScanStatus.Cancelled) else it }
     }
 
+    /** Forgets the results, and stops the scan if it is still running. */
+    fun clear() {
+        job?.cancel()
+        generation.incrementAndGet()
+        _state.value = PortScanState()
+    }
+
     private fun update(id: Int, change: (PortScanState) -> PortScanState) {
         _state.update { if (generation.get() == id) change(it) else it }
     }

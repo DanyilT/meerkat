@@ -29,6 +29,12 @@ class PortNotesTest {
     }
 
     @Test
+    fun `who asks for an address is not taken for who gives them`() {
+        assertEquals(R.string.port_note_dhcp, portNote(67, Protocol.Udp))
+        assertEquals(R.string.port_note_dhcp_client, portNote(68, Protocol.Udp))
+    }
+
+    @Test
     fun `other ports say that they are not known`() {
         assertEquals(R.string.port_note_unknown, portNote(12345, Protocol.Tcp))
         assertEquals("UDP is something else", R.string.port_note_unknown, portNote(443, Protocol.Udp))

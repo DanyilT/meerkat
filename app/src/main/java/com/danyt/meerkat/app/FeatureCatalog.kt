@@ -100,9 +100,10 @@ object Routes {
     const val NOTICES = "settings/credits/notices"
     const val LICENSE = "settings/license"
     const val SCOPE = "settings/scope"
+    const val DNS_SERVERS = "settings/dns"
     const val TOOL_SETTINGS = "settings/tools"
 
-    /** What the app keeps, and the help it gives. */
+    /** What the app keeps and remembers, and the help it gives. */
     const val STORAGE = "settings/storage"
 }
 
@@ -194,6 +195,7 @@ val Features = listOf(
         built = true,
     ),
     // Still to come.
+    Feature("linux", R.string.feature_linux_title, R.string.feature_linux_description, AppIcons.Linux),
     Feature("traffic", R.string.feature_traffic_title, R.string.feature_traffic_description, AppIcons.Traffic),
 )
 
@@ -212,6 +214,7 @@ val ShellPages: Map<String, String> = buildMap {
     put("keys", Routes.SSH_KEYS)
     put("settings", Routes.SETTINGS)
     put("ranges", Routes.SCOPE)
+    put("dnsservers", Routes.DNS_SERVERS)
     put("storage", Routes.STORAGE)
     put("credits", Routes.CREDITS)
 }

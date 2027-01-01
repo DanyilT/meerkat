@@ -222,6 +222,18 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `DNS servers keep their order and their names`() = withStore(newFile()) { store ->
+        val repository = SettingsRepository(store)
+        val servers = listOf(DnsServer("192.168.1.5", "Pi-hole at home"), DnsServer("2620:fe::fe"))
+        repository.changeDnsServers { servers }
+        assertEquals(servers, repository.settings.first().dnsServers)
+        repository.changeDnsServers { it.drop(1) }
+        assertEquals(servers.drop(1), repository.settings.first().dnsServers)
+        repository.changeDnsServers { emptyList() }
+        assertEquals(emptyList<DnsServer>(), repository.settings.first().dnsServers)
+    }
+
+    @Test
     fun `the search bar has a place, and one on the dashboard if wanted`() = withStore(newFile()) { store ->
         val repository = SettingsRepository(store)
         assertEquals(SearchBarPlace.Top, repository.settings.first().searchBar)

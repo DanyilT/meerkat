@@ -3,6 +3,7 @@ package com.danyt.meerkat.feature.ssh
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.net.MAX_PORT
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.reports.ReportingViewModel
@@ -125,6 +126,7 @@ data class SshHostUiState(
 class SshHostViewModel(
     private val store: SshStore,
     private val sessions: SshSessions,
+    val memory: HostMemory,
     id: String?,
     address: String?,
     port: Int?,

@@ -2,8 +2,6 @@ package com.danyt.meerkat.core.design
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +15,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -59,18 +58,11 @@ fun ConfirmDialog(
     onSecondary: () -> Unit = onDismiss,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                )
-                .padding(12.dp),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            ConfirmDialogCard(title, message, confirmLabel, dismissLabel, destructive, onConfirm, onSecondary)
+        Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
+            Outside(onDismiss)
+            Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+                ConfirmDialogCard(title, message, confirmLabel, dismissLabel, destructive, onConfirm, onSecondary)
+            }
         }
     }
 }
@@ -94,7 +86,11 @@ private fun ConfirmDialogCard(
             .background(if (colors.isDark) colors.glassFallback else colors.elevated)
             .border(1.dp, colors.outline, CardShape)
             // Swallow taps on the card so they do not count as "outside".
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+            .keepsTaps()
+            .semantics {
+                paneTitle = title
+                isTraversalGroup = true
+            }
             .padding(20.dp),
     ) {
         // With large text or on a low screen this scrolls. The buttons below it always stay.

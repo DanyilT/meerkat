@@ -46,6 +46,7 @@ enum class SearchBarPlace { Top, Bottom }
  * @property tileSizes the size of each dashboard tile that is not large, by tile id (a tool's or tab's route), as
  *   the size's name.
  * @property speedTestConsent whether the user agreed to the internet speed test contacting Cloudflare.
+ * @property dnsServers the DNS servers that the user has saved, in their order.
  * @property wakeDevices the computers saved in Wake-on-LAN, in the user's order.
  * @property terminalTextSize the size of the text in terminals, in sp, or null while the user never changed it.
  * @property sshNotificationExplained whether the user was told what the notification of an SSH connection is for.
@@ -81,6 +82,7 @@ data class AppSettings(
     val wifiFilter: Map<String, String> = emptyMap(),
     val tileSizes: Map<String, String> = emptyMap(),
     val speedTestConsent: Boolean = false,
+    val dnsServers: List<DnsServer> = emptyList(),
     val wakeDevices: List<WakeDevice> = emptyList(),
     val terminalTextSize: Float? = null,
     val sshNotificationExplained: Boolean = false,
@@ -145,4 +147,15 @@ data class SavedScanOptions(
 data class WakeDevice(val name: String, val mac: String, val broadcast: String, val port: Int) {
     /** What the device is called: its name, or its address when it has none. */
     val label: String get() = name.ifBlank { mac }
+}
+
+/**
+ * A DNS server that can be asked.
+ *
+ * @property address its IPv4 or IPv6 address.
+ * @property name what the user calls it, or nothing.
+ */
+data class DnsServer(val address: String, val name: String = "") {
+    /** What the server is called: its name, or its address when it has none. */
+    val label: String get() = name.ifBlank { address }
 }

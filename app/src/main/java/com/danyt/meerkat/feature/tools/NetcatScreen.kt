@@ -2,7 +2,6 @@ package com.danyt.meerkat.feature.tools
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,11 +50,14 @@ import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SegmentedControl
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.design.onHold
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
 import com.danyt.meerkat.core.help.rememberIntro
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.WithHostsUsedLast
 import com.danyt.meerkat.core.net.NetcatData
 import com.danyt.meerkat.core.net.NetcatEntry
 import com.danyt.meerkat.core.net.NetcatNote
@@ -99,6 +101,7 @@ fun NetcatScreen(viewModel: NetcatViewModel, intros: Intros, onBack: () -> Unit,
         title = stringResource(R.string.tool_netcat_title),
         onTitleClick = onBack,
         actions = { ToolActions(intro, hasReport = state.hasReport(), onReport = { showReport = true }) },
+        onClear = viewModel::clear.takeIf { state.hasReport() },
     ) {
         if (state.running) {
             item(key = "session") { SessionPanel(state, viewModel) }
@@ -160,18 +163,20 @@ private fun NetcatForm(state: NetcatUiState, viewModel: NetcatViewModel, onStart
             onSelected = { viewModel.setProtocol(Protocol.entries[it]) },
         )
         if (state.role == NetcatRole.Connect) {
-            TextField(
-                value = state.host,
-                onValueChange = viewModel::setHost,
-                label = stringResource(R.string.tool_host),
-                placeholder = stringResource(R.string.tool_host_placeholder),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Next,
-                ),
-                clearable = true,
-            )
+            WithHostsUsedLast(viewModel.memory, state.host, viewModel::setHost, fits = { it is ToolLink.Ping }) {
+                TextField(
+                    value = state.host,
+                    onValueChange = viewModel::setHost,
+                    label = stringResource(R.string.tool_host),
+                    placeholder = stringResource(R.string.tool_host_placeholder),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Next,
+                    ),
+                    clearable = true,
+                )
+            }
             TextField(
                 value = state.port,
                 onValueChange = viewModel::setPort,
@@ -392,7 +397,7 @@ private fun LogEntry(entry: NetcatEntry, showHex: Boolean, clock: SimpleDateForm
                     .background(if (entry.sent) colors.accent.copy(alpha = SENT_FILL) else colors.card)
                     .border(1.dp, colors.outline, shape)
                     // All of it, also what is not shown.
-                    .combinedClickable(onClick = {}, onLongClick = { onCopy(textOf(entry.bytes)) })
+                    .onHold { onCopy(textOf(entry.bytes)) }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {

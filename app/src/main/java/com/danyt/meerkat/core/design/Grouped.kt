@@ -52,7 +52,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +64,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp as lerpFloat
+import com.danyt.meerkat.R
 
 private val SectionShape = RoundedCornerShape(Corners.Card)
 private val RowInset = 16.dp
@@ -124,7 +128,8 @@ private fun SectionHeader(text: String, help: String?, action: (@Composable () -
                 text = text,
                 style = AppTheme.typography.subhead.copy(fontWeight = FontWeight.SemiBold),
                 color = AppTheme.colors.secondaryLabel,
-                modifier = Modifier.weight(1f, fill = false),
+                // With a screen reader one can go from heading to heading.
+                modifier = Modifier.weight(1f, fill = false).then(if (text.isEmpty()) Modifier else Heading),
             )
             // Its room to tap reaches over the line, which stays as low as others.
             if (help != null) {
@@ -178,6 +183,7 @@ fun <T> LazyListScope.groupedItems(
 }
 
 private val SectionInset = Modifier.padding(horizontal = 16.dp)
+private val Heading = Modifier.semantics { heading() }
 
 /**
  * One row's part of a card in a lazy list. Together the slices look like one card with one outline.
@@ -231,7 +237,8 @@ internal fun CardSlice(
  * @param titleColor overrides the title color, for example the accent for an action or red for a destructive one.
  * @param onClick makes the whole row tappable when not null.
  * @param onLongClick called on a long press, for example to copy the value.
- * @param clickLabel what a tap does and [longClickLabel] what a long press does, for screen readers: "copy".
+ * @param clickLabel what a tap does and [longClickLabel] what a long press does, for screen readers. They read it after
+ *   "double-tap to". A long press copies, where nothing is said about it.
  * @param titleAccessory optional small content right after the title, such as a help button.
  * @param help an explanation of the row, behind a "?" right after the title. Instead of [titleAccessory].
  * @param trailing optional slot placed after [value] and before the chevron.
@@ -257,18 +264,20 @@ fun GroupedRow(
 ) {
     val colors = AppTheme.colors
     val noteStyle = AppTheme.typography.subhead.toSpanStyle().copy(color = colors.secondaryLabel)
+    val holdLabel = longClickLabel ?: stringResource(R.string.link_copy)
     val click = when {
-        onLongClick != null -> Modifier.combinedClickable(
+        onLongClick != null && onClick != null -> Modifier.combinedClickable(
             enabled = enabled,
-            role = if (onClick != null) Role.Button else null,
-            onClickLabel = clickLabel.takeIf { onClick != null },
-            onLongClickLabel = longClickLabel,
+            role = Role.Button,
+            onClickLabel = clickLabel,
+            onLongClickLabel = holdLabel,
             onLongClick = onLongClick,
-            onClick = onClick ?: {},
+            onClick = onClick,
         )
+        onLongClick != null -> Modifier.onHold(holdLabel, onLongClick)
         onClick != null ->
             Modifier.clickable(enabled = enabled, onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
-        else -> Modifier
+        else -> Modifier.readAsOne()
     }
     // Not the row as a whole: its explanation may say why it is disabled, and works all the same.
     val dim = if (enabled) Modifier else Modifier.alpha(0.4f)
@@ -351,7 +360,7 @@ fun HeaderIconButton(icon: ImageVector, contentDescription: String, onClick: () 
         modifier = Modifier
             .size(32.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -362,6 +371,18 @@ fun HeaderIconButton(icon: ImageVector, contentDescription: String, onClick: () 
         )
     }
 }
+
+/**
+ * The chevron in the header line of a section that folds it away and back.
+ *
+ * @param about the name of what it folds, for screen readers.
+ */
+@Composable
+fun FoldButton(isFolded: Boolean, about: String, onToggle: () -> Unit) = HeaderIconButton(
+    icon = if (isFolded) AppIcons.ChevronDown else AppIcons.ChevronUp,
+    contentDescription = stringResource(if (isFolded) R.string.section_show else R.string.section_hide, about),
+    onClick = onToggle,
+)
 
 /** A "?" that unfolds a hint with [text] right next to it. It is about [title], the label that stands before it. */
 @Composable

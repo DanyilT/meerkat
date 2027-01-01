@@ -7,11 +7,13 @@ import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.makers.MakerLookup
 import com.danyt.meerkat.core.net.CustomOptions
 import com.danyt.meerkat.core.net.Device
+import com.danyt.meerkat.core.net.DnsServers
 import com.danyt.meerkat.core.net.IpRange
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.LanScanSession
 import com.danyt.meerkat.core.net.LanScanState
 import com.danyt.meerkat.core.net.LocalNetwork
+import com.danyt.meerkat.core.net.LocalSubnet
 import com.danyt.meerkat.core.net.PortPreset
 import com.danyt.meerkat.core.net.PortScanSession
 import com.danyt.meerkat.core.net.PortScanState
@@ -22,6 +24,7 @@ import com.danyt.meerkat.core.net.TargetError
 import com.danyt.meerkat.core.net.TargetResult
 import com.danyt.meerkat.core.net.WakeOnLan
 import com.danyt.meerkat.core.net.commonPorts
+import com.danyt.meerkat.core.net.dnsServerAt
 import com.danyt.meerkat.core.net.isInScope
 import com.danyt.meerkat.core.net.parseMac
 import com.danyt.meerkat.core.net.parseTarget
@@ -30,6 +33,7 @@ import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportHashes
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.AppSettings
+import com.danyt.meerkat.core.settings.DnsServer
 import com.danyt.meerkat.core.settings.SettingsRepository
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -45,14 +49,15 @@ import kotlinx.coroutines.withContext
 
 enum class ScanProfile { Quick, Full, Custom }
 
+/** Whether a scan can start, or what is in its way: the target, or the options of the Custom profile. */
+enum class ScanCheck { Ready, BadTarget, BadOptions }
+
 /**
  * @property target the target as typed.
  * @property targetError why [target] was refused on the last attempt to scan, or null.
- * @property currentNetwork the Wi-Fi or Ethernet network the phone is on, in CIDR form, or null when there is none.
- * @property currentNetworkWired true when [currentNetwork] is Ethernet, false for Wi-Fi.
+ * @property current the Wi-Fi or Ethernet network the device is on, or null when there is none.
  * @property hotspotNetwork the network of the phone's own hotspot, in CIDR form, or null when it is off.
  * @property ownAddresses this phone's own addresses, so its row in the results can be marked.
- * @property gateway the device that leads out of the current network, usually the router.
  * @property showMacTip true when the MAC address privacy tip should be offered.
  * @property reportHashes fingerprints of saved and exported reports, for spotting copies.
  * @property scan the running or last scan, unless it has nothing to do with what the screen was opened for.
@@ -61,17 +66,21 @@ enum class ScanProfile { Quick, Full, Custom }
 data class LanUiState(
     val target: String = "",
     val targetError: TargetError? = null,
-    val currentNetwork: String? = null,
-    val currentNetworkWired: Boolean = false,
+    val current: LocalSubnet? = null,
     val hotspotNetwork: String? = null,
     val ownAddresses: List<Ipv4> = emptyList(),
-    val gateway: Ipv4? = null,
     val profile: ScanProfile = ScanProfile.Quick,
     val custom: CustomOptions = CustomOptions(),
     val showMacTip: Boolean = false,
     val reportHashes: ReportHashes = ReportHashes(),
     val scan: LanScanState = LanScanState(),
 ) {
+    /** The network the device is on, in CIDR form. */
+    val currentNetwork: String? get() = current?.cidr
+
+    /** The device that leads out of that network, usually the router. */
+    val gateway: Ipv4? get() = current?.gateway
+
     /** The network this device is on now, when it was on another one for the scan. */
     val movedTo: String?
         get() = currentNetwork?.takeIf {
@@ -88,6 +97,7 @@ class LanViewModel(
     private val reportStore: ReportStore,
     private val makerList: MakerList,
     private val wakeOnLan: WakeOnLan,
+    private val servers: DnsServers,
     initialTarget: String? = null,
 ) : ViewModel() {
 
@@ -102,11 +112,9 @@ class LanViewModel(
             LanUiState(
                 // Opened for a given target, such as a hotspot: use it. Otherwise the last scan's, then the network.
                 target = initialTarget ?: session.state.value.target ?: network.orEmpty(),
-                currentNetwork = network,
-                currentNetworkWired = snapshot.current?.wired == true,
+                current = snapshot.current,
                 hotspotNetwork = snapshot.hotspot?.cidr,
                 ownAddresses = snapshot.ownAddresses,
-                gateway = snapshot.current?.gateway,
                 profile = profileOf(settingsRepository.latest.scanProfile) ?: ScanProfile.Quick,
                 custom = CustomOptions.from(settingsRepository.latest.customScan),
             )
@@ -122,10 +130,12 @@ class LanViewModel(
     /** The tip is offered once per visit to the screen, until the user says not to show it again. */
     private val macTipClosed = MutableStateFlow(false)
 
-    /** When the scan was started that the screen does not show: an old one, not of the target it was opened for. */
+    /**
+     * When the scan was started that the screen does not show: one of another target than it was opened for. Also when
+     * that still runs, or its card would stand where the user expects the target that they have come for.
+     */
     private val leftOut: Long? = session.state.value.let { last ->
-        val isOther = initialTarget != null && last.target != initialTarget
-        last.startedAt.takeIf { isOther && last.status != ScanStatus.Running }
+        last.startedAt.takeIf { initialTarget != null && last.target != initialTarget }
     }
 
     private fun shown(scan: LanScanState) = if (leftOut != null && scan.startedAt == leftOut) LanScanState() else scan
@@ -164,16 +174,12 @@ class LanViewModel(
         // Listing the network interfaces is slow enough to keep off the main thread.
         viewModelScope.launch(Dispatchers.IO) {
             val snapshot = localNetwork.snapshot()
-            val subnet = snapshot.current
-            val network = subnet?.cidr
-            val hotspot = snapshot.hotspot
+            val network = snapshot.current?.cidr
             form.update {
                 it.copy(
-                    currentNetwork = network,
-                    currentNetworkWired = subnet?.wired == true,
-                    hotspotNetwork = hotspot?.cidr,
+                    current = snapshot.current,
+                    hotspotNetwork = snapshot.hotspot?.cidr,
                     ownAddresses = snapshot.ownAddresses,
-                    gateway = subnet?.gateway,
                     // Filled in by itself once, from the network the device is on (never the hotspot). After that
                     // an empty field stays empty: the user cleared it.
                     target = if (it.target.isBlank() && !autoFilled && network != null) {
@@ -211,12 +217,16 @@ class LanViewModel(
         if (forever) viewModelScope.launch { settingsRepository.setMacTipDismissed(true) }
     }
 
-    /** Checks the target and options. Shows the target error, if any. Returns true when a scan can start. */
-    fun validate(): Boolean {
+    /** Checks the target and options. Shows the target error, if any. */
+    fun validate(): ScanCheck {
         val state = form.value
         val result = parseTarget(state.target)
         form.update { it.copy(targetError = (result as? TargetResult.Invalid)?.error) }
-        return result is TargetResult.Valid && configFor(state) != null
+        return when {
+            result is TargetResult.Invalid -> ScanCheck.BadTarget
+            configFor(state) == null -> ScanCheck.BadOptions
+            else -> ScanCheck.Ready
+        }
     }
 
     /**
@@ -231,19 +241,23 @@ class LanViewModel(
     /** True when the typed target includes local addresses, which need the user's permission on Android 17. */
     fun targetIsLocal(): Boolean = targetRange()?.touchesLocalNetwork() ?: false
 
-    /** Starts the scan. Call after [validate] returned true and local network access was granted. */
+    /** Starts the scan. Call after [validate] found nothing wrong and local network access was granted. */
     fun startScan() {
         val state = form.value
         val range = targetRange() ?: return
         val config = configFor(state) ?: return
-        session.start(state.target.trim(), range, config, state.profile.name, state.currentNetwork)
+        session.start(state.target.trim(), range, config, state.profile.name, state.current, state.ownAddresses)
     }
 
     /** Puts what the results belong to into the form again, which may have been changed since, for one more scan. */
     fun repeatLast() {
         val last = session.state.value
         form.update { it.copy(target = last.target ?: it.target, targetError = null) }
-        profileOf(last.mode)?.let(::setProfile)
+        val profile = profileOf(last.mode) ?: return
+        setProfile(profile)
+        // As they were typed, if they still mean the same.
+        val used = last.config?.takeIf { profile == ScanProfile.Custom && it != form.value.custom.config } ?: return
+        setCustom(CustomOptions.from(used))
     }
 
     private fun profileOf(name: String?) = ScanProfile.entries.firstOrNull { it.name == name }
@@ -261,23 +275,33 @@ class LanViewModel(
 
     fun cancelPortScan() = portSession.cancel()
 
+    /** The user's own DNS servers. */
+    val dnsServers: StateFlow<List<DnsServer>> = servers.saved
+
+    /** Puts [device] into that list, or takes it out again. */
+    fun toggleDnsServer(device: Device) {
+        dnsServerAt(device.address.toString(), device.hostname.orEmpty())?.let(servers::toggle)
+    }
+
     /**
      * Whether Wake-on-LAN can reach [device]: its MAC address is known, and it is on the network this device is on.
      * Routers do not pass broadcasts on.
      */
     fun canWake(device: Device): Boolean {
         val subnet = localNetwork.currentSubnet() ?: return false
-        return device.mac != null && device.address in subnet.block && device.address != subnet.address
+        return device.mac != null && device.isOn(subnet) && device.address != subnet.address
     }
+
+    private fun Device.isOn(subnet: LocalSubnet) = address in subnet.block
 
     /** Sends a Wake-on-LAN packet to [device], through the current network's broadcast address. */
     fun wake(device: Device) {
         val mac = device.mac?.let(::parseMac) ?: return
         viewModelScope.launch {
-            val broadcast = withContext(Dispatchers.IO) { localNetwork.currentSubnet() }?.broadcast ?: return@launch
+            // This device can have moved to another network since the sheet was opened.
+            val subnet = withContext(Dispatchers.IO) { localNetwork.currentSubnet() }?.takeIf { device.isOn(it) }
             _woken.value = device.address to try {
-                wakeOnLan.wake(mac, broadcast.toInetAddress())
-                true
+                subnet?.let { wakeOnLan.wake(mac, it.broadcast.toInetAddress()) } != null
             } catch (_: IOException) {
                 false
             }
@@ -285,6 +309,8 @@ class LanViewModel(
     }
 
     fun cancelScan() = session.cancel()
+
+    fun clearResults() = session.clear()
 
     /** Remembers that the report with this fingerprint was exported to a file. */
     fun markExported(hash: String) {

@@ -17,19 +17,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
-import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppTheme
-import com.danyt.meerkat.core.design.HeaderIconButton
+import com.danyt.meerkat.core.design.FoldButton
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.SignalBars
+import com.danyt.meerkat.core.design.onlyForTheEye
 
 /** Side padding of everything that is not a grouped card. */
 internal val NearbyInset = Modifier.padding(horizontal = 16.dp)
@@ -39,13 +37,7 @@ internal class Fold(val folded: Boolean, val onFold: (Boolean) -> Unit)
 
 /** The chevron at the right of a section's header line that folds the section away and back. */
 @Composable
-internal fun FoldButton(fold: Fold) {
-    HeaderIconButton(
-        icon = if (fold.folded) AppIcons.ChevronDown else AppIcons.ChevronUp,
-        contentDescription = stringResource(if (fold.folded) R.string.action_expand else R.string.action_collapse),
-        onClick = { fold.onFold(!fold.folded) },
-    )
-}
+internal fun FoldButton(fold: Fold, about: String) = FoldButton(fold.folded, about) { fold.onFold(!fold.folded) }
 
 /** Explains why a tab needs a permission, with a button that asks for it. */
 @Composable
@@ -98,7 +90,8 @@ internal fun SignalHistory(samples: List<Pair<Long, Int>>, now: Long, modifier: 
     } else {
         ""
     }
-    Canvas(modifier.fillMaxWidth().height(96.dp).semantics { contentDescription = description }) {
+    // The text below says the same.
+    Canvas(modifier.fillMaxWidth().height(96.dp).onlyForTheEye()) {
         fun x(time: Long) = size.width * (1f - (now - time).coerceIn(0, WINDOW_MILLIS).toFloat() / WINDOW_MILLIS)
         fun y(dbm: Int) = size.height * (1f - (dbm + 100).coerceIn(0, 70) / 70f)
         listOf(-90, -70, -50).forEach { level ->

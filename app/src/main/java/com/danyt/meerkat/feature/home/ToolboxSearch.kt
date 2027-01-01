@@ -4,13 +4,15 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.danyt.meerkat.core.net.Device
-import com.danyt.meerkat.core.net.IpRange
 import com.danyt.meerkat.core.net.MAX_PORT
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.TargetResult
+import com.danyt.meerkat.core.net.parseNumericAddress
+import com.danyt.meerkat.core.net.parseScopeRange
 import com.danyt.meerkat.core.net.parseTarget
 import com.danyt.meerkat.core.net.serviceName
 import com.danyt.meerkat.core.ssh.SshHost
+import java.net.Inet6Address
 
 /**
  * A place in the app that can be found by a word: a tool, a part of one, or a setting.
@@ -69,9 +71,25 @@ internal fun <T> search(query: String, places: List<Pair<T, SearchText>>): List<
     .sortedBy { (_, fit) -> fit }
     .map { (place, _) -> place }
 
-/** The network that [query] stands for, such as "192.168.1.0/24", or null when it is one address or none at all. */
-internal fun networkIn(query: String): IpRange? =
-    (parseTarget(query) as? TargetResult.Valid)?.range?.takeIf { it.size > 1L }
+/** A network or a range of addresses, as something to look for: what the LAN scanner can do with it. */
+internal enum class TypedNetwork { Scannable, TooLarge, NotIpv4 }
+
+/** What [query] is, such as "192.168.1.0/24", when it is a network. Null when it is one address or none at all. */
+internal fun networkIn(query: String): TypedNetwork? {
+    val range = parseScopeRange(query)
+    if (range != null) {
+        return when {
+            range.size <= 1L -> null
+            parseTarget(query) is TargetResult.Valid -> TypedNetwork.Scannable
+            else -> TypedNetwork.TooLarge
+        }
+    }
+    val address = parseNumericAddress(query.substringBefore('/').trim())
+    val prefix = query.substringAfter('/', "").trim().toIntOrNull()
+    return TypedNetwork.NotIpv4.takeIf { address is Inet6Address && prefix != null && prefix in 0 until IPV6_BITS }
+}
+
+private const val IPV6_BITS = 128
 
 /**
  * The port that [query] asks about, such as "443", "port 443", or "53/udp", with the protocols it is known for. A
@@ -96,20 +114,42 @@ internal data class KnownHost(val name: String, val address: String?, val isRece
 
 /**
  * The hosts that have [query] in their name or address: those of [recents], and what the last scan of a network has
- * found. One that was typed in full already is not among them, since there is nothing left to add to it.
+ * found, which is known by its MAC address as well. One whose address was typed in full already is not among them,
+ * since there is nothing left to add to it. The name of a device still leads to its address.
  */
 internal fun knownHosts(query: String, recents: List<String>, devices: List<Device>): List<KnownHost> {
     val part = query.trim()
     if (part.length < 2) return emptyList()
-    val found = devices.map { device ->
+    fun String.fits() = contains(part, ignoreCase = true)
+    fun String.isAll() = equals(part, ignoreCase = true)
+    val used = recents.filter { it.fits() && !it.isAll() }.map { KnownHost(it, null, isRecent = true) }
+    val mac = macIn(part)
+    val found = devices.mapNotNull { device ->
         val address = device.address.toString()
-        KnownHost(device.hostname ?: address, address.takeIf { device.hostname != null }, isRecent = false)
+        val name = device.hostname ?: address
+        val isMeant = name.fits() || address.fits() || mac != null && device.mac?.let(::hexOf)?.contains(mac) == true
+        // Not twice, but two devices can have the same name.
+        val isUsed = used.any { it.name.equals(name, ignoreCase = true) || it.name == address }
+        val isWanted = isMeant && !isUsed && !address.isAll()
+        KnownHost(name, address.takeIf { it != name }, isRecent = false).takeIf { isWanted }
     }
-    return (recents.map { KnownHost(it, null, isRecent = true) } + found)
-        .filter { it.name.contains(part, ignoreCase = true) || it.address?.contains(part) == true }
-        .filterNot { it.name.equals(part, ignoreCase = true) || it.address == part }
-        .distinctBy { it.name.lowercase() }
+    return used + found
 }
+
+/** The digits of [text] when it can be a MAC address or a part of one, however it is written: "00:11:22", "001122". */
+private fun macIn(text: String): String? {
+    val digits = hexOf(text)
+    val isMac = text.all { it in ":-" || it.isHexDigit() } && (digits.length < text.length || digits.length >= MAC_PART)
+    return digits.takeIf { isMac && it.length >= MIN_MAC_PART }
+}
+
+private fun hexOf(text: String) = text.lowercase().filter(Char::isHexDigit)
+
+private fun Char.isHexDigit() = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
+
+/** So many digits without a sign between them can be the beginning of a MAC address. Fewer are rather a word. */
+private const val MAC_PART = 6
+private const val MIN_MAC_PART = 4
 
 /** The stored servers that [query] means: by their name, or by their host as a whole or in part. */
 internal fun serversIn(query: String, servers: List<SshHost>): List<SshHost> {

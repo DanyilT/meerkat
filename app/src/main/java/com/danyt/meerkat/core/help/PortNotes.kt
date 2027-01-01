@@ -22,7 +22,7 @@ private fun tcpNote(port: Int): Int? = when (port) {
     25 -> R.string.port_note_smtp
     53 -> R.string.port_note_dns
     79, 113 -> R.string.port_note_finger
-    88, 543 -> R.string.port_note_kerberos
+    88 -> R.string.port_note_kerberos
     110, 143 -> R.string.port_note_mail
     111 -> R.string.port_note_rpc
     119 -> R.string.port_note_news
@@ -34,12 +34,13 @@ private fun tcpNote(port: Int): Int? = when (port) {
     465, 587 -> R.string.port_note_submission
     514 -> R.string.port_note_rsh
     515, 631, 9100 -> R.string.port_note_print
+    543 -> R.string.port_note_klogin
     548 -> R.string.port_note_afp
-    554, 7070 -> R.string.port_note_video
+    554 -> R.string.port_note_video
     873 -> R.string.port_note_rsync
     990 -> R.string.port_note_ftps
     993, 995 -> R.string.port_note_mail_tls
-    1025 -> R.string.port_note_msrpc
+    1025 -> R.string.port_note_msrpc_part
     1080, 3128 -> R.string.port_note_proxy
     1194 -> R.string.port_note_vpn
     1433, 1521, 3306, 5432, 6379, 8086, 9200, 11211, 27017 -> R.string.port_note_database
@@ -64,6 +65,7 @@ private fun tcpNote(port: Int): Int? = when (port) {
     5985, 5986 -> R.string.port_note_winrm
     6000 -> R.string.port_note_x11
     7000, 7100 -> R.string.port_note_airplay
+    7070 -> R.string.port_note_realserver
     8008, 8009 -> R.string.port_note_cast
     8123 -> R.string.port_note_home
     9418 -> R.string.port_note_git
@@ -78,7 +80,8 @@ private fun tcpNote(port: Int): Int? = when (port) {
 
 private fun udpNote(port: Int): Int? = when (port) {
     53 -> R.string.port_note_dns
-    67, 68 -> R.string.port_note_dhcp
+    67 -> R.string.port_note_dhcp
+    68 -> R.string.port_note_dhcp_client
     69 -> R.string.port_note_tftp
     88 -> R.string.port_note_kerberos
     111 -> R.string.port_note_rpc

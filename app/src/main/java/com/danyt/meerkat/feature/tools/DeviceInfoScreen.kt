@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -40,12 +42,14 @@ import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
 import com.danyt.meerkat.core.design.AppTheme
 import com.danyt.meerkat.core.design.ChoiceChips
+import com.danyt.meerkat.core.design.FoldButton
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderIconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.LoadingIndicator
+import com.danyt.meerkat.core.design.onlyForTheEye
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.device.CameraFacing
 import com.danyt.meerkat.core.device.CameraInfo
@@ -242,15 +246,9 @@ fun DeviceInfoScreen(
                     style = AppTheme.typography.headline,
                     fontWeight = FontWeight.SemiBold,
                     color = AppTheme.colors.label,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                HeaderIconButton(
-                    icon = if (folded) AppIcons.ChevronDown else AppIcons.ChevronUp,
-                    contentDescription = stringResource(
-                        if (folded) R.string.action_expand else R.string.action_collapse,
-                    ),
-                    onClick = { viewModel.setFolded(!folded) },
-                )
+                FoldButton(folded, stringResource(R.string.device_drawing)) { viewModel.setFolded(!folded) }
             }
         }
         item(key = "visual") {
@@ -278,13 +276,15 @@ fun DeviceInfoScreen(
                             onDrag = { value -> scope.launch { depth.snapTo(value) } },
                             onRelease = { goTo(depth.value.roundToInt()) },
                             onPick = { layer -> goTo(layer) },
+                            // It only changes the drawing.
+                            modifier = Modifier.onlyForTheEye(),
                         )
                     }
                     Text(
                         text = stringResource(R.string.device_tap_hint),
                         style = AppTheme.typography.caption,
                         color = AppTheme.colors.secondaryLabel,
-                        modifier = ToolInset.padding(top = 8.dp, bottom = 18.dp),
+                        modifier = ToolInset.padding(top = 8.dp, bottom = 18.dp).onlyForTheEye(),
                     )
                     selected?.let { part ->
                         val rows = details.partRows(part, device, live)

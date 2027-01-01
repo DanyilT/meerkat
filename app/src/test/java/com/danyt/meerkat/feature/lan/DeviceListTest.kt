@@ -1,5 +1,7 @@
 package com.danyt.meerkat.feature.lan
 
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.portLinks
 import com.danyt.meerkat.core.net.Device
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.LanScanState
@@ -95,5 +97,18 @@ class DeviceListTest {
             ports,
         )
         assertEquals(nas.ports, portsOf(nas, null))
+    }
+
+    @Test
+    fun `the buttons of a sheet are for the page and the command line`() {
+        fun main(vararg ports: Int) = mainLinks(ports.flatMap { portLinks(ip("192.168.1.1"), it, Protocol.Tcp) })
+        val page = ToolLink.Web("http://192.168.1.1/")
+        val ssh = ToolLink.Ssh("192.168.1.1", 22)
+        val telnet = ToolLink.Telnet("192.168.1.1", 23)
+        assertEquals(listOf(page, ssh), main(22, 23, 53, 80, 443))
+        assertEquals(listOf(page, telnet), main(23, 80))
+        assertEquals(listOf(ssh), main(22, 445))
+        assertEquals(listOf(telnet), main(23))
+        assertEquals(emptyList<ToolLink>(), main(53, 445, 9100))
     }
 }

@@ -65,7 +65,5 @@ class SearchViewModel(
     }
 
     /** Forgets the hosts that were used last. */
-    fun clearRecents() {
-        viewModelScope.launch { recentHosts.clear() }
-    }
+    fun clearRecents() = recentHosts.clear()
 }

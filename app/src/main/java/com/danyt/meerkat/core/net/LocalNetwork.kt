@@ -25,12 +25,15 @@ import kotlinx.coroutines.withContext
  *
  * @property wired true for Ethernet, false for Wi-Fi.
  * @property gateway the device that leads out of this network, usually the router. Null when there is none.
+ * @property signs what else tells it from another network with the same addresses: its name servers and its domain. The
+ *   name of a Wi-Fi network would do so better, but Android only tells that to apps that may know the location.
  */
 data class LocalSubnet(
     val address: Ipv4,
     val prefixLength: Int,
     val wired: Boolean = false,
     val gateway: Ipv4? = null,
+    val signs: String = "",
 ) {
     /** The whole network, for the scope guard. */
     val block: IpRange get() = cidrRange(address, prefixLength, hostsOnly = false)
@@ -40,6 +43,9 @@ data class LocalSubnet(
 
     /** The network's broadcast address, such as "192.168.1.255", which reaches every device on it. */
     val broadcast: Ipv4 get() = block.last
+
+    /** The same each time the device is on this network, and on most others something else. */
+    val mark: String get() = "$cidr $gateway $signs"
 }
 
 /**
@@ -367,6 +373,7 @@ class LocalNetwork(context: Context) : NetworkChoice {
                 prefixLength = address.prefixLength,
                 wired = wired,
                 gateway = gateway?.takeUnless { it.isAnyLocalAddress }?.address?.toIpv4(),
+                signs = (link.dnsServers.map { it.hostAddress }.sortedBy { it } + link.domains).joinToString(" "),
             )
         }
     }

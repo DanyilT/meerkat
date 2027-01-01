@@ -24,15 +24,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.AppIcons
 import com.danyt.meerkat.core.design.AppScaffold
+import com.danyt.meerkat.core.design.FieldButton
 import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoItem
 import com.danyt.meerkat.core.design.InfoText
+import com.danyt.meerkat.core.design.MenuItem
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PickRow
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
@@ -42,19 +46,25 @@ import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.links.HostRow
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.WithHostsUsedLast
 import com.danyt.meerkat.core.links.hostLinks
 import com.danyt.meerkat.core.links.recordLinks
 import com.danyt.meerkat.core.net.DnsAnswer
 import com.danyt.meerkat.core.net.DnsLookup
 import com.danyt.meerkat.core.net.DnsRecord
+import com.danyt.meerkat.core.net.DnsServers
 import com.danyt.meerkat.core.net.DnsType
 import com.danyt.meerkat.core.net.LocalNetwork
+import com.danyt.meerkat.core.net.dnsServerAt
+import com.danyt.meerkat.core.net.holds
 import com.danyt.meerkat.core.net.parseNumericAddress
+import com.danyt.meerkat.core.net.withPublic
 import com.danyt.meerkat.core.permission.hasLocalNetworkAccess
 import com.danyt.meerkat.core.permission.rememberLocalAccess
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.reports.ReportingViewModel
 import com.danyt.meerkat.core.reports.ToolReport
+import com.danyt.meerkat.core.settings.DnsServer
 import com.danyt.meerkat.core.text.dnsCodeName
 import java.io.IOException
 import java.net.InetAddress
@@ -68,9 +78,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Which DNS server to ask. [address] is null for the network's own and for a custom one. */
-enum class DnsServerChoice(val address: String?) {
-    Network(null), Cloudflare("1.1.1.1"), Google("8.8.8.8"), Quad9("9.9.9.9"), Custom(null)
+/** Which DNS server to ask: the network's own, one of a list, or one that is typed. */
+@Immutable
+sealed interface DnsServerChoice {
+    data object Network : DnsServerChoice
+    data class Listed(val server: DnsServer) : DnsServerChoice
+    data object Custom : DnsServerChoice
+}
+
+/**
+ * The same choice after the user's list of servers has changed from [old] to [new]. One that was edited there is asked
+ * at its new address, and the network's own takes the place of one that was removed.
+ */
+internal fun DnsServerChoice.follow(old: List<DnsServer>, new: List<DnsServer>): DnsServerChoice {
+    if (this !is DnsServerChoice.Listed) return this
+    val same = new.withPublic().firstOrNull { it.address == server.address }
+    val place = old.indexOf(server)
+    val edited = if (place >= 0 && old.size == new.size) new[place] else null
+    return (same ?: edited)?.let(DnsServerChoice::Listed) ?: DnsServerChoice.Network
 }
 
 /** Why a lookup gave no answer. */
@@ -94,11 +119,14 @@ data class DnsUiState(
         /**
          * The form for a question about [name], where that is given, to the server at [server], or else to the
          * network's own. An address is asked for its name.
+         *
+         * @param saved the user's own servers, one of which this can be.
          */
-        fun of(name: String?, server: String?): DnsUiState {
+        fun of(name: String?, server: String?, saved: List<DnsServer> = emptyList()): DnsUiState {
             val choice = when (server) {
                 null -> DnsServerChoice.Network
-                else -> DnsServerChoice.entries.firstOrNull { it.address == server } ?: DnsServerChoice.Custom
+                else -> saved.withPublic().firstOrNull { it.address == server }
+                    ?.let(DnsServerChoice::Listed) ?: DnsServerChoice.Custom
             }
             return DnsUiState(
                 name = name.orEmpty(),
@@ -115,14 +143,29 @@ class DnsViewModel(
     private val lookup: DnsLookup,
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
-    private val memory: HostMemory,
+    val memory: HostMemory,
+    private val servers: DnsServers,
     name: String? = null,
     server: String? = null,
 ) : ReportingViewModel(reportStore) {
-    private val _state =
-        MutableStateFlow(DnsUiState.of(name, server).copy(networkServer = networkServer()?.hostAddress))
+    /** The user's own servers. */
+    val saved: StateFlow<List<DnsServer>> = servers.saved
+
+    private val _state = MutableStateFlow(
+        DnsUiState.of(name, server, servers.saved.value).copy(networkServer = networkServer()?.hostAddress),
+    )
     val state: StateFlow<DnsUiState> = _state.asStateFlow()
     private var job: Job? = null
+
+    init {
+        viewModelScope.launch {
+            var old = servers.saved.value
+            servers.saved.collect { new ->
+                _state.update { it.copy(server = it.server.follow(old, new)) }
+                old = new
+            }
+        }
+    }
 
     fun setName(name: String) = _state.update { it.copy(name = name, problem = null) }
 
@@ -133,7 +176,16 @@ class DnsViewModel(
 
     fun setCustomServer(text: String) = _state.update { it.copy(customServer = text.trim(), problem = null) }
 
+    /** Puts the typed server into the user's list. It is still the one to be asked. */
+    fun saveCustomServer() {
+        val server = dnsServerAt(_state.value.customServer) ?: return
+        servers.save(server)
+        _state.update { it.copy(server = DnsServerChoice.Listed(server), customServer = "") }
+    }
+
     fun clearProblem() = _state.update { it.copy(problem = null) }
+
+    fun clear() = _state.update { it.copy(question = null, answer = null, problem = null, answeredAt = null) }
 
     private fun networkServer(): InetAddress? = localNetwork.dnsServers().firstOrNull()
 
@@ -145,7 +197,7 @@ class DnsViewModel(
             val server = when (form.server) {
                 DnsServerChoice.Network -> networkServer()
                 DnsServerChoice.Custom -> literalAddress(form.customServer)
-                else -> form.server.address?.let { literalAddress(it) }
+                is DnsServerChoice.Listed -> literalAddress(form.server.server.address)
             }
             if (server == null) {
                 val problem = if (form.server == DnsServerChoice.Custom) DnsProblem.BadServer else DnsProblem.NoServer
@@ -199,8 +251,10 @@ fun DnsScreen(
     onBack: () -> Unit,
     onOpenReport: (String) -> Unit,
     onOpenLink: (ToolLink) -> Unit,
+    onEditServers: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val askLocalAccess = rememberLocalAccess { viewModel.look(localAccess = true) }
     LaunchedEffect(state.problem) {
@@ -225,22 +279,26 @@ fun DnsScreen(
         title = stringResource(R.string.tool_dns_title),
         onTitleClick = onBack,
         actions = { ToolActions(intro, hasReport = state.hasReport(), onReport = { showReport = true }) },
+        onClear = viewModel::clear.takeIf { state.hasReport() },
+        outcome = RunOutcome.Found.takeIf { state.hasReport() },
     ) {
         item(key = "form") {
             Column(ToolInset, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextField(
-                    value = state.name,
-                    onValueChange = viewModel::setName,
-                    label = stringResource(R.string.tool_dns_name),
-                    placeholder = stringResource(R.string.tool_dns_name_placeholder),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Search,
-                    ),
-                    keyboardActions = KeyboardActions(onSearch = { look() }),
-                    clearable = true,
-                )
+                WithHostsUsedLast(viewModel.memory, state.name, viewModel::setName, fits = { it is ToolLink.Dns }) {
+                    TextField(
+                        value = state.name,
+                        onValueChange = viewModel::setName,
+                        label = stringResource(R.string.tool_dns_name),
+                        placeholder = stringResource(R.string.tool_dns_name_placeholder),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Search,
+                        ),
+                        keyboardActions = KeyboardActions(onSearch = { look() }),
+                        clearable = true,
+                    )
+                }
             }
         }
         item(key = "options") {
@@ -254,10 +312,21 @@ fun DnsScreen(
                 )
                 PickRow(
                     title = stringResource(R.string.tool_dns_server),
-                    options = DnsServerChoice.entries,
+                    options = listOf(DnsServerChoice.Network) +
+                        saved.withPublic().map(DnsServerChoice::Listed) + DnsServerChoice.Custom,
                     selected = state.server,
                     label = { choice -> serverLabel(choice, state.networkServer) },
                     onPick = viewModel::setServer,
+                    more = { close ->
+                        MenuItem(
+                            text = stringResource(R.string.dns_servers_edit_list),
+                            icon = AppIcons.Edit,
+                            onClick = {
+                                close()
+                                onEditServers()
+                            },
+                        )
+                    },
                 )
             }
         }
@@ -276,6 +345,17 @@ fun DnsScreen(
                         ),
                         keyboardActions = KeyboardActions(onSearch = { look() }),
                         clearable = true,
+                        trailing = if (!state.canSaveServer(saved)) {
+                            null
+                        } else {
+                            {
+                                FieldButton(
+                                    icon = AppIcons.ServerAdd,
+                                    contentDescription = stringResource(R.string.dns_server_save),
+                                    onClick = viewModel::saveCustomServer,
+                                )
+                            }
+                        },
                     )
                 }
                 PrimaryButton(
@@ -371,8 +451,14 @@ private fun serverLabel(choice: DnsServerChoice, network: String?): String = whe
     DnsServerChoice.Network -> network?.let { stringResource(R.string.tool_dns_server_network_at, it) }
         ?: stringResource(R.string.tool_dns_server_network)
     DnsServerChoice.Custom -> stringResource(R.string.tool_dns_server_custom)
-    else -> stringResource(R.string.tool_dns_server_named, choice.name, choice.address.orEmpty())
+    is DnsServerChoice.Listed -> choice.server.run {
+        if (name.isBlank()) address else stringResource(R.string.tool_dns_server_named, name, address)
+    }
 }
+
+/** Whether the typed server can be saved, and is not on the list already. */
+private fun DnsUiState.canSaveServer(saved: List<DnsServer>) =
+    dnsServerAt(customServer) != null && !saved.withPublic().holds(customServer)
 
 /** Why there are no records in this answer. Its code is named below them. */
 private val DnsAnswer.emptyMessage: Int

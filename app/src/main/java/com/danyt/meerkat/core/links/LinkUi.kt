@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +26,9 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderButton
 import com.danyt.meerkat.core.design.Menu
+import com.danyt.meerkat.core.design.MenuHeading
 import com.danyt.meerkat.core.design.MenuItem
+import com.danyt.meerkat.core.design.SheetAction
 import com.danyt.meerkat.core.design.rememberCopyText
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.Protocol
@@ -122,42 +125,77 @@ fun HostRow(
 }
 
 /**
- * A row for an open port, with a button for the tool that fits it, where there is one.
+ * A DNS server that a scan has found, which can be put into the user's list.
  *
+ * @property isSaved whether it is in there.
+ * @property onToggle puts it in, or takes it out again.
+ */
+@Immutable
+class FoundDnsServer(val isSaved: Boolean, val onToggle: () -> Unit) {
+    val icon: ImageVector get() = if (isSaved) AppIcons.ServerSaved else AppIcons.ServerAdd
+
+    /** What a button for that says. */
+    @get:StringRes
+    val action: Int get() = if (isSaved) R.string.dns_server_remove else R.string.dns_server_save
+}
+
+/** What can be done with an open port, as buttons on a sheet: the tools that [links] lead to, and to save [dns]. */
+@Composable
+fun linkActions(links: List<ToolLink>, dns: FoundDnsServer?, onOpen: (ToolLink) -> Unit): List<SheetAction> =
+    links.map { link -> SheetAction(link.actionText(), link.icon) { onOpen(link) } } +
+        listOfNotNull(dns?.let { SheetAction(stringResource(it.action), it.icon, onClick = it.onToggle) })
+
+/**
+ * A row for an open port, with a button for the tool that fits it best, where there is one. Holding the row offers all
+ * that can be done with the port.
+ *
+ * @param links the tools for it, the best one first; see [portLinks].
+ * @param copyText what is copied, such as "192.168.1.10:22".
  * @param onClick shows more about the port. Without it the whole row is the button for the tool.
+ * @param dns the DNS server that answers there, if it is one.
  */
 @Composable
 fun PortRow(
     title: String,
     service: String?,
-    link: ToolLink?,
+    links: List<ToolLink>,
+    copyText: String,
     onOpen: (ToolLink) -> Unit,
     onClick: (() -> Unit)? = null,
+    dns: FoundDnsServer? = null,
 ) {
-    val action = link?.actionText()
-    GroupedRow(
-        title = title,
-        titleNote = service,
-        onClick = onClick ?: link?.let { { onOpen(it) } },
-        clickLabel = action.takeIf { onClick == null },
-        chevron = onClick != null,
-        // Only the tool's name: there can be many of these below each other.
-        trailing = link?.let {
-            {
-                val tool = stringResource(it.title)
-                if (onClick != null) {
-                    HeaderButton(tool, clickLabel = action) { onOpen(it) }
-                } else {
-                    Text(tool, style = AppTheme.typography.subhead, color = AppTheme.colors.accent, maxLines = 1)
+    val best = links.firstOrNull()
+    val action = best?.actionText()
+    var choosing by remember { mutableStateOf(false) }
+    val copy = rememberCopyText()
+    Box {
+        GroupedRow(
+            title = title,
+            titleNote = service,
+            onClick = onClick ?: best?.let { { onOpen(it) } },
+            onLongClick = { choosing = true },
+            clickLabel = action.takeIf { onClick == null },
+            longClickLabel = stringResource(R.string.link_show),
+            chevron = onClick != null,
+            // Only the tool's name: there can be many of these below each other.
+            trailing = best?.let {
+                {
+                    val tool = stringResource(it.title)
+                    if (onClick != null) {
+                        HeaderButton(tool, clickLabel = action) { onOpen(it) }
+                    } else {
+                        Text(tool, style = AppTheme.typography.subhead, color = AppTheme.colors.accent, maxLines = 1)
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+        LinkMenu(choosing, links, onOpen, onDismiss = { choosing = false }, onCopy = { copy(copyText) }, dns)
+    }
 }
 
-/** Rows for the tools that [links] lead to, each with a word on what it is good for. */
+/** Rows for the tools that [links] lead to, each with a word on what it is good for, and one that saves [dns]. */
 @Composable
-fun LinkRows(links: List<ToolLink>, onOpen: (ToolLink) -> Unit) {
+fun LinkRows(links: List<ToolLink>, onOpen: (ToolLink) -> Unit, dns: FoundDnsServer? = null) {
     links.forEach { link ->
         GroupedRow(
             title = stringResource(link.title),
@@ -167,20 +205,36 @@ fun LinkRows(links: List<ToolLink>, onOpen: (ToolLink) -> Unit) {
             onClick = { onOpen(link) },
         )
     }
-}
-
-/** A small button for the header of a result, offering the tools that can go on with its host. Gone without [links]. */
-@Composable
-fun OpenInButton(links: List<ToolLink>, onOpen: (ToolLink) -> Unit) {
-    if (links.isEmpty()) return
-    var choosing by remember { mutableStateOf(false) }
-    Box {
-        HeaderButton(stringResource(R.string.link_open_in), onClick = { choosing = true })
-        LinkMenu(choosing, links, onOpen, onDismiss = { choosing = false })
+    if (dns != null) {
+        GroupedRow(
+            title = stringResource(dns.action),
+            subtitle = stringResource(
+                if (dns.isSaved) R.string.dns_server_saved_hint else R.string.dns_server_save_hint,
+            ),
+            icon = dns.icon,
+            onClick = dns.onToggle,
+        )
     }
 }
 
-/** The menu with the tools that [links] lead to, and with [onCopy] where that makes sense. */
+/**
+ * A small button for the header of a result, offering the tools that can go on with its host, and to save [dns], when
+ * it is one. Gone when there is nothing to offer.
+ */
+@Composable
+fun OpenInButton(links: List<ToolLink>, onOpen: (ToolLink) -> Unit, dns: FoundDnsServer? = null) {
+    if (links.isEmpty() && dns == null) return
+    var choosing by remember { mutableStateOf(false) }
+    Box {
+        HeaderButton(stringResource(R.string.link_open_in), onClick = { choosing = true })
+        LinkMenu(choosing, links, onOpen, onDismiss = { choosing = false }, dns = dns)
+    }
+}
+
+/**
+ * The menu for something that was found: to copy it with [onCopy], where that makes sense, then the tools that [links]
+ * lead to, and at last to save [dns], when it is a DNS server.
+ */
 @Composable
 internal fun LinkMenu(
     expanded: Boolean,
@@ -188,28 +242,24 @@ internal fun LinkMenu(
     onOpen: (ToolLink) -> Unit,
     onDismiss: () -> Unit,
     onCopy: (() -> Unit)? = null,
+    dns: FoundDnsServer? = null,
 ) {
+    @Composable
+    fun item(text: String, icon: ImageVector, action: () -> Unit) = MenuItem(
+        text = text,
+        icon = icon,
+        onClick = {
+            onDismiss()
+            action()
+        },
+    )
     Menu(expanded, onDismiss) {
-        links.forEach { link ->
-            MenuItem(
-                text = stringResource(link.title),
-                icon = link.icon,
-                onClick = {
-                    onDismiss()
-                    onOpen(link)
-                },
-            )
-        }
         if (onCopy != null) {
-            MenuItem(
-                text = stringResource(R.string.action_copy),
-                icon = AppIcons.Copy,
-                onClick = {
-                    onDismiss()
-                    onCopy()
-                },
-            )
+            item(stringResource(R.string.action_copy), AppIcons.Copy, onCopy)
+            if (links.isNotEmpty()) MenuHeading(stringResource(R.string.link_open_in_section))
         }
+        links.forEach { link -> item(stringResource(link.title), link.icon) { onOpen(link) } }
+        if (dns != null) item(stringResource(dns.action), dns.icon, dns.onToggle)
     }
 }
 
@@ -224,11 +274,13 @@ private fun LinkRowsPreview() {
                 HostRow("v=spf1 -all", links = emptyList(), onOpen = {}, subtitle = "TXT")
             }
             GroupedSection(header = "Open ports") {
-                PortRow("22", "SSH", portLink(host, 22, Protocol.Tcp), onOpen = {})
-                PortRow("993", "IMAPS", portLink(host, 993, Protocol.Tcp), onOpen = {})
-                PortRow("8080", "HTTP proxy", portLink(host, 8080, Protocol.Tcp), onOpen = {}, onClick = {})
+                PortRow("22", "SSH", portLinks(host, 22, Protocol.Tcp), "192.168.1.20:22", onOpen = {})
+                PortRow("993", "IMAPS", portLinks(host, 993, Protocol.Tcp), "192.168.1.20:993", onOpen = {})
+                PortRow("8080", "HTTP", portLinks(host, 8080, Protocol.Tcp), "192.168.1.20:8080", {}, onClick = {})
             }
-            GroupedSection(header = "Open in") { LinkRows(hostLinks("192.168.1.20"), onOpen = {}) }
+            GroupedSection(header = "Open in") {
+                LinkRows(hostLinks("192.168.1.20"), onOpen = {}, FoundDnsServer(isSaved = false, onToggle = {}))
+            }
         }
     }
 }

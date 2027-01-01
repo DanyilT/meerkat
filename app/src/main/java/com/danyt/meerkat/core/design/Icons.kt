@@ -39,7 +39,8 @@ object AppIcons {
             Lan, Ports, Terminal, Traffic, Tools, Reports, Settings, Hotspot, Export, Trash, Wifi, Ethernet,
             Pin, Help, Shield, Nearby, Bluetooth, Cell, Nfc, Phone, Speed, Ping, Route, Dns, Power, IdCard,
             Plug, Send, Key, Eye, EyeOff, Copy, Prompt, Bookmark, SizeSmall, SizeWide, SizeLarge,
-            Router, Computer, Server, Printer, Screen, Camera, Speaker, Gadget,
+            Router, Computer, Server, Printer, Screen, Camera, Speaker, Gadget, Linux,
+            Sheet, Stop, ServerAdd, ServerSaved,
         ).map { it.name to it }
     }
 
@@ -231,6 +232,9 @@ object AppIcons {
             moveTo(7f, 4f); lineTo(17f, 4f); lineTo(17f, 20f); lineTo(12f, 15.5f); lineTo(7f, 20f); close()
         }
     }
+    /** Ends something that runs. */
+    val Stop by lazy { icon("Stop", 2f) { roundRect(6.5f, 6.5f, 11f, 11f, 2.5f) } }
+
     /** A command line: the sign a line begins with, and the cursor. */
     val Prompt by lazy {
         icon("Prompt", 2f) {
@@ -247,6 +251,32 @@ object AppIcons {
             moveTo(4f, 9f); lineTo(8f, 5f); lineTo(12f, 9f)
             moveTo(16f, 4f); lineTo(16f, 19f)
             moveTo(12f, 15f); lineTo(16f, 19f); lineTo(20f, 15f)
+        }
+    }
+    /** A screen with a sheet that has come up from below. */
+    val Sheet by lazy {
+        icon("Sheet") {
+            roundRect(5f, 3f, 14f, 18f, 3f)
+            moveTo(5f, 11.5f); lineTo(19f, 11.5f)
+            moveTo(10.5f, 15f); lineTo(13.5f, 15f)
+        }
+    }
+    /** A penguin, seen from the front: its back around its belly, with eyes and a beak. */
+    val Linux by lazy {
+        icon("Linux") {
+            moveTo(12f, 2.5f)
+            curveTo(8.6f, 2.5f, 7f, 5f, 7f, 8f)
+            curveTo(7f, 11f, 4.5f, 12.8f, 4.5f, 16.6f)
+            curveTo(4.5f, 19.8f, 7.8f, 21.5f, 12f, 21.5f)
+            curveTo(16.2f, 21.5f, 19.5f, 19.8f, 19.5f, 16.6f)
+            curveTo(19.5f, 12.8f, 17f, 11f, 17f, 8f)
+            curveTo(17f, 5f, 15.4f, 2.5f, 12f, 2.5f)
+            close()
+            moveTo(9.9f, 7f); lineTo(9.9f, 7.1f)
+            moveTo(14.1f, 7f); lineTo(14.1f, 7.1f)
+            moveTo(10.8f, 10f); lineTo(12f, 11.1f); lineTo(13.2f, 10f)
+            moveTo(8.9f, 21f); curveTo(7.4f, 18f, 8.6f, 14.6f, 12f, 14.6f)
+            curveTo(15.4f, 14.6f, 16.6f, 18f, 15.1f, 21f)
         }
     }
     val Tools by lazy {
@@ -296,6 +326,21 @@ object AppIcons {
             moveTo(7.5f, 6.3f); lineTo(7.5f, 6.4f)
             moveTo(7.5f, 12f); lineTo(7.5f, 12.1f)
             moveTo(7.5f, 17.6f); lineTo(7.5f, 17.7f)
+        }
+    }
+
+    /** A server that goes into a list, and one that is in there. */
+    val ServerAdd by lazy {
+        icon("ServerAdd") {
+            twoServers()
+            moveTo(18f, 13.6f); lineTo(18f, 20.6f)
+            moveTo(14.5f, 17.1f); lineTo(21.5f, 17.1f)
+        }
+    }
+    val ServerSaved by lazy {
+        icon("ServerSaved") {
+            twoServers()
+            moveTo(14.4f, 17.4f); lineTo(16.9f, 19.9f); lineTo(21.4f, 14.6f)
         }
     }
     val Printer by lazy {
@@ -466,6 +511,19 @@ private fun icon(name: String, strokeWidth: Float = 1.8f, block: PathBuilder.() 
             pathBuilder = block,
         )
         .build()
+
+/** Two of them, one above the other, with room for a sign in the lower right corner. */
+private fun PathBuilder.twoServers() {
+    roundRect(3.5f, 3.8f, 17f, 6.4f, 2f)
+    moveTo(11.6f, 20.2f)
+    lineTo(5.5f, 20.2f)
+    arcTo(2f, 2f, 0f, false, true, 3.5f, 18.2f)
+    lineTo(3.5f, 15.8f)
+    arcTo(2f, 2f, 0f, false, true, 5.5f, 13.8f)
+    lineTo(12.6f, 13.8f)
+    moveTo(7.2f, 7f); lineTo(7.2f, 7.1f)
+    moveTo(7.2f, 17f); lineTo(7.2f, 17.1f)
+}
 
 private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
     moveTo(cx - r, cy)

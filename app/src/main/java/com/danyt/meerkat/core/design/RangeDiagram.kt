@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.danyt.meerkat.R
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -55,15 +57,12 @@ data class RangeRing(val distance: Float, val label: String)
  * A round diagram with this device at the centre and things around it, closer to the centre when nearer or
  * stronger. Labels that would overlap are left out, strongest-placed first. Tapping a point calls [onSelect]
  * with its key.
- *
- * @param description what the diagram shows, for screen readers.
  */
 @Composable
 fun RangeDiagram(
     points: List<RangePoint>,
     rings: List<RangeRing>,
     centerLabel: String,
-    description: String,
     modifier: Modifier = Modifier,
     onSelect: ((String) -> Unit)? = null,
 ) {
@@ -71,6 +70,7 @@ fun RangeDiagram(
     val measurer = rememberTextMeasurer()
     val ringStyle = AppTheme.typography.caption.copy(color = colors.tertiaryLabel)
     val labelStyle = AppTheme.typography.caption.copy(color = colors.label)
+    val description = stringResource(R.string.diagram_about)
     val currentPoints by rememberUpdatedState(points)
     val currentOnSelect by rememberUpdatedState(onSelect)
     Canvas(
@@ -184,7 +184,6 @@ private fun RangeDiagramPreview() {
                 ),
                 rings = listOf(RangeRing(0.33f, "1 m"), RangeRing(0.66f, "5 m"), RangeRing(1f, "20 m")),
                 centerLabel = "This device",
-                description = "",
             )
         }
     }

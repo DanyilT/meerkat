@@ -82,6 +82,8 @@ import com.danyt.meerkat.feature.reports.ReportViewModel
 import com.danyt.meerkat.feature.reports.ReportsScreen
 import com.danyt.meerkat.feature.reports.ReportsViewModel
 import com.danyt.meerkat.feature.settings.CreditsScreen
+import com.danyt.meerkat.feature.settings.DnsServersScreen
+import com.danyt.meerkat.feature.settings.DnsServersViewModel
 import com.danyt.meerkat.feature.settings.LicenseScreen
 import com.danyt.meerkat.feature.settings.NoticesScreen
 import com.danyt.meerkat.feature.settings.ScopeScreen
@@ -335,7 +337,7 @@ fun AppNavHost(
             onOpenServer = { open(Routes.sshHost(it)) },
             onScanNetwork = { open(Routes.lan(it)) },
         )
-        val dashboard: @Composable (NavBackStackEntry, HomeViewModel, TitleOpening?, onBack: (() -> Unit)?) -> Unit =
+        val dashboard: @Composable (NavBackStackEntry, HomeViewModel, MainOpening?, onBack: (() -> Unit)?) -> Unit =
             { entry, viewModel, opening, onBack ->
                 HomeScreen(
                     viewModel = viewModel,
@@ -347,7 +349,8 @@ fun AppNavHost(
                     onOpenAllFeatures = { open(Routes.FEATURES) },
                     onOpenTerminal = { openTool(Routes.TERMINAL) },
                     onOpenSettings = { open(Routes.SETTINGS) },
-                    opening = opening,
+                    opening = opening?.title,
+                    isCovered = opening?.isCovered == true,
                 )
             }
         val terminal: @Composable (NavBackStackEntry, TerminalMainActions?, TitleOpening?, onBack: () -> Unit) -> Unit =
@@ -398,7 +401,9 @@ fun AppNavHost(
                 null
             }
             when (settings.mainScreen) {
-                MainScreen.Dashboard -> dashboard(entry, viewModel, opening, null)
+                MainScreen.Dashboard -> {
+                    dashboard(entry, viewModel, MainOpening(opening, welcome.visible), null)
+                }
                 MainScreen.Terminal -> {
                     // It is not new any more to someone who starts with it.
                     LaunchedEffect(Unit) { markOpened(Routes.TERMINAL) }
@@ -461,6 +466,7 @@ fun AppNavHost(
                             reportStore = container.reportStore,
                             makerList = container.makerList,
                             wakeOnLan = container.wakeOnLan,
+                            servers = container.dnsServers,
                             initialTarget = target,
                         )
                     }
@@ -471,6 +477,7 @@ fun AppNavHost(
                 intros = container.intros,
                 onBack = back,
                 onOpenScope = { open(Routes.SCOPE) },
+                onOpenDnsServers = { open(Routes.DNS_SERVERS) },
                 onOpenReport = { open(Routes.report(it)) },
                 onOpenLink = linksFrom(entry),
             )
@@ -487,6 +494,7 @@ fun AppNavHost(
                             settingsRepository = container.settingsRepository,
                             reportStore = container.reportStore,
                             memory = container.recentHosts,
+                            servers = container.dnsServers,
                             initialHost = host,
                         )
                     }
@@ -638,6 +646,7 @@ fun AppNavHost(
                             localNetwork = container.localNetwork,
                             reportStore = container.reportStore,
                             memory = container.recentHosts,
+                            servers = container.dnsServers,
                             name = name,
                             server = server,
                         )
@@ -650,6 +659,7 @@ fun AppNavHost(
                 onBack = back,
                 onOpenReport = { open(Routes.report(it)) },
                 onOpenLink = linksFrom(entry),
+                onEditServers = { open(Routes.DNS_SERVERS) },
             )
         }
         screen(Routes.fillable(Routes.tool(ToolsTab.Whois.key), Routes.ARG_HOST)) { entry ->
@@ -800,6 +810,7 @@ fun AppNavHost(
                         SshHostViewModel(
                             store = container.sshStore,
                             sessions = container.sshSessions,
+                            memory = container.recentHosts,
                             id = arguments?.getString(Routes.ARG_ID),
                             address = arguments?.getString(Routes.ARG_HOST),
                             port = arguments?.getString(Routes.ARG_PORT)?.toIntOrNull(),
@@ -883,22 +894,26 @@ fun AppNavHost(
             val viewModel: StorageViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer {
-                        StorageViewModel(container.settingsRepository, container.cacheManager, container.reportStore)
+                        StorageViewModel(
+                            settingsRepository = container.settingsRepository,
+                            cacheManager = container.cacheManager,
+                            reportStore = container.reportStore,
+                            shellHistory = container.shellHistory,
+                            recentHosts = container.recentHosts,
+                        )
                     }
                 },
             )
-            StorageScreen(viewModel = viewModel, onBack = back)
+            StorageScreen(
+                viewModel = viewModel,
+                onBack = back,
+            )
         }
         screen(Routes.TOOL_SETTINGS) {
             val viewModel: ToolSettingsViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer {
-                        ToolSettingsViewModel(
-                            settingsRepository = container.settingsRepository,
-                            makerList = container.makerList,
-                            shellHistory = container.shellHistory,
-                            recentHosts = container.recentHosts,
-                        )
+                        ToolSettingsViewModel(container.settingsRepository, container.makerList)
                     }
                 },
             )
@@ -907,6 +922,7 @@ fun AppNavHost(
                 tabbedTools = tabbedTools,
                 onBack = back,
                 onOpenScope = { open(Routes.SCOPE) },
+                onOpenDnsServers = { open(Routes.DNS_SERVERS) },
             )
         }
         screen(Routes.SCOPE) {
@@ -916,6 +932,12 @@ fun AppNavHost(
                 },
             )
             ScopeScreen(viewModel = viewModel, onBack = back)
+        }
+        screen(Routes.DNS_SERVERS) {
+            val viewModel: DnsServersViewModel = viewModel(
+                factory = viewModelFactory { initializer { DnsServersViewModel(container.dnsServers) } },
+            )
+            DnsServersScreen(viewModel = viewModel, onBack = back)
         }
         screen(Routes.CREDITS) { CreditsScreen(onBack = back, onOpenNotices = { open(Routes.NOTICES) }) }
         screen(Routes.NOTICES) { NoticesScreen(onBack = back) }
@@ -930,6 +952,14 @@ fun AppNavHost(
         }
     }
 }
+
+/**
+ * What there is on the main screen when the app opens.
+ *
+ * @property title what its title says first, or null.
+ * @property isCovered whether a window lies over it that the user has yet to close.
+ */
+private class MainOpening(val title: TitleOpening?, val isCovered: Boolean)
 
 /**
  * Adds a destination whose content is shown blurred while the back gesture reveals it.

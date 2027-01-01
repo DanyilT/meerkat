@@ -108,7 +108,7 @@ private fun RunCard(summary: RunSummary, isOpen: Boolean, onToggle: (() -> Unit)
     )
     val click = if (onToggle != null) {
         val label = stringResource(if (isOpen) R.string.form_close else R.string.form_open)
-        Modifier.clickable(onClickLabel = label, role = Role.Button, onClick = onToggle)
+        Modifier.unfolds(isOpen, onToggle).clickable(onClickLabel = label, role = Role.Button, onClick = onToggle)
     } else {
         Modifier
     }
@@ -190,7 +190,7 @@ private fun WithAction(
 
 /** How wide [text] is on one line. */
 @Composable
-private fun rememberTextWidth(text: String, style: TextStyle): Dp {
+internal fun rememberTextWidth(text: String, style: TextStyle): Dp {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return remember(text, style, density, measurer) {

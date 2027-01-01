@@ -34,6 +34,7 @@ fun <T> PickRow(
     label: @Composable (T) -> String,
     onPick: (T) -> Unit,
     enabled: Boolean = true,
+    more: (@Composable (close: () -> Unit) -> Unit)? = null,
 ) {
     var picking by remember { mutableStateOf(false) }
     Box {
@@ -51,7 +52,7 @@ fun <T> PickRow(
                 )
             },
         )
-        PickMenu(picking, options, selected, label, onPick, onDismiss = { picking = false })
+        PickMenu(picking, options, selected, label, onPick, onDismiss = { picking = false }, more)
     }
 }
 
@@ -92,6 +93,7 @@ private fun <T> PickMenu(
     label: @Composable (T) -> String,
     onPick: (T) -> Unit,
     onDismiss: () -> Unit,
+    more: (@Composable (close: () -> Unit) -> Unit)? = null,
 ) {
     Menu(expanded, onDismiss) {
         options.forEach { option ->
@@ -108,6 +110,7 @@ private fun <T> PickMenu(
                 },
             )
         }
+        more?.invoke(onDismiss)
     }
 }
 

@@ -10,8 +10,7 @@ enum class ServiceGroup { Web, Ssh, Files, Screen, Print, Media, Video, Telnet, 
 private val NamesOfKinds = listOf(
     DeviceKind.Printer to setOf(
         "printer", "print", "epson", "brother", "canon", "laserjet", "officejet", "deskjet", "kyocera", "lexmark",
-        // What printers of HP and Brother are called when nobody named them, with a number behind it.
-        "xerox", "npi", "brn", "brw",
+        "xerox",
     ),
     DeviceKind.Camera to setOf(
         "camera", "cam", "ipcam", "webcam", "doorbell", "reolink", "hikvision", "dahua", "wyze", "arlo", "amcrest",
@@ -34,6 +33,13 @@ private val NamesOfKinds = listOf(
     ),
 )
 
+/**
+ * What printers are called when nobody has named them: some letters for the maker, and the MAC address or the end of
+ * it. That can begin with letters as well, so it is not told apart like the words are.
+ */
+private val UnnamedPrinter =
+    Regex("(?:(?:npi|epson|canon|km)[0-9a-f]{6}|(?:hp|brn|brw|rnp|xrx|sec)[0-9a-f]{12})(?:-\\d+)?")
+
 private val NotLetters = Regex("[^a-z]+")
 private val WordStart = Regex("(?<=[a-z])(?=[A-Z])")
 
@@ -52,7 +58,9 @@ private fun wordsOf(hostname: String): Set<String> {
  */
 fun guessKind(device: Device, isGateway: Boolean = false): DeviceKind {
     if (isGateway) return DeviceKind.Router
-    val words = device.hostname?.let(::wordsOf).orEmpty()
+    val name = device.hostname.orEmpty()
+    if (UnnamedPrinter.matches(name.substringBefore('.').lowercase())) return DeviceKind.Printer
+    val words = wordsOf(name)
     NamesOfKinds.firstOrNull { (_, names) -> words.any(names::contains) }?.let { return it.first }
     val open = device.ports.filter { it.protocol == Protocol.Tcp }.mapTo(HashSet()) { it.port }
     fun has(vararg ports: Int) = ports.any(open::contains)
@@ -84,7 +92,7 @@ fun serviceGroup(port: Int, protocol: Protocol): ServiceGroup? = when {
     port == 53 -> ServiceGroup.Dns
     port in setOf(20, 21, 139, 445, 548, 873, 990, 2049, 2121) -> ServiceGroup.Files
     port in setOf(3389, 5800, 5900, 5901, 5631) -> ServiceGroup.Screen
-    port in setOf(554, 7070) -> ServiceGroup.Video
+    port == 554 -> ServiceGroup.Video
     port in setOf(3689, 7000, 7100, 8008, 8009, 8200, 32400) -> ServiceGroup.Media
     port in setOf(25, 110, 143, 465, 587, 993, 995) -> ServiceGroup.Mail
     port in setOf(1433, 1521, 3306, 5432, 6379, 8086, 9200, 11211, 27017) -> ServiceGroup.Database

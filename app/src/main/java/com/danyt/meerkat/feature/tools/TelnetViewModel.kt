@@ -72,7 +72,7 @@ class TelnetViewModel(
     private val localNetwork: LocalNetwork,
     private val settingsRepository: SettingsRepository,
     reportStore: ReportStore,
-    private val memory: HostMemory,
+    val memory: HostMemory,
     host: String? = null,
     port: Int? = null,
 ) : ReportingViewModel(reportStore) {

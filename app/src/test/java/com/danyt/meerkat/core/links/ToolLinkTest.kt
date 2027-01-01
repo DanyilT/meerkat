@@ -137,6 +137,23 @@ class ToolLinkTest {
     }
 
     @Test
+    fun `netcat is offered for what can also be read as text`() {
+        val host = Ipv4.parse("192.168.1.20")!!
+        fun netcat(port: Int, protocol: Protocol = Protocol.Tcp) = ToolLink.Netcat("192.168.1.20", port, protocol)
+        listOf(22, 23, 80, 8080).forEach { port ->
+            val best = portLink(host, port, Protocol.Tcp)
+            assertEquals(listOf(best, netcat(port)), portLinks(host, port, Protocol.Tcp))
+        }
+        // Once is enough.
+        assertEquals(listOf(netcat(25)), portLinks(host, 25, Protocol.Tcp))
+        assertEquals(listOf(netcat(161, Protocol.Udp)), portLinks(host, 161, Protocol.Udp))
+        // Encrypted, or not made to be read.
+        assertEquals(listOf(ToolLink.Web("https://192.168.1.20/")), portLinks(host, 443, Protocol.Tcp))
+        assertEquals(listOf(ToolLink.Dns(server = "192.168.1.20")), portLinks(host, 53, Protocol.Tcp))
+        assertEquals(emptyList<ToolLink>(), portLinks(host, 993, Protocol.Tcp))
+    }
+
+    @Test
     fun `encrypted ports lead to a web page or nowhere`() {
         (1..65_535).filter(::usesTls).forEach { port ->
             val link = portLink(Ipv4.parse("10.0.0.1")!!, port, Protocol.Tcp)

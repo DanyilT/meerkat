@@ -1,5 +1,6 @@
 package com.danyt.meerkat.core.links
 
+import com.danyt.meerkat.core.net.DNS_PORT
 import com.danyt.meerkat.core.net.DnsType
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.Protocol
@@ -166,7 +167,17 @@ fun portLink(host: Ipv4, port: Int, protocol: Protocol): ToolLink? {
     }
 }
 
-private const val DNS_PORT = 53
+/**
+ * All the tools that can go on with an open [port] of [host], the one that fits best first; see [portLink]. Netcat
+ * shows what a service says by itself, and what it answers to typed text.
+ */
+fun portLinks(host: Ipv4, port: Int, protocol: Protocol): List<ToolLink> {
+    val best = portLink(host, port, protocol) ?: return emptyList()
+    val talksText = best is ToolLink.Web || best is ToolLink.Ssh || best is ToolLink.Telnet
+    val raw = ToolLink.Netcat(host.toString(), port, protocol).takeIf { talksText && !usesTls(port) }
+    return listOfNotNull(best, raw)
+}
+
 private val SshPorts = setOf(SSH_PORT, 2222)
 
 private const val MAX_NAME = 253

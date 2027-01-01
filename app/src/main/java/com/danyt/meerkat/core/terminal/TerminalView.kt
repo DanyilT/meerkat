@@ -43,7 +43,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -51,6 +54,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.withTranslation
+import com.danyt.meerkat.R
+import com.danyt.meerkat.core.design.rememberCopyText
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -107,7 +112,6 @@ class TerminalViewState(initialTextSize: Float) {
  *
  * @param typing gets what is typed while the terminal has the focus.
  * @param enabled whether typing makes sense, that is, whether there is a connection.
- * @param label what a screen reader calls it.
  */
 @Composable
 internal fun TerminalView(
@@ -115,7 +119,6 @@ internal fun TerminalView(
     state: TerminalViewState,
     typing: TerminalTyping,
     onResize: (columns: Int, rows: Int) -> Unit,
-    label: String,
     focus: FocusRequester,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -130,6 +133,9 @@ internal fun TerminalView(
     val haptics = LocalHapticFeedback.current
     val currentTyping by rememberUpdatedState(typing)
     val currentResize by rememberUpdatedState(onResize)
+    val typeLabel = stringResource(R.string.terminal_type)
+    val copyLabel = stringResource(R.string.terminal_copy_all)
+    val copy = rememberCopyText()
     var size by remember { mutableStateOf(IntSize.Zero) }
     var focused by remember { mutableStateOf(false) }
 
@@ -213,9 +219,23 @@ internal fun TerminalView(
             .then(if (enabled) Modifier.terminalTyping(typing) else Modifier)
             .focusTarget()
             .semantics {
-                contentDescription = label
-                // Reading the version makes a screen reader hear about new text.
-                text = AnnotatedString(terminal.frame().takeIf { version >= 0 }?.lines.orEmpty().readable())
+                // What can be seen at the moment. Reading the version makes a screen reader hear about new text. It
+                // would not read any of it if this had a description as well.
+                val seen = terminal.frame(back = state.scrolled.toInt()).takeIf { version >= 0 }
+                text = AnnotatedString(seen?.lines.orEmpty().readable())
+                if (enabled) {
+                    onClick(typeLabel) {
+                        focus.requestFocus()
+                        keyboard?.show()
+                        true
+                    }
+                }
+                customActions = listOf(
+                    CustomAccessibilityAction(copyLabel) {
+                        copy(terminal.transcript().joinToString("\n"))
+                        true
+                    },
+                )
             }
             // Two fingers change the text size. Seen first, so the scrolling below does not take them.
             .pointerInput(state) {

@@ -16,6 +16,7 @@ import com.danyt.meerkat.core.links.hint
 import com.danyt.meerkat.core.links.icon
 import com.danyt.meerkat.core.links.title
 import com.danyt.meerkat.core.links.typedLinks
+import com.danyt.meerkat.core.net.MAX_TARGET_SIZE
 import com.danyt.meerkat.core.net.serviceGroup
 import com.danyt.meerkat.core.net.serviceName
 import com.danyt.meerkat.core.ssh.SSH_PORT
@@ -107,28 +108,22 @@ private fun Resources.fitting(query: String, saved: List<SshHost>, actions: () -
     val network = networkIn(query)
     // A whole network can be scanned and looked up, but nobody can log in to it.
     val links = typedLinks(query).filter { network == null || it is ToolLink.Whois }
-    // Where there is something to ping, somebody can log in, too.
+    // Where there is something to ping, somebody can log in, too. A stored server can also have a name that only the
+    // network there knows.
     val host = links.firstNotNullOfOrNull { (it as? ToolLink.Ping)?.host }
-    val ssh = when {
-        host == null -> emptyList()
-        saved.isEmpty() -> listOf(finding(ToolLink.Ssh(host, SSH_PORT)))
-        else -> saved.map { server ->
-            Finding(
-                title = getString(R.string.feature_ssh_title),
-                about = getString(R.string.toolbox_ssh_saved, server.label),
-                icon = AppIcons.Terminal,
-                open = { actions().onOpenServer(server.id) },
-            )
-        }
-    }
-    val scan = network?.let {
+    val ssh = saved.map { server ->
         Finding(
-            title = getString(R.string.feature_lan_title),
-            about = getString(R.string.toolbox_network),
-            icon = AppIcons.Lan,
-            open = { actions().onScanNetwork(query.trim()) },
+            title = getString(R.string.feature_ssh_title),
+            about = getString(R.string.toolbox_ssh_saved, server.label),
+            icon = AppIcons.Terminal,
+            open = { actions().onOpenServer(server.id) },
         )
-    }
+    }.ifEmpty { listOfNotNull(host?.let { finding(ToolLink.Ssh(it, SSH_PORT)) }) }
+    val scan = when (network) {
+        TypedNetwork.Scannable -> getString(R.string.toolbox_network) to { actions().onScanNetwork(query.trim()) }
+        TypedNetwork.TooLarge -> getString(R.string.lan_target_error_too_large, MAX_TARGET_SIZE) to null
+        else -> null
+    }?.let { (about, open) -> Finding(getString(R.string.feature_lan_title), about, AppIcons.Lan, open) }
     val (before, after) = links.map { it to finding(it) }.partition { (link, _) ->
         link is ToolLink.Web || link is ToolLink.Ports || link is ToolLink.Ping || link is ToolLink.Traceroute
     }

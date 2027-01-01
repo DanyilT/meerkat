@@ -15,6 +15,7 @@ import com.danyt.meerkat.core.reports.toJson
 import com.danyt.meerkat.core.results.ScanSummary
 import com.danyt.meerkat.core.results.devicesReport
 import com.danyt.meerkat.core.settings.AppSettings
+import com.danyt.meerkat.core.settings.DnsServer
 import com.danyt.meerkat.core.settings.MainScreen
 import com.danyt.meerkat.core.settings.SettingsRepository
 import com.danyt.meerkat.core.settings.ThemeMode
@@ -33,8 +34,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -65,9 +69,11 @@ class AppCommandsTest {
 
     private val cache by lazy { folder.newFolder("cache") }
     private val recent by lazy {
-        RecentHosts(SealedText(File(folder.root, "hosts"), NoSealer()), CoroutineScope(Dispatchers.IO + job)) {
-            now().keepsRecentHosts
-        }
+        RecentHosts(
+            stored = SealedText(File(folder.root, "hosts"), NoSealer()),
+            scope = CoroutineScope(Dispatchers.IO + job),
+            keeps = repository.settings.map { it.keepsRecentHosts }.distinctUntilChanged(),
+        )
     }
     private val settings by lazy {
         SettingsCommand(
@@ -94,7 +100,7 @@ class AppCommandsTest {
     fun `hosts are forgotten when they are not to be remembered any more`() {
         runBlocking { recent.add("example.com") }
         assertEquals(listOf("hosts  off"), run(settings, "hosts", "off"))
-        assertEquals(emptyList<String>(), recent.hosts.value)
+        runBlocking { withTimeout(5_000) { recent.hosts.first { it.isEmpty() } } }
         runBlocking { recent.add("example.org") }
         assertEquals(emptyList<String>(), recent.hosts.value)
         run(settings, "hosts", "on")
@@ -140,6 +146,21 @@ class AppCommandsTest {
         assertEquals(listOf("“10.0.0.0/8” is not among them."), run(settings, "ranges", "remove", "10.0.0.0/8"))
         assertTrue(run(settings, "ranges", "add", "nas").single().startsWith("Enter an address, a range"))
         assertEquals(listOf("10.1.2.3-9"), now().authorizedRanges)
+    }
+
+    @Test
+    fun `DNS servers are added, changed, and removed`() {
+        assertEquals(listOf("dns  192.168.1.5  Pi hole"), run(settings, "dns", "add", "192.168.1.5", "Pi", "hole"))
+        run(settings, "dns", "add", "2620:fe::fe")
+        assertEquals(
+            listOf("dns  192.168.1.5  home", "     2620:fe::fe"),
+            run(settings, "dns", "add", "192.168.1.5", "home"),
+        )
+        assertEquals(listOf("“10.0.0.1” is not among them."), run(settings, "dns", "remove", "10.0.0.1"))
+        assertTrue(run(settings, "dns", "add", "dns.example.com").single().startsWith("Enter the server as an address"))
+        // By its name, too.
+        assertEquals(listOf("dns  2620:fe::fe"), run(settings, "dns", "remove", "Home"))
+        assertEquals(listOf(DnsServer("2620:fe::fe")), now().dnsServers)
     }
 
     @Test

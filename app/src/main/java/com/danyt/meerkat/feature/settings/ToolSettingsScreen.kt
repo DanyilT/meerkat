@@ -21,14 +21,12 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.GroupedSwitchRow
 import com.danyt.meerkat.core.design.LoadingIndicator
-import com.danyt.meerkat.core.links.RecentHosts
 import com.danyt.meerkat.core.makers.MakerList
 import com.danyt.meerkat.core.makers.MakerListStatus
 import com.danyt.meerkat.core.privacy.MacPrivacyDialog
 import com.danyt.meerkat.core.reports.formatReportDate
 import com.danyt.meerkat.core.settings.AppSettings
 import com.danyt.meerkat.core.settings.SettingsRepository
-import com.danyt.meerkat.core.shell.ShellHistory
 import com.danyt.meerkat.core.storage.formatBytes
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -36,8 +34,6 @@ import kotlinx.coroutines.launch
 class ToolSettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val makerList: MakerList,
-    private val shellHistory: ShellHistory,
-    private val recentHosts: RecentHosts,
 ) : ViewModel() {
     /** The downloaded maker list's state. */
     val makers: StateFlow<MakerListStatus> = makerList.status
@@ -53,22 +49,6 @@ class ToolSettingsViewModel(
 
     fun deleteMakers() {
         viewModelScope.launch { makerList.delete() }
-    }
-
-    /** Whether the terminal remembers the lines entered. What is stored goes away at once when it does not. */
-    fun setKeepsCommandHistory(keep: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setKeepsCommandHistory(keep)
-            if (!keep) shellHistory.forgetStored()
-        }
-    }
-
-    /** Whether the hosts used last are remembered. Those that are stored go away at once when they are not. */
-    fun setKeepsRecentHosts(keep: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setKeepsRecentHosts(keep)
-            if (!keep) recentHosts.clear()
-        }
     }
 
     val settings: StateFlow<AppSettings> = settingsRepository.state(viewModelScope) { it }
@@ -94,24 +74,22 @@ fun ToolSettingsScreen(
     tabbedTools: List<TabbedTool>,
     onBack: () -> Unit,
     onOpenScope: () -> Unit,
+    onOpenDnsServers: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val makers by viewModel.makers.collectAsStateWithLifecycle()
     var showMacTip by rememberSaveable { mutableStateOf(false) }
     var confirmCards by rememberSaveable { mutableStateOf(false) }
-    var confirmForget by rememberSaveable { mutableStateOf(false) }
     ToolSettingsContent(
         settings = settings,
         tabbedTools = tabbedTools,
         onBack = onBack,
         onOpenScope = onOpenScope,
+        onOpenDnsServers = onOpenDnsServers,
         onMacTipClick = { showMacTip = true },
         onStartTab = viewModel::setStartTab,
         // Nobody turns that on without having read what it means.
         onShowCardDetails = { show -> if (show) confirmCards = true else viewModel.setShowCardDetails(false) },
-        // That deletes them, and they cannot be brought back.
-        onKeepHistory = { keep -> if (keep) viewModel.setKeepsCommandHistory(true) else confirmForget = true },
-        onKeepHosts = viewModel::setKeepsRecentHosts,
         makers = makers,
         onDownloadMakers = viewModel::downloadMakers,
         onDeleteMakers = viewModel::deleteMakers,
@@ -129,19 +107,6 @@ fun ToolSettingsScreen(
             onDismiss = { confirmCards = false },
         )
     }
-    if (confirmForget) {
-        ConfirmDialog(
-            title = stringResource(R.string.settings_history_off_title),
-            message = stringResource(R.string.settings_history_off_message),
-            confirmLabel = stringResource(R.string.action_turn_off),
-            destructive = true,
-            onConfirm = {
-                confirmForget = false
-                viewModel.setKeepsCommandHistory(false)
-            },
-            onDismiss = { confirmForget = false },
-        )
-    }
 }
 
 @Composable
@@ -150,14 +115,13 @@ private fun ToolSettingsContent(
     tabbedTools: List<TabbedTool>,
     onBack: () -> Unit,
     onOpenScope: () -> Unit,
+    onOpenDnsServers: () -> Unit,
     onMacTipClick: () -> Unit,
     onStartTab: (route: String, tab: String?) -> Unit,
     onShowCardDetails: (Boolean) -> Unit = {},
     makers: MakerListStatus = MakerListStatus(),
     onDownloadMakers: () -> Unit = {},
     onDeleteMakers: () -> Unit = {},
-    onKeepHistory: (Boolean) -> Unit = {},
-    onKeepHosts: (Boolean) -> Unit = {},
 ) {
     AppScaffold(title = stringResource(R.string.tool_settings_title), onTitleClick = onBack) {
         item(key = "scanning") {
@@ -171,15 +135,13 @@ private fun ToolSettingsContent(
                     onClick = onOpenScope,
                 )
                 GroupedRow(title = stringResource(R.string.mac_tip_row), chevron = true, onClick = onMacTipClick)
-            }
-        }
-        item(key = "toolbox") {
-            GroupedSection(header = stringResource(R.string.all_tools)) {
-                GroupedSwitchRow(
-                    title = stringResource(R.string.settings_recent),
-                    checked = settings.keepsRecentHosts,
-                    onCheckedChange = onKeepHosts,
-                    help = stringResource(R.string.settings_recent_footer),
+                val servers = settings.dnsServers.size
+                GroupedRow(
+                    title = stringResource(R.string.dns_servers_title),
+                    help = stringResource(R.string.dns_servers_help),
+                    value = if (servers == 0) stringResource(R.string.scope_none) else servers.toString(),
+                    chevron = true,
+                    onClick = onOpenDnsServers,
                 )
             }
         }
@@ -197,16 +159,6 @@ private fun ToolSettingsContent(
             }
         }
         item(key = "makers") { MakerListSection(makers, onDownloadMakers, onDeleteMakers) }
-        item(key = "terminal") {
-            GroupedSection(header = stringResource(R.string.feature_terminal_title)) {
-                GroupedSwitchRow(
-                    title = stringResource(R.string.settings_history),
-                    checked = settings.keepsCommandHistory,
-                    onCheckedChange = onKeepHistory,
-                    help = stringResource(R.string.settings_history_footer),
-                )
-            }
-        }
     }
 }
 
@@ -228,6 +180,7 @@ private fun ToolSettingsPreview() {
             ),
             onBack = {},
             onOpenScope = {},
+            onOpenDnsServers = {},
             onMacTipClick = {},
             onStartTab = { _, _ -> },
         )

@@ -11,6 +11,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -41,10 +43,12 @@ fun KeepScreenOn(active: Boolean) = WindowFlag(WindowManager.LayoutParams.FLAG_K
 fun HideStatusBar(active: Boolean) {
     val window = LocalActivity.current?.window?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }
     DisposableEffect(window, active) {
-        val bars = window?.takeIf { active }?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        bars?.hide(WindowInsetsCompat.Type.statusBars())
-        onDispose { bars?.show(WindowInsetsCompat.Type.statusBars()) }
+        if (window == null || !active) return@DisposableEffect onDispose {}
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.statusBars())
+        window.hold(HIDDEN_BAR)
+        onDispose { if (window.release(HIDDEN_BAR)) bars.show(WindowInsetsCompat.Type.statusBars()) }
     }
 }
 
@@ -81,26 +85,34 @@ private const val NAVIGATION_SHADE = 0x801B1B1B.toInt()
 private fun WindowFlag(flag: Int, active: Boolean) {
     val window = LocalActivity.current?.window?.takeIf { active }
     DisposableEffect(window) {
-        val holders = window?.let { flagHolders.getOrPut(it) { mutableMapOf() } }
-        if (holders != null) {
-            holders[flag] = (holders[flag] ?: 0) + 1
-            window.addFlags(flag)
-        }
-        onDispose {
-            if (holders != null) {
-                val left = (holders[flag] ?: 1) - 1
-                holders[flag] = left
-                if (left == 0) window.clearFlags(flag)
-            }
-        }
+        if (window == null) return@DisposableEffect onDispose {}
+        window.hold(flag)
+        window.addFlags(flag)
+        onDispose { if (window.release(flag)) window.clearFlags(flag) }
     }
 }
 
 /**
- * How many parts of the screen want each flag of a window. While one screen replaces another both are there for a
- * moment, and the one that leaves must not take away what the new one needs.
+ * How many parts of the screen want each flag of a window, or have its status bar hidden. While one screen replaces
+ * another both are there for a moment, and the one that leaves must not take away what the new one needs.
  */
 private val flagHolders = WeakHashMap<Window, MutableMap<Int, Int>>()
+
+private fun Window.hold(flag: Int) {
+    val holders = flagHolders.getOrPut(this) { mutableMapOf() }
+    holders[flag] = (holders[flag] ?: 0) + 1
+}
+
+/** True when nobody holds it any more. */
+private fun Window.release(flag: Int): Boolean {
+    val holders = flagHolders[this] ?: return true
+    val left = (holders[flag] ?: 1) - 1
+    holders[flag] = left
+    return left <= 0
+}
+
+/** Stands for the hidden status bar, which is no flag of a window. */
+private const val HIDDEN_BAR = 0
 
 /**
  * Calls [onLeave] once this screen is no longer in use: another screen covers it, the app went to the background, or
@@ -137,3 +149,10 @@ fun LeaveEffect(onLeave: () -> Unit) {
 
 /** Longer than a glance at the recent apps or a short dialog of the system. */
 private const val PAUSED_MILLIS = 1_500L
+
+/**
+ * For the root of a window. Up to Android 8.1 the first thing in it that can have the focus gets it by itself: when the
+ * window is new, and whenever something else is to lose it. Without this that would be the first field, and the
+ * keyboard would open for it, or not go away.
+ */
+internal val TakesFirstFocus = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) Modifier.focusTarget() else Modifier

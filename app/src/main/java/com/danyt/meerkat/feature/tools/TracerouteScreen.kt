@@ -30,6 +30,7 @@ import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.RunOutcome
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
@@ -39,6 +40,7 @@ import com.danyt.meerkat.core.links.HostMemory
 import com.danyt.meerkat.core.links.HostRow
 import com.danyt.meerkat.core.links.OpenInButton
 import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.WithHostsUsedLast
 import com.danyt.meerkat.core.links.hostLinks
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.TraceHop
@@ -84,7 +86,7 @@ class TracerouteViewModel(
     private val tracer: Tracer,
     private val localNetwork: LocalNetwork,
     reportStore: ReportStore,
-    private val memory: HostMemory,
+    val memory: HostMemory,
     host: String? = null,
 ) : ReportingViewModel(reportStore) {
     private val _state = MutableStateFlow(TraceUiState(host = host.orEmpty()))
@@ -150,6 +152,8 @@ class TracerouteViewModel(
         _state.update { it.copy(running = false) }
     }
 
+    fun clear() = _state.update { TraceUiState(it.host) }
+
     private companion object {
         const val NAME_TIMEOUT_MILLIS = 3_000L
     }
@@ -185,23 +189,32 @@ fun TracerouteScreen(
         title = stringResource(R.string.tool_traceroute_title),
         onTitleClick = onBack,
         actions = { ToolActions(intro, hasReport = state.hasReport(), onReport = { showReport = true }) },
+        onClear = viewModel::clear.takeIf { state.hasReport() },
+        outcome = RunOutcome.Found.takeIf { state.hasReport() && state.finished },
     ) {
         item(key = "form") {
             Column(ToolInset.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextField(
+                WithHostsUsedLast(
+                    memory = viewModel.memory,
                     value = state.host,
-                    onValueChange = viewModel::setHost,
-                    label = stringResource(R.string.tool_host),
-                    placeholder = stringResource(R.string.tool_host_placeholder),
-                    enabled = !state.running,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Go,
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { start() }),
-                    clearable = true,
-                )
+                    onPick = viewModel::setHost,
+                    fits = { it is ToolLink.Traceroute },
+                ) {
+                    TextField(
+                        value = state.host,
+                        onValueChange = viewModel::setHost,
+                        label = stringResource(R.string.tool_host),
+                        placeholder = stringResource(R.string.tool_host_placeholder),
+                        enabled = !state.running,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Go,
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { start() }),
+                        clearable = true,
+                    )
+                }
                 if (state.running) {
                     PrimaryButton(
                         text = stringResource(R.string.action_stop),

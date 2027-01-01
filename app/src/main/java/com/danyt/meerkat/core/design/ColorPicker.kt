@@ -201,7 +201,8 @@ private fun DrawScope.drawThumb(center: Offset, fill: Color) {
 @Composable
 fun AccentSwatches(selected: Color?, onPick: (Color) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Row(modifier.fillMaxWidth().selectableGroup()) {
-        AccentPresets.forEach { preset ->
+        AccentPresets.forEachIndexed { index, preset ->
+            val name = stringResource(AccentNames[index])
             val isSelected = preset.toArgb() == selected?.toArgb()
             Box(
                 modifier = Modifier
@@ -215,7 +216,7 @@ fun AccentSwatches(selected: Color?, onPick: (Color) -> Unit, modifier: Modifier
                         role = Role.RadioButton,
                         onClick = { onPick(preset) },
                     )
-                    .semantics { contentDescription = preset.toHexString() },
+                    .semantics { contentDescription = name },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(

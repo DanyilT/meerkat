@@ -190,6 +190,20 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** Changes the list of saved DNS servers. [how] makes the new one out of the one that is there. */
+    suspend fun changeDnsServers(how: (List<DnsServer>) -> List<DnsServer>) {
+        write { preferences ->
+            val servers = how(toDnsServers(preferences[Keys.dnsServers]))
+            preferences[Keys.dnsServers] =
+                servers.joinToString(RANGE_SEPARATOR) { it.address + FIELD_SEPARATOR + it.name }
+        }
+    }
+
+    private fun toDnsServers(text: String?): List<DnsServer> =
+        text.orEmpty().split(RANGE_SEPARATOR).filter { it.isNotEmpty() }.map { line ->
+            DnsServer(line.substringBefore(FIELD_SEPARATOR), line.substringAfter(FIELD_SEPARATOR, ""))
+        }
+
     /** Remembers the size of the text in terminals, in sp. */
     suspend fun setTerminalTextSize(size: Float) {
         write { it[Keys.terminalTextSize] = size }
@@ -259,8 +273,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     /** Remembers that the introduction with [key] was acknowledged. */
-    suspend fun markIntroSeen(key: String) {
-        write { it[Keys.seenIntros] = it[Keys.seenIntros].orEmpty() + key }
+    suspend fun markIntrosSeen(keys: Set<String>) {
+        write { it[Keys.seenIntros] = it[Keys.seenIntros].orEmpty() + keys }
     }
 
     /** Forgets which introductions were acknowledged, so every screen introduces itself once more. */
@@ -366,6 +380,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 ?: defaults.searchBar,
             searchOnDashboard = preferences[Keys.searchOnDashboard] ?: defaults.searchOnDashboard,
             keepsRecentHosts = preferences[Keys.keepsRecentHosts] ?: defaults.keepsRecentHosts,
+            dnsServers = toDnsServers(preferences[Keys.dnsServers]),
             wakeDevices = preferences[Keys.wakeDevices].orEmpty().split(RANGE_SEPARATOR).mapNotNull { line ->
                 val fields = line.split(FIELD_SEPARATOR)
                 val port = fields.getOrNull(3)?.toIntOrNull() ?: return@mapNotNull null
@@ -427,6 +442,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val searchBar = stringPreferencesKey("search_bar")
         val searchOnDashboard = booleanPreferencesKey("search_on_dashboard")
         val keepsRecentHosts = booleanPreferencesKey("keeps_recent_hosts")
+        val dnsServers = stringPreferencesKey("dns_servers")
         val wakeDevices = stringPreferencesKey("wake_devices")
         val terminalTextSize = floatPreferencesKey("terminal_text_size")
     }

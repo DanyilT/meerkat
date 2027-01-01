@@ -175,6 +175,8 @@ internal fun TileGrid(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnEdit by rememberUpdatedState(onEdit)
     val editLabel = stringResource(R.string.edit_dashboard)
+    val before = stringResource(R.string.edit_move_before)
+    val after = stringResource(R.string.edit_move_after)
     val editAction = remember(editLabel) {
         listOf(
             CustomAccessibilityAction(editLabel) {
@@ -328,6 +330,16 @@ internal fun TileGrid(
             }
         }
 
+        // For those who cannot drag a tile, as with a screen reader.
+        fun moves(index: Int) = listOf(before to index - 1, after to index + 1)
+            .filter { (_, to) -> to in order.indices }
+            .map { (label, to) ->
+                CustomAccessibilityAction(label) {
+                    onReorder(order.moved(index, to).map { it.route })
+                    true
+                }
+            }
+
         val gridHeight = with(density) { grid.heightPx(cells).toDp() }
         Box(Modifier.fillMaxWidth().roomAbove { room.value }.height(gridHeight)) {
             order.forEachIndexed { index, item ->
@@ -437,6 +449,7 @@ internal fun TileGrid(
                             },
                             badgeEmphasized = item.isNew,
                             action = if (editing) ({ RemoveButton(title) { onRemove(item.route) } }) else null,
+                            onClickLabel = if (editing) stringResource(R.string.edit_add_size) else null,
                             onLongClick = when {
                                 tabs.isNotEmpty() -> tabMenu::open
                                 editing -> null
@@ -445,7 +458,7 @@ internal fun TileGrid(
                             onLongClickLabel = stringResource(
                                 if (tabs.isNotEmpty()) R.string.tool_tabs_open else R.string.edit_button_show,
                             ),
-                            actions = if (editing) emptyList() else editAction,
+                            actions = if (editing) moves(index) else editAction,
                             size = item.size,
                             selected = editing && selected == item.route,
                             cornerIcon = item.parent?.icon,

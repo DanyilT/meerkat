@@ -57,6 +57,9 @@ class SheetMotionTest {
         SheetMotion(CoroutineScope(Dispatchers.Unconfined), hasHalf, animates = false, fling = 300f) { isGone = true }
             .apply { measured(height.toFloat(), room = 2000f) }
 
+    /** A sheet with a finger on it. */
+    private fun touched(hasHalf: Boolean = true) = sheet(hasHalf = hasHalf).apply { touched(true) }
+
     private fun SheetMotion.scroll(delta: Int): Int {
         val available = Offset(0f, delta.toFloat())
         val taken = scrolling.onPreScroll(available, NestedScrollSource.UserInput)
@@ -72,7 +75,7 @@ class SheetMotionTest {
 
     @Test
     fun `scrolling opens all of it first, and then moves the content`() {
-        val sheet = sheet()
+        val sheet = touched()
         assertEquals(1000f, sheet.shown)
         assertEquals("All of it goes to the sheet", -500, sheet.scroll(-500))
         assertEquals("Only as much as there was left", -300, sheet.scroll(-500))
@@ -84,7 +87,7 @@ class SheetMotionTest {
 
     @Test
     fun `beyond the end of the content nothing moves`() {
-        val sheet = sheet().apply { goTo(SheetStop.Open) }
+        val sheet = touched().apply { goTo(SheetStop.Open) }
         assertEquals(0, sheet.scrollBeyond(-400))
         assertEquals(0, sheet.letGo(-3000))
         assertEquals(1800f, sheet.shown)
@@ -93,7 +96,7 @@ class SheetMotionTest {
 
     @Test
     fun `at the top of the content the sheet goes down with the finger`() {
-        val sheet = sheet().apply { goTo(SheetStop.Open) }
+        val sheet = touched().apply { goTo(SheetStop.Open) }
         assertEquals("While there is something to scroll, it stays", 0, sheet.scroll(300))
         assertEquals(300, sheet.scrollBeyond(300))
         assertEquals(1500f, sheet.shown)
@@ -105,7 +108,7 @@ class SheetMotionTest {
 
     @Test
     fun `pulled down it goes away, once`() {
-        val sheet = sheet()
+        val sheet = touched()
         sheet.scrollBeyond(700)
         assertEquals(false, isGone)
         sheet.letGo()
@@ -127,8 +130,29 @@ class SheetMotionTest {
     }
 
     @Test
+    fun `what a finger has scrolled counts, also when it is gone by then`() {
+        val sheet = touched()
+        assertEquals(-200, sheet.scroll(-200))
+        sheet.touched(false)
+        assertEquals(-200, sheet.scroll(-200))
+        assertEquals("It goes on with the speed of the finger", -900, sheet.letGo(-900))
+        assertEquals(SheetStop.Open, sheet.stop)
+    }
+
+    @Test
+    fun `a key or a mouse wheel never lets go, and leaves the sheet nowhere in between`() {
+        val sheet = sheet()
+        assertEquals("The first one opens it", -80, sheet.scroll(-80))
+        assertEquals(1800f, sheet.shown)
+        assertEquals(SheetStop.Open, sheet.stop)
+        assertEquals("The next ones scroll", 0, sheet.scroll(-80))
+        assertEquals("At the top it stays", 0, sheet.scrollBeyond(80))
+        assertEquals(1800f, sheet.shown)
+    }
+
+    @Test
     fun `one without a half is there as a whole`() {
-        val sheet = sheet(hasHalf = false)
+        val sheet = touched(hasHalf = false)
         assertEquals(1800f, sheet.shown)
         assertEquals("Its content scrolls at once", 0, sheet.scroll(-200))
     }

@@ -3,7 +3,6 @@ package com.danyt.meerkat.core.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +29,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -118,12 +119,8 @@ fun DataTable(
         }
         rows.forEachIndexed { rowIndex, row ->
             Hairline()
-            val press = if (onRowLongClick != null) {
-                Modifier.combinedClickable(onLongClick = { onRowLongClick(rowIndex) }, onClick = {})
-            } else {
-                Modifier
-            }
-            TableRow(minHeight = 44, modifier = press) {
+            val press = if (onRowLongClick != null) Modifier.onHold { onRowLongClick(rowIndex) } else Modifier
+            TableRow(minHeight = 44, modifier = press.saysRow(columns.map { it.title }, row)) {
                 columns.forEachIndexed { index, column ->
                     Text(
                         text = row.getOrElse(index) { "" },
@@ -223,11 +220,7 @@ fun LazyListScope.dataTableItems(
     items(count = rows.size, key = { "$key-$it" }, contentType = { key }) { index ->
         CardSlice(modifier, isFirst = false, isLast = index == rows.lastIndex) {
             if (!rawOutput || index == 0) Hairline()
-            val press = if (onRowLongClick != null) {
-                Modifier.combinedClickable(onLongClick = { onRowLongClick(index) }, onClick = {})
-            } else {
-                Modifier
-            }
+            val press = if (onRowLongClick != null) Modifier.onHold { onRowLongClick(index) } else Modifier
             val edges = when {
                 !rawOutput -> Modifier.padding(vertical = 10.dp)
                 else -> Modifier.padding(
@@ -235,7 +228,8 @@ fun LazyListScope.dataTableItems(
                     bottom = if (index == rows.lastIndex) 10.dp else 0.dp,
                 )
             }
-            TableRow(minHeight = if (rawOutput) 16 else 24, press.then(edges)) {
+            val spoken = if (rawOutput) Modifier else Modifier.saysRow(columns, rows[index])
+            TableRow(minHeight = if (rawOutput) 16 else 24, press.then(spoken).then(edges)) {
                 columns.indices.forEach { column ->
                     Text(
                         text = rows[index].getOrElse(column) { "" },
@@ -249,6 +243,12 @@ fun LazyListScope.dataTableItems(
     }
 }
 
+
+/** Has a screen reader read a row as one, each text with the name of its column: "Port 22, Service SSH". */
+private fun Modifier.saysRow(columns: List<String>, row: List<String>) = semantics(mergeDescendants = true) {
+    val cells = columns.mapIndexed { index, title -> title to row.getOrElse(index) { "" } }
+    contentDescription = cells.filter { it.second.isNotBlank() }.joinToString { (title, text) -> "$title $text" }
+}
 
 /** The space left and right of a row's text, and between its columns. */
 private val TableInset = 16.dp

@@ -22,6 +22,8 @@ import com.danyt.meerkat.core.design.Hairline
 import com.danyt.meerkat.core.design.HeaderButton
 import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.PrimaryButton
+import com.danyt.meerkat.core.design.SheetAction
+import com.danyt.meerkat.core.design.SheetNeighbors
 import com.danyt.meerkat.core.design.agoText
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
@@ -137,10 +139,8 @@ internal fun LazyListScope.wifiItems(
     item(key = "wifi-list") {
         val resources = LocalResources.current
         val copy = rememberCopyText()
-        // Access points with the same name are one network (a mesh, or a router's 2.4 and 5 GHz radios): one row,
-        // strongest access point first. Hidden networks have no name to group by, so each stays on its own.
-        val groups = remember(state.shown) { groupByNetwork(state.shown) }
-        val count = groups.size
+        val rows = remember(state) { state.rows() }
+        val count = rows.size
         val total = remember(state.networks) { groupByNetwork(state.networks).size }
         // The clock is read here, not for the whole screen, so only this section redraws every second.
         val now = rememberNow()
@@ -170,12 +170,10 @@ internal fun LazyListScope.wifiItems(
                 val empty = if (state.networks.isEmpty()) R.string.nearby_wifi_empty else R.string.nearby_filter_none
                 GroupedRow(stringResource(empty), titleColor = AppTheme.colors.secondaryLabel)
             }
-            // The network this device is on comes first, set apart like this device in the LAN scanner.
+            // Set apart like this device in the LAN scanner.
             val connected = state.connection
-            fun isConnected(group: List<WifiNetwork>) = connected != null && group.any(connected::isOn)
-            val (mine, others) = groups.partition(::isConnected)
-            mine.forEach { group ->
-                val network = group.first { point -> connected?.bssid == null || point.bssid == connected.bssid }
+            val (mine, others) = rows.partition { it.isConnected }
+            mine.forEach { (network) ->
                 GroupedRow(
                     title = resources.networkName(network),
                     titleNote = stringResource(R.string.nearby_wifi_connected),
@@ -194,13 +192,12 @@ internal fun LazyListScope.wifiItems(
             if (mine.isNotEmpty() && others.isNotEmpty()) {
                 Hairline(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             }
-            others.forEach { group ->
-                val network = group.first()
-                val more = resources.getQuantityString(R.plurals.nearby_wifi_access_points, group.size, group.size)
+            others.forEach { (network, points) ->
+                val more = resources.getQuantityString(R.plurals.nearby_wifi_access_points, points, points)
                 GroupedRow(
                     title = resources.networkName(network),
                     titleColor = if (network.ssid == null) AppTheme.colors.secondaryLabel else AppTheme.colors.label,
-                    subtitle = listOfNotNull(resources.networkSummary(network), more.takeIf { group.size > 1 })
+                    subtitle = listOfNotNull(resources.networkSummary(network), more.takeIf { points > 1 })
                         .joinToString("\n"),
                     trailing = { SignalValue(network.dbm, signalLevel(network.dbm)) },
                     onClick = { actions.onSelect(network.bssid) },
@@ -222,6 +219,7 @@ internal fun WifiDetails(
     connection: WifiConnection?,
     onSelect: (bssid: String) -> Unit,
     onDismiss: () -> Unit,
+    neighbors: SheetNeighbors? = null,
     maker: String? = null,
     onScanNetwork: (() -> Unit)? = null,
 ) {
@@ -230,9 +228,11 @@ internal fun WifiDetails(
     val speed = own?.linkSpeed
     val meters = wifiDistanceMeters(network.dbm, network.frequency)
     DetailSheet(
+        about = network.bssid,
         title = resources.networkName(network),
         icon = AppIcons.Wifi,
         onDismiss = onDismiss,
+        neighbors = neighbors,
         subtitle = listOfNotNull(
             stringResource(R.string.nearby_wifi_connected).takeIf { own != null },
             resources.standard(network).ifEmpty { null },
@@ -250,9 +250,11 @@ internal fun WifiDetails(
             network.channel?.let { stringResource(R.string.nearby_channel) to it.toString() },
         ),
         // On the network this device is on, a shortcut to scanning it for devices.
-        actions = onScanNetwork?.takeIf { own != null }?.let { scan ->
-            { PrimaryButton(stringResource(R.string.nearby_wifi_scan_network), scan, Modifier.weight(1f)) }
-        },
+        actions = listOfNotNull(
+            onScanNetwork?.takeIf { own != null }?.let { scan ->
+                SheetAction(stringResource(R.string.nearby_wifi_scan_network), AppIcons.Lan, onClick = scan)
+            },
+        ),
     ) {
         resources.wifiDetails(network, connection, maker).forEach { FactSection(stringResource(it.title), it.facts) }
 
@@ -277,6 +279,28 @@ internal fun WifiDetails(
     }
 }
 
+/**
+ * A row of the list. Access points with the same name are one network (a mesh, or a router's 2.4 and 5 GHz radios).
+ *
+ * @property network the access point that the row is about: the one this device is on, or else the strongest one.
+ * @property points how many access points there are.
+ */
+internal data class WifiRow(val network: WifiNetwork, val points: Int, val isConnected: Boolean) {
+    /** Stays the same, whichever of its access points is the strongest at the moment. */
+    val key: String get() = network.rowKey
+}
+
+/** What access points have in common that are one network: the name, or nothing for one that hides it. */
+internal val WifiNetwork.rowKey: String get() = ssid ?: "\u0000$bssid"
+
+/** What the list shows, from top to bottom: the network this device is on first, and then the strongest ones. */
+internal fun WifiTabState.rows(): List<WifiRow> {
+    fun isMine(point: WifiNetwork) = connection?.isOn(point) == true
+    return groupByNetwork(shown)
+        .map { group -> WifiRow(group.firstOrNull(::isMine) ?: group.first(), group.size, group.any(::isMine)) }
+        .sortedByDescending { it.isConnected }
+}
+
 /** Access points grouped into networks by name, keeping the list's order. Hidden networks stay single. */
 internal fun groupByNetwork(points: List<WifiNetwork>): List<List<WifiNetwork>> =
-    points.groupBy { it.ssid ?: "\u0000" + it.bssid }.values.toList()
+    points.groupBy { it.rowKey }.values.toList()

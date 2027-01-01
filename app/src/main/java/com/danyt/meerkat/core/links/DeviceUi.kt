@@ -21,6 +21,21 @@ val DeviceKind.icon: ImageVector
         DeviceKind.Unknown -> AppIcons.Gadget
     }
 
+/** What the [icon] shows, in one word, or null where it says nothing about the device. */
+@get:StringRes
+val DeviceKind.label: Int?
+    get() = when (this) {
+        DeviceKind.Router -> R.string.device_router
+        DeviceKind.Computer -> R.string.device_computer
+        DeviceKind.Server -> R.string.device_server
+        DeviceKind.Printer -> R.string.device_printer
+        DeviceKind.Tv -> R.string.device_tv
+        DeviceKind.Camera -> R.string.device_camera
+        DeviceKind.Speaker -> R.string.device_speaker
+        DeviceKind.Phone -> R.string.device_phone
+        DeviceKind.Unknown -> null
+    }
+
 /** What a device of this kind is said to be, such as "Probably a printer", or null when there is no telling. */
 @get:StringRes
 val DeviceKind.guess: Int?

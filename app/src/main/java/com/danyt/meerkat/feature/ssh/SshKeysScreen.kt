@@ -378,19 +378,20 @@ private fun KeyDetails(key: SshKey, viewModel: SshKeysViewModel, onDismiss: () -
                 onClick = { deleting = true },
             )
         }
-    }
-    if (deleting) {
-        ConfirmDialog(
-            title = stringResource(R.string.ssh_key_delete_title, key.name),
-            message = stringResource(R.string.ssh_key_delete_message),
-            confirmLabel = stringResource(R.string.action_delete),
-            destructive = true,
-            onConfirm = {
-                viewModel.delete(key)
-                onDismiss()
-            },
-            onDismiss = { deleting = false },
-        )
+        // In here, to lie above the sheet also when that is another one because the device was turned.
+        if (deleting) {
+            ConfirmDialog(
+                title = stringResource(R.string.ssh_key_delete_title, key.name),
+                message = stringResource(R.string.ssh_key_delete_message),
+                confirmLabel = stringResource(R.string.action_delete),
+                destructive = true,
+                onConfirm = {
+                    viewModel.delete(key)
+                    onDismiss()
+                },
+                onDismiss = { deleting = false },
+            )
+        }
     }
 }
 

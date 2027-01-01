@@ -19,13 +19,16 @@ import com.danyt.meerkat.core.net.ScanEvent
 import com.danyt.meerkat.core.net.TargetError
 import com.danyt.meerkat.core.net.TargetResult
 import com.danyt.meerkat.core.net.WellKnownPorts
+import com.danyt.meerkat.core.net.addressOf
 import com.danyt.meerkat.core.net.commonPorts
 import com.danyt.meerkat.core.net.isInScope
 import com.danyt.meerkat.core.net.isLoopback
+import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.net.parsePorts
 import com.danyt.meerkat.core.net.parseTarget
 import com.danyt.meerkat.core.net.serviceName
 import com.danyt.meerkat.core.net.touchesLocalNetwork
+import com.danyt.meerkat.core.net.withPublic
 import com.danyt.meerkat.core.results.ScanSummary
 import com.danyt.meerkat.core.results.devicesReport
 import com.danyt.meerkat.core.results.portsReport
@@ -41,6 +44,7 @@ import com.danyt.meerkat.core.shell.ShellStatus
 import com.danyt.meerkat.core.shell.arguments
 import com.danyt.meerkat.core.shell.misused
 import java.net.Inet4Address
+import java.net.Inet6Address
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -164,7 +168,9 @@ class ScanCommand(
             else -> ScanConfig.Quick.copy(resolveNames = true)
         }
         val server = arguments.value(Dns) ?: return base
-        val address = Ipv4.parse(server) ?: throw misused(R.string.shell_bad_address, server)
+        val known = settings.settings.first().dnsServers.withPublic().addressOf(server)
+        if (parseNumericAddress(known) is Inet6Address) throw ShellException(R.string.shell_scan_dns_ipv4)
+        val address = Ipv4.parse(known) ?: throw misused(R.string.shell_bad_address, server)
         return base.copy(resolveNames = true, dnsServer = address)
     }
 

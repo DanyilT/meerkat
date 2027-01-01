@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danyt.meerkat.core.links.HostMemory
+import com.danyt.meerkat.core.net.DnsServers
 import com.danyt.meerkat.core.net.IpRange
 import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.LocalNetwork
@@ -11,9 +12,9 @@ import com.danyt.meerkat.core.net.PortPreset
 import com.danyt.meerkat.core.net.PortScanSession
 import com.danyt.meerkat.core.net.PortScanState
 import com.danyt.meerkat.core.net.Protocol
-import com.danyt.meerkat.core.net.ScanStatus
 import com.danyt.meerkat.core.net.WellKnownPorts
 import com.danyt.meerkat.core.net.commonPorts
+import com.danyt.meerkat.core.net.dnsServerAt
 import com.danyt.meerkat.core.net.formatPorts
 import com.danyt.meerkat.core.net.isInScope
 import com.danyt.meerkat.core.net.isLoopback
@@ -23,6 +24,7 @@ import com.danyt.meerkat.core.reports.Report
 import com.danyt.meerkat.core.reports.ReportHashes
 import com.danyt.meerkat.core.reports.ReportStore
 import com.danyt.meerkat.core.settings.AppSettings
+import com.danyt.meerkat.core.settings.DnsServer
 import com.danyt.meerkat.core.settings.SavedPortScan
 import com.danyt.meerkat.core.settings.SettingsRepository
 import java.io.IOException
@@ -61,7 +63,8 @@ class PortsViewModel(
     private val localNetwork: LocalNetwork,
     private val settingsRepository: SettingsRepository,
     private val reportStore: ReportStore,
-    private val memory: HostMemory,
+    val memory: HostMemory,
+    private val servers: DnsServers,
     private val initialHost: String?,
 ) : ViewModel() {
 
@@ -70,8 +73,9 @@ class PortsViewModel(
     private val form = MutableStateFlow(
         session.state.value.let { last ->
             val form = PortsUiState().of(settingsRepository.latest.portScan)
-            // Opened by a link: start with its host. Opened on its own: show the last scan again.
-            if (initialHost != null) form.copy(host = initialHost) else form.of(last)
+            // Opened by a link: start with its host. Opened on its own: show the last scan again. The options are the
+            // ones that were chosen here last, as that scan can come from a device's sheet, which has no choice.
+            form.copy(host = initialHost ?: last.host?.toString().orEmpty())
         },
     )
 
@@ -79,14 +83,26 @@ class PortsViewModel(
     // one. What is scanned there does not take away the result here.
     private val shown = MutableStateFlow(session.state.value.takeIf(::belongsHere) ?: PortScanState())
 
-    /** Whether [scan] is of use where nothing was scanned yet. An old result of another host than the link's is not. */
+    /**
+     * Whether [scan] is of use where nothing was scanned yet. One of another host than the link's is not, also when it
+     * still runs: its card would stand where the user expects the host that they have come for.
+     */
     private fun belongsHere(scan: PortScanState): Boolean =
-        initialHost == null || scan.status == ScanStatus.Running || scan.host?.toString() == initialHost
+        initialHost == null || scan.host?.toString() == initialHost
+
+    /** The scan that was there before this screen. A device's sheet that led here by a link shows it as well. */
+    private val before: Long? = session.state.value.startedAt
+
+    /** A scan from elsewhere that was there when the results were cleared. It is not to take their place. */
+    private var leftOut: Long? = null
 
     init {
         viewModelScope.launch {
             session.state.collect { now ->
-                shown.update { if (it.startedAt != null || belongsHere(now)) it.followedBy(now) else it }
+                shown.update {
+                    val isWanted = it.startedAt != null || belongsHere(now) && now.startedAt != leftOut
+                    if (isWanted) it.followedBy(now) else it
+                }
             }
         }
         viewModelScope.launch { reportStore.load() }
@@ -209,7 +225,23 @@ class PortsViewModel(
         )
     }
 
+    /** The user's own DNS servers. */
+    val dnsServers: StateFlow<List<DnsServer>> = servers.saved
+
+    /** Puts the one at [host] into that list, or takes it out again. */
+    fun toggleDnsServer(host: Ipv4) {
+        dnsServerAt(host.toString())?.let(servers::toggle)
+    }
+
     fun cancelScan() = session.cancel()
+
+    /** Forgets the results here, and for the next port scanner as well, unless they are also shown elsewhere. */
+    fun clearResults() {
+        val now = session.state.value.startedAt
+        val isShared = initialHost != null && now == before
+        if (now == shown.value.startedAt && !isShared) session.clear() else leftOut = now
+        shown.value = PortScanState()
+    }
 
     /** Remembers that the report with this fingerprint was exported to a file. */
     fun markExported(hash: String) {

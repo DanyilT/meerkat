@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -54,7 +55,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.danyt.meerkat.R
 import kotlinx.coroutines.delay
@@ -103,7 +106,8 @@ fun TextField(
                     text = label,
                     style = AppTheme.typography.subhead,
                     color = colors.secondaryLabel,
-                    modifier = Modifier.weight(1f),
+                    // The field says it.
+                    modifier = Modifier.weight(1f).onlyForTheEye(),
                 )
                 if (onHelp != null) HelpButton(onHelp)
             }
@@ -120,7 +124,7 @@ fun TextField(
                     edited = change
                     if (change.text != value) onValueChange(change.text)
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().named(label).staysInSight(),
                 enabled = enabled,
                 singleLine = singleLine,
                 textStyle = AppTheme.typography.body.copy(color = colors.label),
@@ -135,6 +139,7 @@ fun TextField(
             )
         } else {
             TransformingField(
+                label = label,
                 value = value,
                 onValueChange = onValueChange,
                 transformInput = transformInput,
@@ -158,6 +163,10 @@ fun TextField(
         }
     }
 }
+
+/** Has a screen reader say what a field is for, together with what is in it. */
+private fun Modifier.named(label: String?) =
+    if (label == null) this else semantics { contentDescription = label }
 
 /** What is around the text of a [TextField]: the outline, the placeholder, and the buttons at the right end. */
 @Composable
@@ -214,6 +223,7 @@ private fun FieldFrame(
  */
 @Composable
 private fun TransformingField(
+    label: String?,
     value: String,
     onValueChange: (String) -> Unit,
     transformInput: (old: String, new: String) -> String,
@@ -242,7 +252,7 @@ private fun TransformingField(
     val action = keyboardActions.forKey(keyboardOptions.imeAction)
     BasicTextField(
         state = field,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().named(label).staysInSight(),
         enabled = enabled,
         inputTransformation = transformation,
         textStyle = AppTheme.typography.body.copy(color = colors.label),
@@ -438,7 +448,7 @@ fun FieldButton(
         modifier = modifier
             .size(width = 36.dp, height = 48.dp)
             .clip(RoundedCornerShape(Corners.Touch))
-            .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
@@ -512,7 +522,7 @@ fun SearchField(
                 modifier = Modifier
                     .background(colors.card, CircleShape)
                     .border(1.dp, colors.outline, CircleShape)
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = SearchFieldMinHeight)
                     .padding(horizontal = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -525,7 +535,15 @@ fun SearchField(
                 Spacer(Modifier.width(7.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (state.text.isEmpty()) {
-                        Text(placeholder, style = AppTheme.typography.body, color = colors.secondaryLabel, maxLines = 1)
+                        val style = AppTheme.typography.body
+                        Text(
+                            text = placeholder,
+                            style = style,
+                            color = colors.secondaryLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            autoSize = sizesThatFit(style),
+                        )
                     }
                     innerTextField()
                 }
@@ -554,6 +572,15 @@ fun SearchField(
             }
         },
     )
+}
+
+private val SearchFieldMinHeight = 42.dp
+
+/** How high a [SearchField] is, for a list that something floats over. */
+@Composable
+internal fun searchFieldHeight(): Dp {
+    val line = AppTheme.typography.body.lineHeight
+    return maxOf(SearchFieldMinHeight, with(LocalDensity.current) { line.toDp() })
 }
 
 @Preview

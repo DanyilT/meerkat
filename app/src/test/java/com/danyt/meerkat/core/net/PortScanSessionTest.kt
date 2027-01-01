@@ -63,6 +63,11 @@ class PortScanSessionTest {
             assertEquals(2, state.silent)
             assertEquals(6, state.scanned)
             assertEquals(6, state.total)
+
+            session.clear()
+            assertEquals(PortScanState(), session.state.value)
+            // Another screen that shows it keeps it.
+            assertEquals(state, state.followedBy(session.state.value))
         } finally {
             job.cancelAndJoin()
         }

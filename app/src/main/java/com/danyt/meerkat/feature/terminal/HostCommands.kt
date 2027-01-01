@@ -4,6 +4,7 @@ import com.danyt.meerkat.R
 import com.danyt.meerkat.core.net.DnsAnswer
 import com.danyt.meerkat.core.net.DnsLookup
 import com.danyt.meerkat.core.net.DnsRecord
+import com.danyt.meerkat.core.net.DnsServers
 import com.danyt.meerkat.core.net.DnsType
 import com.danyt.meerkat.core.net.LocalNetwork
 import com.danyt.meerkat.core.net.MAX_PORT
@@ -16,9 +17,11 @@ import com.danyt.meerkat.core.net.Pinger
 import com.danyt.meerkat.core.net.TraceHop
 import com.danyt.meerkat.core.net.Tracer
 import com.danyt.meerkat.core.net.Whois
+import com.danyt.meerkat.core.net.addressOf
 import com.danyt.meerkat.core.net.nameOf
 import com.danyt.meerkat.core.net.parseNumericAddress
 import com.danyt.meerkat.core.net.whoisQuery
+import com.danyt.meerkat.core.net.withPublic
 import com.danyt.meerkat.core.results.dnsReport
 import com.danyt.meerkat.core.results.pingReport
 import com.danyt.meerkat.core.results.traceReport
@@ -253,7 +256,11 @@ class TracerouteCommand(private val tracer: Tracer, private val network: LocalNe
 }
 
 /** "dig", also as "host" and "nslookup": asks a DNS server. */
-class DigCommand(private val lookup: DnsLookup, private val network: LocalNetwork) : ShellCommand(
+class DigCommand(
+    private val lookup: DnsLookup,
+    private val network: LocalNetwork,
+    private val servers: DnsServers,
+) : ShellCommand(
     name = "dig",
     group = CommandGroup.Network,
     summary = R.string.shell_dig,
@@ -268,7 +275,8 @@ class DigCommand(private val lookup: DnsLookup, private val network: LocalNetwor
         val arguments = call.arguments()
         val question = read(call, arguments.rest, arguments.value(Type))
         val server = if (question.server != null) {
-            parseNumericAddress(question.server) ?: throw ShellException(R.string.tool_dns_bad_server)
+            parseNumericAddress(servers.saved.value.withPublic().addressOf(question.server))
+                ?: throw ShellException(R.string.tool_dns_bad_server)
         } else {
             network.dnsServers().firstOrNull() ?: throw ShellException(R.string.shell_dig_no_server)
         }
@@ -343,7 +351,13 @@ class DigCommand(private val lookup: DnsLookup, private val network: LocalNetwor
     )
 
     override fun suggest(words: List<String>, known: KnownNames): List<String> =
-        if (words.size > 1) DnsType.entries.map { it.name.lowercase() } + "@1.1.1.1" else known.hosts
+        if (words.size > 1) DnsType.entries.map { it.name.lowercase() } + serverWords() else known.hosts
+
+    /** The servers there are to choose from, by name, or by address where the name has a blank in it. */
+    private fun serverWords() = servers.saved.value.withPublic().map { server ->
+        "@" + server.label.lowercase().takeUnless { word -> word.any { it.isWhitespace() } }.orEmpty()
+            .ifEmpty { server.address }
+    }
 
     private companion object {
         val Type = ShellOption("-t", value = "type", about = R.string.shell_dig_type)

@@ -30,6 +30,7 @@ import com.danyt.meerkat.core.design.IconButton
 import com.danyt.meerkat.core.design.InfoHeading
 import com.danyt.meerkat.core.design.InfoText
 import com.danyt.meerkat.core.design.SegmentedControl
+import com.danyt.meerkat.core.design.rememberNeighbors
 import com.danyt.meerkat.core.help.IntroDialog
 import com.danyt.meerkat.core.help.IntroKeys
 import com.danyt.meerkat.core.help.Intros
@@ -141,6 +142,8 @@ fun NearbyScreen(
                 enabled = hasReport(tab, wifi, bluetooth, cell, nfc),
             )
         },
+        // The other lists are about what is there now, and would fill up again at once.
+        onClear = viewModel.nfc::clear.takeIf { tab == NearbyTab.Nfc && nfc.tags.isNotEmpty() },
     ) {
         item(key = "tabs") {
             SegmentedControl(
@@ -190,7 +193,7 @@ fun NearbyScreen(
             NearbyTab.Nfc -> nfcItems(
                 state = nfc,
                 animate = animate,
-                actions = NfcActions(openSettings, viewModel.nfc::clear, onOpenToolSettings, viewModel.nfc::reread),
+                actions = NfcActions(openSettings, onOpenToolSettings, viewModel.nfc::reread),
             )
         }
     }
@@ -203,6 +206,13 @@ fun NearbyScreen(
         NearbyTab.Nfc -> false
     }
     LaunchedEffect(selected, listed) { if (!listed) selected = null }
+    val (entries, entry) = remember(tab, selected, wifi, bluetooth, cell) {
+        entriesOf(tab, wifi, bluetooth, cell, selected)
+    }
+    // These lists are sorted by signal, which changes all the time.
+    val neighbors = rememberNeighbors(entries, entry, isSteady = false) { key ->
+        selected = if (tab == NearbyTab.Wifi) wifi.rows().firstOrNull { it.key == key }?.network?.bssid else key
+    }
     selected?.let { key ->
         val close = { selected = null }
         when (tab) {
@@ -214,6 +224,7 @@ fun NearbyScreen(
                     connection = wifi.connection,
                     onSelect = { selected = it },
                     onDismiss = close,
+                    neighbors = neighbors,
                     maker = makers?.of(network.bssid),
                     // The window would stay over the scanner until this screen is taken apart.
                     onScanNetwork = {
@@ -231,10 +242,10 @@ fun NearbyScreen(
                         BluetoothAddressType.Random -> false
                         null -> device.kind != BluetoothKind.LowEnergy && !device.kindGuessed
                     }
-                    BluetoothDetails(device, close, maker = makers?.of(device.address)?.takeIf { public })
+                    BluetoothDetails(device, close, neighbors, makers?.of(device.address)?.takeIf { public })
                 }
             NearbyTab.Cell -> (cell.reading as? CellReading.Cells)?.cells?.firstOrNull { it.selectionKey() == key }
-                ?.let { CellDetails(it, close) }
+                ?.let { CellDetails(it, close, neighbors) }
             NearbyTab.Nfc -> Unit
         }
     }
@@ -288,5 +299,32 @@ fun NearbyScreen(
             },
             onDismiss = { denied = null },
         )
+    }
+}
+
+/**
+ * What the list of [tab] shows, from top to bottom, by the keys of its entries, and which of them [selected] belongs
+ * to. That can be another access point of the network in a row, or something that only a chart or a map shows.
+ */
+internal fun entriesOf(
+    tab: NearbyTab,
+    wifi: WifiTabState,
+    bluetooth: BluetoothTabState,
+    cell: CellTabState,
+    selected: String?,
+): Pair<List<String>, String?> {
+    if (selected == null) return emptyList<String>() to null
+    return when (tab) {
+        NearbyTab.Wifi -> {
+            val keys = wifi.rows().map { it.key }
+            val own = wifi.networks.firstOrNull { it.bssid == selected }?.rowKey
+            keys to own?.takeIf { it in keys }
+        }
+        NearbyTab.Bluetooth -> bluetooth.shown.map { it.address } to selected
+        NearbyTab.Cell -> {
+            val cells = (cell.reading as? CellReading.Cells)?.cells.orEmpty()
+            cells.sortedByDescending { it.registered }.map { it.selectionKey() } to selected
+        }
+        NearbyTab.Nfc -> emptyList<String>() to null
     }
 }

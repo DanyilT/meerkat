@@ -51,5 +51,16 @@ data class CustomOptions(
             saved.ping, saved.tcpPorts, saved.udpPorts, saved.timeout, saved.concurrency, saved.resolveNames,
             saved.dnsServer,
         )
+
+        /** The options that lead to [config]. */
+        fun from(config: ScanConfig) = CustomOptions(
+            ping = config.ping,
+            tcpPorts = formatPorts(config.tcpPorts),
+            udpPorts = formatPorts(config.udpPorts),
+            timeout = config.timeoutMillis.toString(),
+            concurrency = config.concurrency.toString(),
+            resolveNames = config.resolveNames,
+            dnsServer = config.dnsServer?.toString().orEmpty(),
+        )
     }
 }

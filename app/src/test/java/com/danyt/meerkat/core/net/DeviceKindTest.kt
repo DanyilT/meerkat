@@ -39,6 +39,11 @@ class DeviceKindTest {
             "NPI3A91F0.lan" to DeviceKind.Printer,
             "BRW1234567890AB" to DeviceKind.Printer,
             "EPSON4C2D11.lan" to DeviceKind.Printer,
+            "NPIA1B2C3.lan" to DeviceKind.Printer,
+            "BRWB05216ABCDEF" to DeviceKind.Printer,
+            "CanonFACADE.local" to DeviceKind.Printer,
+            "HPE4E749ABCDEF-2.local" to DeviceKind.Printer,
+            "HP-Laptop" to DeviceKind.Computer,
             "SonosZP" to DeviceKind.Speaker,
             "fritz.box" to DeviceKind.Router,
         )
@@ -55,7 +60,7 @@ class DeviceKindTest {
     @Test
     fun `parts of other words do not count`() {
         // "pc", "tv", "cam", and "nas" are in these, but not as words.
-        listOf("upcoming", "atv", "camden", "dynasty", "epcot").forEach { name ->
+        listOf("upcoming", "atv", "camden", "dynasty", "epcot", "hpfacade", "security", "npifacadexx").forEach { name ->
             assertEquals(name, DeviceKind.Unknown, kindOf(name))
         }
     }

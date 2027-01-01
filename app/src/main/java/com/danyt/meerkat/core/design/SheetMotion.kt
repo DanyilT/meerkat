@@ -98,6 +98,20 @@ internal class SheetMotion(
 
     private var isDragged = false
     private var moved = 0f
+
+    /** Whether a finger is on the sheet, and when the last one was lifted. */
+    private var isTouched = false
+    private var liftedAt = Long.MIN_VALUE
+
+    /** What a finger has scrolled can be heard of a little later than that the finger is gone. */
+    private val isByFinger: Boolean
+        get() = isTouched || liftedAt != Long.MIN_VALUE && System.nanoTime() - liftedAt < LATE_NANOS
+
+    /** Tells whether a finger is on the sheet. */
+    fun touched(isTouched: Boolean) {
+        if (this.isTouched && !isTouched) liftedAt = System.nanoTime()
+        this.isTouched = isTouched
+    }
     private var job: Job? = null
 
     /** How much of the sheet can be seen, in pixels from the lower edge. */
@@ -192,17 +206,20 @@ internal class SheetMotion(
     /**
      * What the content does with the sheet: scrolling up opens all of it first, and at the top of the content the sheet
      * goes down with the finger. Beyond the end of the content nothing moves.
+     *
+     * A key, a mouse wheel, or a screen reader can scroll as well, but never lets go. With them the sheet opens by
+     * itself and does not go down, or it would be left wherever it came to.
      */
     val scrolling = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
-            if (source == NestedScrollSource.UserInput && available.y < 0 && shown < height) {
-                Offset(0f, drag(available.y))
-            } else {
-                Offset.Zero
-            }
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.UserInput || available.y >= 0 || shown >= height) return Offset.Zero
+            if (isByFinger) return Offset(0f, drag(available.y))
+            if (stop != SheetStop.Open) goTo(SheetStop.Open)
+            return Offset(0f, available.y)
+        }
 
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-            if (source == NestedScrollSource.UserInput && available.y > 0) {
+            if (source == NestedScrollSource.UserInput && available.y > 0 && isByFinger) {
                 Offset(0f, drag(available.y))
             } else {
                 Offset.Zero
@@ -216,5 +233,6 @@ internal class SheetMotion(
         const val OPEN_MILLIS = 280
         val Decelerate = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         const val SETTLE_STIFFNESS = 500f
+        const val LATE_NANOS = 200_000_000L
     }
 }

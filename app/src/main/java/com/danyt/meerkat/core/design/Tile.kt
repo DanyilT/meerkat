@@ -67,7 +67,7 @@ enum class TileSize(val columns: Int, val rows: Int) {
  * @param badgeEmphasized fills the badge with the accent color, for something that wants attention, like "New".
  * @param action optional slot in the top right corner, shown instead of [badge], for example a remove button.
  * @param onLongClick called on a long press, when [onClick] is set too.
- * @param onLongClickLabel what the long press does, for accessibility services.
+ * @param onClickLabel what a tap does and [onLongClickLabel] what a long press does, for accessibility services.
  * @param actions what else accessibility services offer for the tile.
  * @param selected outlines the tile in the accent color, for the tile being changed in edit mode.
  * @param cornerIcon optional small icon in the bottom right corner, such as the tool a tab tile belongs to.
@@ -82,6 +82,7 @@ fun Tile(
     badge: String? = null,
     badgeEmphasized: Boolean = false,
     action: (@Composable () -> Unit)? = null,
+    onClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     actions: List<CustomAccessibilityAction> = emptyList(),
@@ -94,11 +95,12 @@ fun Tile(
         onClick == null -> Modifier
         onLongClick != null -> Modifier.combinedClickable(
             role = Role.Button,
+            onClickLabel = onClickLabel,
             onLongClickLabel = onLongClickLabel,
             onLongClick = onLongClick,
             onClick = onClick,
         )
-        else -> Modifier.clickable(role = Role.Button, onClick = onClick)
+        else -> Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
     }
     val shape = if (size == TileSize.Small) SmallTileShape else TileShape
     Box(modifier.then(if (size == TileSize.Wide) Modifier else Modifier.aspectRatio(1f))) {

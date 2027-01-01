@@ -33,19 +33,38 @@ import com.danyt.meerkat.core.design.Note
 import com.danyt.meerkat.core.design.TextField
 import com.danyt.meerkat.core.help.PortsHelpDialog
 import com.danyt.meerkat.core.net.CustomOptions
+import com.danyt.meerkat.core.net.Ipv4
 import com.danyt.meerkat.core.net.Protocol
 import com.danyt.meerkat.core.net.formatAddressInput
+import com.danyt.meerkat.core.net.withPublic
+import com.danyt.meerkat.core.settings.DnsServer
 
-/** The Custom profile editor. Changes apply as they are made; swipe down to close. */
+/**
+ * The Custom profile editor. Changes apply as they are made; swipe down to close.
+ *
+ * @param servers the user's own DNS servers, one of which can be asked for names.
+ * @param onEditServers opens the list of them.
+ */
 @Composable
-fun ScanOptionsSheet(options: CustomOptions, onChange: (CustomOptions) -> Unit, onDismiss: () -> Unit) {
+fun ScanOptionsSheet(
+    options: CustomOptions,
+    servers: List<DnsServer>,
+    onChange: (CustomOptions) -> Unit,
+    onEditServers: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     BottomSheet(onDismiss = onDismiss, title = stringResource(R.string.lan_options)) {
-        ScanOptions(options, onChange)
+        ScanOptions(options, servers, onChange, onEditServers)
     }
 }
 
 @Composable
-private fun ScanOptions(options: CustomOptions, onChange: (CustomOptions) -> Unit) {
+private fun ScanOptions(
+    options: CustomOptions,
+    servers: List<DnsServer>,
+    onChange: (CustomOptions) -> Unit,
+    onEditServers: () -> Unit,
+) {
     val portsError = stringResource(R.string.lan_options_ports_error, CustomOptions.MAX_PORTS_PER_HOST)
     val portsKeyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)
     val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -134,10 +153,15 @@ private fun ScanOptions(options: CustomOptions, onChange: (CustomOptions) -> Uni
                         )
                         DnsMenu(
                             expanded = presetsOpen,
+                            servers = servers,
                             selected = options.dnsServer.trim(),
                             onSelect = { address ->
                                 presetsOpen = false
                                 onChange(options.copy(dnsServer = address))
+                            },
+                            onEdit = {
+                                presetsOpen = false
+                                onEditServers()
                             },
                             onDismiss = { presetsOpen = false },
                         )
@@ -151,27 +175,38 @@ private fun ScanOptions(options: CustomOptions, onChange: (CustomOptions) -> Uni
     }
 }
 
-/** DNS servers offered in the list, by name. A null name stands for "the network's own", an empty field. */
-private val DnsPresets = listOf(null to "", "Cloudflare" to "1.1.1.1", "Google" to "8.8.8.8", "Quad9" to "9.9.9.9")
-
-/** The list of DNS servers under the field's chevron. The current choice is marked with a check. */
+/**
+ * The list of DNS servers under the field's chevron: the network's own, the user's, and the public ones. The current
+ * choice is marked with a check.
+ */
 @Composable
-private fun DnsMenu(expanded: Boolean, selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+private fun DnsMenu(
+    expanded: Boolean,
+    servers: List<DnsServer>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    onEdit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val colors = AppTheme.colors
+    val networks = DnsServer(address = "", name = stringResource(R.string.lan_options_dns_network))
+    // A scan asks for names over IPv4 only.
+    val usable = servers.withPublic().filter { Ipv4.parse(it.address) != null }
     Menu(expanded = expanded, onDismiss = onDismiss) {
-        DnsPresets.forEach { (name, address) ->
+        (listOf(networks) + usable).forEach { server ->
             MenuItem(
-                text = name ?: stringResource(R.string.lan_options_dns_network),
-                onClick = { onSelect(address) },
+                text = server.label,
+                onClick = { onSelect(server.address) },
                 trailing = {
-                    if (address == selected) {
+                    if (server.address == selected) {
                         Icon(AppIcons.Check, contentDescription = null, tint = colors.accent)
-                    } else if (address.isNotEmpty()) {
-                        Text(address, style = AppTheme.typography.subhead, color = colors.secondaryLabel)
+                    } else if (server.name.isNotBlank() && server.address.isNotEmpty()) {
+                        Text(server.address, style = AppTheme.typography.subhead, color = colors.secondaryLabel)
                     }
                 },
             )
         }
+        MenuItem(stringResource(R.string.dns_servers_edit_list), onEdit, icon = AppIcons.Edit)
     }
 }
 
@@ -181,7 +216,7 @@ private fun ScanOptionsPreview() {
     AppTheme {
         var options by remember { mutableStateOf(CustomOptions(udpPorts = "53, 99999")) }
         Box(Modifier.background(AppTheme.colors.background).padding(top = 16.dp)) {
-            ScanOptions(options, onChange = { options = it })
+            ScanOptions(options, listOf(DnsServer("192.168.1.5", "Pi-hole")), onChange = { options = it }, {})
         }
     }
 }

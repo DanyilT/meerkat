@@ -5,8 +5,14 @@ import com.danyt.meerkat.core.storage.Sealer
 import java.io.File
 import java.security.GeneralSecurityException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,7 +25,7 @@ class RecentHostsTest {
     val folder = TemporaryFolder()
 
     private var isLocked = false
-    private var keeps = true
+    private val keeps = MutableStateFlow(true)
 
     /** Turns the bytes around, so that the file cannot be read as it is. */
     private val sealer = object : Sealer {
@@ -32,8 +38,11 @@ class RecentHostsTest {
 
     private val file by lazy { File(folder.root, "hosts") }
 
+    /** Deleting goes on by itself, whoever has asked for it. */
+    private suspend fun awaitDeleted() = withTimeout(5_000) { while (file.exists()) delay(5) }
+
     /** What is there after the app was started again. */
-    private fun opened() = RecentHosts(SealedText(file, sealer), CoroutineScope(Dispatchers.Unconfined)) { keeps }
+    private fun opened() = RecentHosts(SealedText(file, sealer), CoroutineScope(Dispatchers.Unconfined), keeps)
 
     @Test
     fun `the last one comes first, and each only once`() = runBlocking {
@@ -74,11 +83,45 @@ class RecentHostsTest {
 
     @Test
     fun `nothing is remembered when that is not wanted`() = runBlocking {
-        keeps = false
+        keeps.value = false
         val recent = opened()
         recent.add("example.com")
         assertEquals(emptyList<String>(), recent.hosts.value)
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun `they go away when they are no longer wanted`() = runBlocking {
+        val recent = opened()
+        recent.add("example.com")
+        keeps.value = false
+        awaitDeleted()
+        assertEquals(emptyList<String>(), recent.hosts.value)
+        keeps.value = true
+        recent.add("example.org")
+        assertEquals(listOf("example.org"), recent.hosts.value)
+    }
+
+    @Test
+    fun `what was left behind goes away with the next start`() = runBlocking {
+        opened().add("example.com")
+        // As when the app had to end right after the switch was turned.
+        assertTrue(file.exists())
+        keeps.value = false
+        val again = opened()
+        again.load()
+        awaitDeleted()
+        assertEquals(emptyList<String>(), again.hosts.value)
+    }
+
+    @Test
+    fun `who gives up while they are read loses nothing`() = runBlocking {
+        opened().add("example.com")
+        val again = opened()
+        val reading = launch(start = CoroutineStart.UNDISPATCHED) { again.load() }
+        reading.cancelAndJoin()
+        again.add("example.org")
+        assertEquals(listOf("example.org", "example.com"), again.hosts.value)
     }
 
     @Test
@@ -87,8 +130,8 @@ class RecentHostsTest {
         recent.add("example.com")
         assertTrue(file.exists())
         recent.clear()
+        awaitDeleted()
         assertEquals(emptyList<String>(), recent.hosts.value)
-        assertFalse(file.exists())
     }
 
     @Test

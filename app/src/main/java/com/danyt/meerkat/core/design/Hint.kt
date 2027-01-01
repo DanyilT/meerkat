@@ -157,7 +157,7 @@ private fun HintCard(text: String, place: HintPlace, onClick: () -> Unit, modifi
             .clickable(
                 interactionSource = null,
                 indication = null,
-                onClickLabel = stringResource(R.string.action_close),
+                onClickLabel = stringResource(R.string.label_close),
                 onClick = onClick,
             )
             // On both sides, so that it has the same size wherever the tip is.

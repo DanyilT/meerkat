@@ -84,6 +84,5 @@ class NetworkNameResolver(private val network: NetworkChoice = NetworkChoice.Sys
 
     private companion object {
         const val REPLY_SIZE = 1500
-        const val DNS_PORT = 53
     }
 }

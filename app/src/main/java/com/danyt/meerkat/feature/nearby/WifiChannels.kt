@@ -84,7 +84,7 @@ internal fun ChannelsSection(
         headerAction = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HeaderButton(stringResource(R.string.nearby_channels_all)) { allChannels = true }
-                FoldButton(fold)
+                FoldButton(fold, stringResource(R.string.nearby_channels))
             }
         },
     ) {
@@ -99,12 +99,13 @@ internal fun ChannelsSection(
                     onSelected = { onPickBand(bands[it]) },
                 )
             }
+            val about = stringResource(R.string.diagram_about)
             val summary = resources.channelAdvice(networks, band).joinToString("\n")
             ChannelChart(
                 networks = networks.filter { it.band == band },
                 band = band,
                 onSelect = onSelect,
-                modifier = Modifier.semantics { contentDescription = summary },
+                modifier = Modifier.semantics { contentDescription = about },
             )
             Text(summary, style = AppTheme.typography.subhead, color = AppTheme.colors.secondaryLabel)
         }

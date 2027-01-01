@@ -3,7 +3,6 @@ package com.danyt.meerkat.feature.nearby
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -20,7 +19,6 @@ import com.danyt.meerkat.core.design.GroupedRow
 import com.danyt.meerkat.core.design.GroupedSection
 import com.danyt.meerkat.core.design.HeaderButton
 import com.danyt.meerkat.core.design.Note
-import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.clockTime
 import com.danyt.meerkat.core.design.rememberCopyText
@@ -36,7 +34,6 @@ import com.danyt.meerkat.core.nearby.tagPurpose
 
 internal class NfcActions(
     val onOpenSettings: (action: String) -> Unit,
-    val onClear: () -> Unit,
     val onOpenToolSettings: () -> Unit,
     val onReread: (readAt: Long?) -> Unit,
 )
@@ -111,16 +108,6 @@ internal fun LazyListScope.nfcItems(state: NfcTabState, animate: Boolean, action
                     GroupedRow(label, subtitle = content, onLongClick = { copy(content) })
                 }
             }
-        }
-    }
-    if (state.tags.isNotEmpty()) {
-        item(key = "nfc-clear") {
-            SecondaryButton(
-                text = stringResource(R.string.nearby_nfc_clear),
-                onClick = actions.onClear,
-                destructive = true,
-                modifier = NearbyInset.fillMaxWidth().animated(this, animate),
-            )
         }
     }
 }

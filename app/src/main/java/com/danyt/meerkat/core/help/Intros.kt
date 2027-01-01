@@ -2,6 +2,7 @@ package com.danyt.meerkat.core.help
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +32,9 @@ class Intros(private val repository: SettingsRepository, private val scope: Coro
     /** The current state. */
     val state: StateFlow<IntroState> = repository.state(scope) { IntroState(it.introsEnabled, it.seenIntros) }
 
-    /** Records that the introduction with [key] was shown and acknowledged, so it does not open by itself again. */
-    fun markSeen(key: String) {
-        scope.launch { repository.markIntroSeen(key) }
+    /** Records that the introductions with these [keys] need not open by themselves any more. */
+    fun markSeen(keys: Set<String>) {
+        scope.launch { repository.markIntrosSeen(keys) }
     }
 }
 
@@ -43,6 +44,7 @@ class Intros(private val repository: SettingsRepository, private val scope: Coro
  * @property enabled whether to show the info button that reopens the introduction.
  * @property visible whether the introduction is on screen now.
  * @property firstTime true when it opened by itself for a new user.
+ * @property notice counts it as seen, but leaves it open.
  */
 @Stable
 class IntroHandle(
@@ -51,6 +53,7 @@ class IntroHandle(
     val firstTime: Boolean,
     val open: () -> Unit,
     val close: () -> Unit,
+    val notice: () -> Unit,
 )
 
 /**
@@ -58,26 +61,31 @@ class IntroHandle(
  *
  * @param after the introduction that comes before this one, or null. Until the user has seen that, this one does not
  *   open by itself.
+ * @param instead another one that nobody needs after this one.
  */
 @Composable
-fun rememberIntro(intros: Intros, key: String, after: String? = null): IntroHandle {
+fun rememberIntro(intros: Intros, key: String, after: String? = null, instead: String? = null): IntroHandle {
     val state by intros.state.collectAsStateWithLifecycle()
     var opened by rememberSaveable { mutableStateOf(false) }
     // Set on close, so the dialog goes away at once instead of waiting for the "seen" mark to be saved.
     var dismissed by rememberSaveable { mutableStateOf(false) }
+    // Saved, and it can be taken back in Settings.
+    LaunchedEffect(key in state.seen) { if (key in state.seen) dismissed = false }
     val firstTime = !dismissed && state.run { enabled && key !in seen && (after == null || after in seen) }
+    fun leave(open: Boolean) {
+        opened = open
+        if (firstTime) {
+            dismissed = true
+            intros.markSeen(setOfNotNull(key, instead))
+        }
+    }
     return IntroHandle(
         enabled = state.enabled,
         visible = firstTime || opened,
         firstTime = firstTime,
         open = { opened = true },
-        close = {
-            opened = false
-            if (firstTime) {
-                dismissed = true
-                intros.markSeen(key)
-            }
-        },
+        close = { leave(open = false) },
+        notice = { leave(open = true) },
     )
 }
 

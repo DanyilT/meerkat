@@ -23,6 +23,7 @@ import com.danyt.meerkat.core.design.LoadingIndicator
 import com.danyt.meerkat.core.design.RangeDiagram
 import com.danyt.meerkat.core.design.RangePoint
 import com.danyt.meerkat.core.design.RangeRing
+import com.danyt.meerkat.core.design.SheetNeighbors
 import com.danyt.meerkat.core.design.agoText
 import com.danyt.meerkat.core.design.animated
 import com.danyt.meerkat.core.design.rememberCopyText
@@ -90,8 +91,7 @@ internal fun LazyListScope.cellItems(
             )
         }
         is CellReading.Cells -> {
-            val serving = reading.cells.filter { it.registered }
-            val neighbours = reading.cells.filterNot { it.registered }
+            val (serving, neighbours) = reading.cells.partition { it.registered }
             if (reading.cells.isNotEmpty()) {
                 item(key = "cell-diagram") {
                     CellDiagram(reading.cells, mapFold, Modifier.animated(this, animate), actions.onSelect)
@@ -150,13 +150,15 @@ private fun CellRow(cell: CellTower, onClick: () -> Unit) {
 
 /** Every number the modem reported for one cell. */
 @Composable
-internal fun CellDetails(cell: CellTower, onDismiss: () -> Unit) {
+internal fun CellDetails(cell: CellTower, onDismiss: () -> Unit, neighbors: SheetNeighbors? = null) {
     val resources = LocalResources.current
     val role = if (cell.registered) R.string.nearby_cell_serving_one else R.string.nearby_cell_neighbour_one
     DetailSheet(
+        about = cell.selectionKey(),
         title = resources.cellTech(cell.tech),
         icon = AppIcons.Cell,
         onDismiss = onDismiss,
+        neighbors = neighbors,
         subtitle = listOfNotNull(cell.operator, stringResource(role)).joinToString(" · "),
         figures = listOfNotNull(
             cell.dbm?.let { stringResource(R.string.nearby_signal) to stringResource(R.string.nearby_dbm, it) },
@@ -206,13 +208,12 @@ private fun CellDiagram(
         header = stringResource(R.string.nearby_cell_map),
         footer = stringResource(R.string.nearby_cell_map_hint),
         expanded = !fold.folded,
-        headerAction = { FoldButton(fold) },
+        headerAction = { FoldButton(fold, stringResource(R.string.nearby_cell_map)) },
     ) {
         RangeDiagram(
             points = points,
             rings = SignalRings.map { dbm -> RangeRing(signalDistance(dbm), stringResource(R.string.nearby_dbm, dbm)) },
             centerLabel = stringResource(R.string.nearby_this_device),
-            description = stringResource(R.string.nearby_cell_map_hint),
             modifier = Modifier.padding(8.dp),
             onSelect = onSelect,
         )

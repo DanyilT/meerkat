@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,20 +53,38 @@ fun rememberLocalNetworkRequest(onResult: (granted: Boolean) -> Unit): () -> Uni
  */
 @Composable
 fun rememberLocalAccess(onGranted: () -> Unit): () -> Unit {
-    val context = LocalContext.current
-    var refused by rememberSaveable { mutableStateOf(false) }
-    val ask = rememberLocalNetworkRequest { granted -> if (granted) onGranted() else refused = true }
-    if (refused) {
+    val request = rememberLocalAccessRequest(onGranted)
+    request.Refusal()
+    return request.ask
+}
+
+/**
+ * The same for something that is started on a sheet, which has to have the [LocalAccessRequest.Refusal] among its
+ * content. Next to the sheet it would lie behind that once the device was turned, as the sheet is another one then.
+ */
+@Composable
+fun rememberLocalAccessRequest(onGranted: () -> Unit): LocalAccessRequest {
+    val refused = rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLocalNetworkRequest { granted -> if (granted) onGranted() else refused.value = true }
+    return LocalAccessRequest(ask, refused)
+}
+
+/** @property ask asks for the access, and goes on when it is there. */
+class LocalAccessRequest internal constructor(val ask: () -> Unit, private val refused: MutableState<Boolean>) {
+    /** Explains what is missing, after the user has said no. */
+    @Composable
+    fun Refusal() {
+        if (!refused.value) return
+        val context = LocalContext.current
         ConfirmDialog(
             title = stringResource(R.string.lan_access_title),
             message = stringResource(R.string.tool_access_message),
             confirmLabel = stringResource(R.string.lan_access_open_settings),
             onConfirm = {
-                refused = false
+                refused.value = false
                 openAppSettings(context)
             },
-            onDismiss = { refused = false },
+            onDismiss = { refused.value = false },
         )
     }
-    return ask
 }

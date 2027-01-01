@@ -34,6 +34,8 @@ import com.danyt.meerkat.core.design.PrimaryButton
 import com.danyt.meerkat.core.design.SecondaryButton
 import com.danyt.meerkat.core.design.TextButton
 import com.danyt.meerkat.core.design.TextField
+import com.danyt.meerkat.core.links.ToolLink
+import com.danyt.meerkat.core.links.WithHostsUsedLast
 
 /** The form for a server: a new one to connect to, or a stored one to change. */
 @Composable
@@ -152,18 +154,20 @@ private fun AddressFields(form: SshHostUiState, viewModel: SshHostViewModel, onG
     val plain = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next)
     // A field that has just appeared reports that it has no focus. That is not leaving it.
     var inHost by remember { mutableStateOf(false) }
-    TextField(
-        value = form.host.host,
-        onValueChange = viewModel::setHost,
-        label = stringResource(R.string.tool_host),
-        placeholder = stringResource(R.string.tool_host_placeholder),
-        keyboardOptions = plain.copy(keyboardType = KeyboardType.Uri),
-        clearable = true,
-        modifier = Modifier.onFocusChanged {
-            if (inHost && !it.hasFocus) viewModel.leaveHost()
-            inHost = it.hasFocus
-        },
-    )
+    WithHostsUsedLast(viewModel.memory, form.host.host, viewModel::setHost, fits = { it is ToolLink.Ping }) {
+        TextField(
+            value = form.host.host,
+            onValueChange = viewModel::setHost,
+            label = stringResource(R.string.tool_host),
+            placeholder = stringResource(R.string.tool_host_placeholder),
+            keyboardOptions = plain.copy(keyboardType = KeyboardType.Uri),
+            clearable = true,
+            modifier = Modifier.onFocusChanged {
+                if (inHost && !it.hasFocus) viewModel.leaveHost()
+                inHost = it.hasFocus
+            },
+        )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TextField(
             value = form.host.user,
